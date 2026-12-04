@@ -1,0 +1,55 @@
+import { supabase } from '@/lib/supabase';
+
+const MESSAGES: Record<string, string> = {
+  not_authenticated: '로그인이 필요해요.',
+  account_inactive: '지금은 프로필을 바꿀 수 없어요.',
+  invalid_display_name: '닉네임은 1~40자로 입력해 주세요.',
+  invalid_handle: '아이디는 영문 소문자, 숫자, 밑줄(_)로 3~20자예요.',
+  handle_reserved: '사용할 수 없는 아이디예요.',
+  handle_taken: '이미 다른 사람이 쓰고 있는 아이디예요.',
+  invalid_avatar: '사진을 저장하지 못했어요. 다시 시도해 주세요.',
+};
+const friendly = (e: { message: string }) =>
+  new Error(MESSAGES[e.message] ?? '저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
+
+export type HandleStatus = 'ok' | 'mine' | 'invalid' | 'reserved' | 'taken';
+
+export const HANDLE_RE = /^[a-z0-9_]{3,20}$/;
+
+export async function checkHandle(handle: string, signal?: AbortSignal): Promise<HandleStatus> {
+  const q = supabase.rpc('check_handle', { p_handle: handle });
+  const { data, error } = await (signal ? q.abortSignal(signal) : q);
+  if (error) throw friendly(error);
+  return data as HandleStatus;
+}
+
+export async function updateMyProfile(displayName: string, handle: string) {
+  const { error } = await supabase.rpc('update_my_profile', { p_display_name: displayName, p_handle: handle });
+  if (error) throw friendly(error);
+}
+
+/**
+ * 잘라 둔 사진을 올리고 프로필 사진으로 지정. 이전에 올린 사진은 저장소에서 지운다.
+ */
+export async function uploadAvatar(uid: string, blob: Blob, type: 'image/webp' | 'image/jpeg') {
+  const path = `${uid}/${crypto.randomUUID()}.${type === 'image/webp' ? 'webp' : 'jpg'}`;
+  const up = await supabase.storage.from('avatars').upload(path, blob, {
+    contentType: type,
+    cacheControl: '31536000',
+    upsert: false,
+  });
+  if (up.error) throw new Error('사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요.');
+  const { data: old, error } = await supabase.rpc('set_my_avatar', { p_path: path });
+  if (error) {
+    await supabase.storage.from('avatars').remove([path]);
+    throw friendly(error);
+  }
+  if (old) await supabase.storage.from('avatars').remove([old as string]);
+}
+
+/** Google 사진으로 되돌리기 (올린 사진은 지움) */
+export async function resetAvatar() {
+  const { data: old, error } = await supabase.rpc('set_my_avatar', { p_path: null });
+  if (error) throw friendly(error);
+  if (old) await supabase.storage.from('avatars').remove([old as string]);
+}

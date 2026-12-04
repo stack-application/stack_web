@@ -1,0 +1,24 @@
+# deps / build
+node_modules/
+dist/
+*.tsbuildinfo
+
+# 비밀 값 — 절대 커밋하지 않음
+*.local
+supabase/.env
+supabase/.env.*
+!supabase/.env.example
+
+# misc
+.DS_Store
+Thumbs.db
+*.log
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# 로컬 DB 백업 (개인 데이터 포함)
+supabase/backups/
+
+# 기획 문서 (DB 접속 정보 포함 — 로컬에만 둠)
+PROJECT.md
