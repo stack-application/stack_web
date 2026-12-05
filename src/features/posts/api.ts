@@ -205,7 +205,15 @@ export function useRecordView(postId: string | undefined) {
     } catch {
       /* 저장 공간이 없으면 그냥 셈 */
     }
-    void supabase.rpc('record_post_view', { p_post: postId });
+    // 요청은 결과를 받을 때(then) 나가므로 then 까지 불러야 함. 실패하면 다음에 들어올 때 다시 셈
+    void supabase.rpc('record_post_view', { p_post: postId }).then(({ error }) => {
+      if (error)
+        try {
+          sessionStorage.removeItem(key);
+        } catch {
+          /* 무시 */
+        }
+    });
   }, [postId]);
 }
 
