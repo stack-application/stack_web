@@ -16,11 +16,12 @@ let stopRetry = () => {};
 const mainEl = () => document.getElementById('main');
 
 /** 본문을 top 으로. 내용이 아직 덜 그려져서 모자라면 늘어날 때까지 잠깐(최대 1.5초) 다시 맞춤 — 사용자가 스크롤하면 멈춤 */
-function scrollMainTo(top: number) {
+function scrollMainTo(top: number, onMove?: () => void) {
   const main = mainEl();
   if (!main) return;
   stopRetry();
   main.scrollTop = top;
+  onMove?.();
   if (top <= 0 || Math.abs(main.scrollTop - top) <= 1) return;
   let raf = 0;
   const started = performance.now();
@@ -33,6 +34,7 @@ function scrollMainTo(top: number) {
   };
   const step = () => {
     main.scrollTop = top;
+    onMove?.();
     if (Math.abs(main.scrollTop - top) <= 1 || performance.now() - started > 1500) return stop();
     raf = requestAnimationFrame(step);
   };
@@ -75,9 +77,24 @@ export function useScrollMemory(page: string, area: string) {
       return;
     }
     planned = null;
-    scrollMainTo(target);
-    const to = main?.scrollTop ?? 0;
-    const leaving = main?.querySelector<HTMLElement>(`[data-area]:not([data-area="${CSS.escape(area)}"])`);
-    if (leaving && to !== from) leaving.style.translate = `0 ${to - from}px`;
+    if (!main) return;
+    const leaving = main.querySelector<HTMLElement>(`[data-area]:not([data-area="${CSS.escape(area)}"])`);
+    const entering = main.querySelector<HTMLElement>(`[data-area="${CSS.escape(area)}"]`);
+    // 빠지는 화면을 띄우는 쪽(AnimatePresence popLayout)이 이 갱신 직후 한 번 위치를 바로잡는데, 그 전에 스크롤을 옮기면
+    // 그 변화를 '화면이 움직였다' 로 보고 되돌려 버림 → 그 일이 끝난 뒤(같은 틈, 그리기 전)에 옮기고 붙잡음
+    queueMicrotask(() => {
+      // 나가는 화면이 보이던 자리 = 원래 놓였던 자리(= 들어오는 화면 자리) - 옮기기 전 스크롤.
+      // 보던 자리 되살리기가 내용을 기다리며 스크롤을 더 옮겨도 그때마다 붙잡음
+      const was = entering ? entering.offsetTop - from : 0;
+      let shift = 0;
+      const hold = () => {
+        if (!leaving || !entering || !leaving.isConnected) return;
+        const now = leaving.getBoundingClientRect().top - main.getBoundingClientRect().top;
+        if (Math.abs(was - now) <= 0.5) return;
+        shift += was - now;
+        leaving.style.translate = `0 ${shift}px`;
+      };
+      scrollMainTo(target, hold);
+    });
   }, [location.key, page, area, navType]);
 }
