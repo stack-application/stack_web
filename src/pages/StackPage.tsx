@@ -63,7 +63,7 @@ function Home({ stack }: { stack: StackSummary }) {
     <WidgetListContext.Provider value={parts.list}>
       <div className="mx-auto flex w-full max-w-[960px] flex-1 flex-col px-4 pb-16 sm:px-6 lg:px-8">
         {/* 홈(꾸민 첫 화면) 또는 글 목록(상자 없이, 내려가면 이어서) */}
-        <Rise i={0} className="grid min-h-[min(560px,64dvh)] flex-1 pt-4 lg:pt-6">
+        <Rise i={0} className="grid min-h-[min(560px,64dvh)] flex-1 grid-cols-[minmax(0,1fr)] pt-4 lg:pt-6">
           <Swap id={showHome ? 'home' : 'posts'} className="flex flex-col" fill>
             {showHome ? (
               <Suspense fallback={null}>
