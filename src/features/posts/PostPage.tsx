@@ -1,9 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { ArrowLeft, Eye, FileX, MessageSquare, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, Eye, FileX, Heart, Megaphone, MessageSquare, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { UserAvatar } from '@/components/UserAvatar';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
+import { Pop } from '@/components/ui/Swap';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { toast } from '@/components/ui/Toaster';
@@ -11,14 +13,15 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import { useUserId } from '@/features/auth/session';
 import { NamedIcon } from '@/features/icons/NamedIcon';
 import { useBoards } from '@/features/stacks/boards/api';
-import { useCan } from '@/features/stacks/members/api';
+import { useCan, useMyStatus } from '@/features/stacks/members/api';
 import { useStack } from '@/features/stacks/queries';
 import type { StackSummary } from '@/features/stacks/types';
 import { useSignals } from '@/features/widgets/links';
 import { compact } from '@/features/widgets/posts/postsConfig';
+import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { deletePost, dropFromLists, postKey, usePost, usePostsRealtime, useRecordView, type Post } from './api';
+import { deletePost, dropFromLists, postKey, postsKey, setPostNotice, togglePostLike, usePost, usePostsRealtime, useRecordView, type Post } from './api';
 import { PageNotice } from './PageNotice';
 import { PostContent } from './PostContent';
 import { findPrefix, PrefixChip } from '@/features/stacks/boards/PrefixChip';
@@ -69,7 +72,27 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
   const prefix = findPrefix(board ? [board] : [], post.boardId, post.prefixId);
   const mine = !!uid && post.author.id === uid;
   const canDelete = mine || can('manage_boards');
+  const canPin = can('manage_boards');
   const [confirm, setConfirm] = useState(false);
+  const [pinning, setPinning] = useState(false);
+  // 글 캐시 고치기 (좋아요 · 공지를 바로 보이게)
+  const patch = (p: Partial<Post>) => qc.setQueryData<Post | null>([...postKey(post.id), uid], (d) => (d ? { ...d, ...p } : d));
+  const togglePin = async () => {
+    if (pinning) return;
+    setPinning(true);
+    const next = !post.notice;
+    patch({ notice: next });
+    try {
+      await setPostNotice(post.id, next);
+      void qc.invalidateQueries({ queryKey: postsKey(stack.id) });
+      toast(next ? '공지로 고정했어요. 목록 맨 위에 보여요.' : '공지에서 내렸어요.', 'success');
+    } catch (e) {
+      patch({ notice: !next });
+      toast((e as Error).message, 'danger');
+    } finally {
+      setPinning(false);
+    }
+  };
   const [deleting, setDeleting] = useState(false);
 
   // 게시판 이름을 누르면 Stack 첫 화면에서 그 게시판 (StackPickNavigator 가 첫 화면으로)
@@ -115,8 +138,14 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
 
       {/* 말머리는 제목 위 한 줄 (제목은 왼쪽 끝부터) */}
       <motion.div {...rise(1)} className="mt-3">
-        {prefix && (
-          <div className="mb-2 flex">
+        {(prefix || post.notice) && (
+          <div className="mb-2 flex items-center gap-1.5">
+            <Pop show={post.notice} className="inline-flex">
+              <span className="inline-flex h-6 items-center gap-1 rounded-md bg-accent px-2 text-[12px] font-semibold text-on-accent">
+                <Megaphone className="size-3.5" />
+                공지
+              </span>
+            </Pop>
             <PrefixChip prefix={prefix} size="md" />
           </div>
         )}
@@ -140,6 +169,23 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
             </span>
           </p>
         </div>
+        {canPin && (
+          <Tooltip label={post.notice ? '공지에서 내리기' : '공지로 고정'} side="bottom">
+            <button
+              type="button"
+              aria-label={post.notice ? '공지에서 내리기' : '공지로 고정'}
+              aria-pressed={post.notice}
+              onClick={() => void togglePin()}
+              disabled={pinning}
+              className={cn(
+                'grid size-8 place-items-center rounded-lg transition-colors hover:bg-surface-2',
+                post.notice ? 'text-accent' : 'text-text-subtle hover:text-text',
+              )}
+            >
+              {post.notice ? <PinOff className="size-4" /> : <Pin className="size-4" />}
+            </button>
+          </Tooltip>
+        )}
         {mine && (
           <Tooltip label="고치기" side="bottom">
             <Link
@@ -169,7 +215,12 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
         <PostContent doc={post.content} />
       </motion.div>
 
-      {/* 댓글 (좋아요는 다음 단계) */}
+      {/* 좋아요 */}
+      <motion.div {...rise(4)} className="mt-10 flex justify-center">
+        <LikeButton stack={stack} post={post} onPatch={patch} />
+      </motion.div>
+
+      {/* 댓글 */}
       <motion.div {...rise(4)}>
         <CommentsSection stackId={stack.id} postId={post.id} postAuthorId={post.author.id} />
       </motion.div>
@@ -185,5 +236,49 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
         </div>
       </Dialog>
     </article>
+  );
+}
+
+/** 글 좋아요: 누르면 바로 바뀌고(되돌릴 수 있게 기억) 서버 값으로 맞춤 */
+function LikeButton({ stack, post, onPatch }: { stack: StackSummary; post: Post; onPatch: (p: Partial<Post>) => void }) {
+  const uid = useUserId();
+  const member = !!useMyStatus(stack.id).data?.role;
+  const [busy, setBusy] = useState(false);
+  const toggle = async () => {
+    if (!uid) return toast('로그인하면 좋아요를 누를 수 있어요.');
+    if (!member) return toast('Stack 에 가입하면 좋아요를 누를 수 있어요.');
+    if (busy) return;
+    setBusy(true);
+    const before = { liked: post.liked, likes: post.likes };
+    onPatch({ liked: !post.liked, likes: post.likes + (post.liked ? -1 : 1) });
+    try {
+      const r = await togglePostLike(post.id);
+      onPatch({ liked: r.liked, likes: r.count });
+    } catch (e) {
+      onPatch(before);
+      toast((e as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <motion.button
+      type="button"
+      aria-label={post.liked ? '좋아요 취소' : '좋아요'}
+      aria-pressed={post.liked}
+      onClick={() => void toggle()}
+      whileTap={{ scale: 0.94 }}
+      transition={spring.snappy}
+      className={cn(
+        'inline-flex h-11 items-center gap-2 rounded-full border px-5 text-[14px] font-medium tabular-nums transition-colors',
+        post.liked ? 'border-accent/40 bg-accent-soft text-accent' : 'border-border-strong text-text-muted hover:bg-surface-2 hover:text-text',
+      )}
+    >
+      <motion.span className="grid" animate={{ scale: post.liked ? [1, 1.3, 1] : 1 }} transition={{ duration: 0.32 }}>
+        <Heart className={cn('size-[18px]', post.liked && 'fill-current')} />
+      </motion.span>
+      좋아요
+      <AnimatedNumber value={post.likes} />
+    </motion.button>
   );
 }

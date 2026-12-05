@@ -71,7 +71,12 @@ export interface PostItem {
   /** 말머리 (게시판의 말머리 목록에서 찾은 것) */
   prefix: Prefix | null;
   title: string;
+  /** 글 앞부분 (피드 보기) */
+  excerpt: string;
+  /** 대표 사진 (갤러리 · 피드 보기) */
+  thumbUrl: string | null;
   author: string;
+  authorAvatar: string | null;
   createdAt: string;
   views: number;
   likes: number;

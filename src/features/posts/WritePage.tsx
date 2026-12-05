@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import type { Editor, JSONContent } from '@tiptap/react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, ChevronDown, CircleAlert, CloudUpload, FileX, Lock, LogIn, RotateCcw, Users } from 'lucide-react';
+import { Check, ChevronDown, CircleAlert, CloudUpload, FileX, Lock, LogIn, Megaphone, RotateCcw, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
@@ -13,14 +13,14 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import { useUserId } from '@/features/auth/session';
 import { NamedIcon } from '@/features/icons/NamedIcon';
 import { PrefixChip } from '@/features/stacks/boards/PrefixChip';
-import { useMyStatus } from '@/features/stacks/members/api';
+import { useCan, useMyStatus } from '@/features/stacks/members/api';
 import { useStack } from '@/features/stacks/queries';
 import type { StackSummary } from '@/features/stacks/types';
 import { useHotkey } from '@/hooks/useHotkey';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { discardDraft, postKey, postsKey, publishPost, saveDraft, useDraft, usePost, useWritableBoards, type Draft, type Post } from './api';
+import { discardDraft, postKey, postsKey, publishPost, saveDraft, setPostNotice, useDraft, usePost, useWritableBoards, type Draft, type Post } from './api';
 import { EMPTY_DOC, summarize } from './editor/extensions';
 import { PostEditor } from './editor/PostEditor';
 import { PageNotice } from './PageNotice';
@@ -102,6 +102,9 @@ function Writer({ stack, uid, post, draft }: { stack: StackSummary; uid: string;
   const [restored, setRestored] = useState(!!draft);
   const [save, setSave] = useState<SaveState>(draft ? 'saved' : 'idle');
   const [publishing, setPublishing] = useState(false);
+  // 공지로 올리기: 게시판 관리 권한이 있을 때만
+  const canPin = useCan(stack.id)('manage_boards');
+  const [notice, setNotice] = useState(post?.notice ?? false);
   const board = boards.find((b) => b.id === boardId);
   // 말머리는 지금 게시판의 것만 (게시판을 바꾸거나 말머리가 지워지면 비움)
   const prefixes = board?.prefixes ?? [];
@@ -175,6 +178,9 @@ function Writer({ stack, uid, post, draft }: { stack: StackSummary; uid: string;
         prefixId: prefix?.id ?? null,
       });
       dirty.current = false;
+      if (canPin && notice !== (post?.notice ?? false)) {
+        await setPostNotice(r.id, notice).catch((e: Error) => toast(e.message, 'danger'));
+      }
       void qc.invalidateQueries({ queryKey: postsKey(stack.id) });
       void qc.invalidateQueries({ queryKey: postKey(r.id) });
       toast(post ? '글을 고쳤어요.' : '글을 올렸어요.', 'success');
@@ -307,6 +313,24 @@ function Writer({ stack, uid, post, draft }: { stack: StackSummary; uid: string;
             ))}
           </ScrollArea>
         </Menu>
+
+        {canPin && (
+          <Tooltip label={notice ? '공지로 올려요 (목록 맨 위에 고정)' : '공지로 올리기'} side="bottom">
+            <button
+              type="button"
+              aria-label="공지로 올리기"
+              aria-pressed={notice}
+              onClick={() => setNotice((v) => !v)}
+              className={cn(
+                'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] transition-colors',
+                notice ? 'border-accent/40 bg-accent-soft text-accent' : 'border-border text-text-muted hover:border-border-strong hover:text-text',
+              )}
+            >
+              <Megaphone className="size-4" />
+              <span className="hidden sm:inline">공지</span>
+            </button>
+          </Tooltip>
+        )}
 
         <div className="mr-2 ml-auto">
           <SaveStatus state={save} />

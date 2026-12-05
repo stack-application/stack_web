@@ -1,8 +1,9 @@
-import { ChevronLeft, ChevronRight, Eye, FileText, Heart, ImageIcon, Lock, MessageSquare, PenSquare, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, FileText, Heart, ImageIcon, Lock, Megaphone, MessageSquare, PenSquare, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useId, useState, type ReactNode, type Ref } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { usePosts, usePostsRealtime } from '@/features/posts/api';
+import { pinsNotices, useNotices, usePosts, usePostsRealtime, type PostListItem } from '@/features/posts/api';
+import { UserAvatar } from '@/components/UserAvatar';
 import { findPrefix, PrefixChip } from '@/features/stacks/boards/PrefixChip';
 import { Collapse } from '@/components/ui/Collapse';
 import { LoadMore } from '@/components/ui/LoadMore';
@@ -58,19 +59,26 @@ export function PostsWidget({ widget, measureRef }: { widget: WidgetRow; measure
   // 글: 보여 줄 수 있을 때만 서버에서 (내려가면 이어서)
   usePostsRealtime(widget.stack_id);
   const list = usePosts(widget.stack_id, state === 'ok' ? target : null, query, prefix);
-  const posts: PostItem[] = (list.data?.pages.flat() ?? []).map((p) => ({
+  // 공지: 게시판 · 전체 글에서 맨 위에 고정 (일반 목록에서는 빠짐)
+  const noticeList = useNotices(widget.stack_id, state === 'ok' && pinsNotices(target) ? target : null);
+  const toItem = (p: PostListItem): PostItem => ({
     id: p.id,
     number: p.number,
     prefix: findPrefix(boards, p.boardId, p.prefixId),
     title: p.title,
+    excerpt: p.excerpt,
+    thumbUrl: p.thumbUrl,
     author: p.author.displayName,
+    authorAvatar: p.author.avatarUrl,
     createdAt: p.createdAt,
     views: p.views,
     likes: p.likes,
     comments: p.comments,
     notice: p.notice,
     hasImage: p.hasImage,
-  }));
+  });
+  const posts = (list.data?.pages.flat() ?? []).map(toItem);
+  const notices = (noticeList.data ?? []).map(toItem);
   const more = () => list.hasNextPage && !list.isFetchingNextPage && void list.fetchNextPage();
   const pager = state === 'ok' && posts.length > 0 && (c.paging === 'pages' || c.paging === 'more');
   const pad = c.surface === 'card' ? 'clamp(12px,1.6cqw,20px)' : '4px';
@@ -99,6 +107,7 @@ export function PostsWidget({ widget, measureRef }: { widget: WidgetRow; measure
         prefixes={prefixes}
         prefix={prefix}
         onPrefix={pickPrefix}
+        notices={notices}
       />
     );
   const padStyle = c.surface === 'card' ? { padding: pad } : { paddingBlock: pad };
@@ -143,6 +152,7 @@ function Body({
   prefixes,
   prefix,
   onPrefix,
+  notices,
 }: {
   c: PostsConfig;
   board: Board | undefined;
@@ -158,6 +168,8 @@ function Body({
   prefixes: Prefix[];
   prefix: string | null;
   onPrefix: (id: string | null) => void;
+  /** 맨 위에 고정할 공지 */
+  notices: PostItem[];
 }) {
   const canWrite = useCanWriteBoard(board?.id).data;
   const { stackSlug } = useParams();
@@ -165,6 +177,9 @@ function Body({
   const open = (id: string) => navigate(`/s/${stackSlug}/p/${id}`);
   // 말머리 칸은 말머리가 있는 글이 있을 때만 (빈 칸으로 자리만 차지하지 않게)
   const cv = { ...c, colPrefix: c.colPrefix && posts.some((p) => !!p.prefix) };
+  // 보기 형태: 게시판 설정(목록 · 갤러리 · 피드)을 따름. 전체 글 등 기본 항목은 부품 설정 그대로
+  const view = board?.layout === 'gallery' ? 'gallery' : board?.layout === 'feed' ? 'feed' : c.view;
+  const pinned = !query && !prefix ? notices : [];
 
   return (
     <div className={cn('flex flex-col', fill && 'flex-1')}>
@@ -223,9 +238,20 @@ function Body({
         )}
       </AnimatePresence>
 
-      <Swap id={`${query}:${prefix ?? ''}:${loading ? 'loading' : posts.length ? 'list' : 'empty'}`} fill={fill}>
+      {/* 공지: 맨 위에 고정 (검색 · 말머리로 거를 때는 숨기고 결과에 섞여 나옴) */}
+      <AnimatePresence initial={false}>
+        {pinned.length > 0 && (
+          <Collapse initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={spring.smooth}>
+            <Pinned c={c} posts={pinned} open={open} />
+          </Collapse>
+        )}
+      </AnimatePresence>
+
+      <Swap id={`${query}:${prefix ?? ''}:${view}:${loading ? 'loading' : posts.length ? 'list' : 'empty'}`} fill={fill}>
         {loading ? (
           <div className="h-40" aria-busy />
+        ) : posts.length === 0 && pinned.length > 0 ? (
+          <div />
         ) : posts.length === 0 ? (
           query ? (
             <Notice fill={fill} icon={<Search className="size-4" />} title={`‘${query}’ 검색 결과가 없어요`}>
@@ -246,9 +272,13 @@ function Body({
           )
         ) : (
           <>
-            {c.view === 'cards' ? (
+            {view === 'gallery' ? (
+              <Gallery c={cv} posts={posts} open={open} />
+            ) : view === 'feed' ? (
+              <FeedList c={cv} posts={posts} open={open} />
+            ) : view === 'cards' ? (
               <Cards c={cv} posts={posts} open={open} />
-            ) : c.view === 'list' ? (
+            ) : view === 'list' ? (
               <List c={cv} posts={posts} open={open} />
             ) : (
               <Table c={cv} posts={posts} open={open} />
@@ -479,6 +509,114 @@ function Cards({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open: Op
   );
 }
 
+/** 맨 위 공지 (보기 형태와 상관없이 한 줄씩) */
+function Pinned({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open: Opener }) {
+  return (
+    <ul className="mb-3 overflow-hidden rounded-xl border border-border">
+      {posts.map((p) => (
+        <li
+          key={p.id}
+          {...rowProps(p, open)}
+          className="flex cursor-pointer items-center gap-2.5 border-b border-border bg-accent-soft/40 px-3 py-2.5 text-[14px] transition-colors last:border-b-0 hover:bg-accent-soft/70"
+        >
+          <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-md bg-accent px-1.5 text-[11px] font-semibold text-on-accent">
+            <Megaphone className="size-3" />
+            공지
+          </span>
+          <PrefixChip prefix={p.prefix} />
+          <span className="min-w-0 flex-1 truncate font-medium">{p.title}</span>
+          {c.colComments && p.comments > 0 && <span className="shrink-0 text-[12px] font-medium text-accent tabular-nums">[{p.comments}]</span>}
+          <span className="hidden shrink-0 text-[12px] text-text-subtle tabular-nums @md:inline">{formatPostDate(p.createdAt, c.dateFormat)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 갤러리: 대표 사진 바둑판 (사진 없는 글은 첫 글자 대신 글 아이콘) */
+function Gallery({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open: Opener }) {
+  return (
+    <ul className="grid grid-cols-2 gap-x-3 gap-y-5 @xl:grid-cols-3 @4xl:grid-cols-4">
+      {posts.map((p) => (
+        <li key={p.id} {...rowProps(p, open)} className="group cursor-pointer">
+          <div className="relative aspect-square overflow-hidden rounded-xl border border-border bg-surface-2">
+            {p.thumbUrl ? (
+              <img
+                src={p.thumbUrl}
+                alt=""
+                loading="lazy"
+                draggable={false}
+                className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+              />
+            ) : (
+              <div className="grid size-full place-items-center text-text-subtle">
+                <FileText className="size-6" />
+              </div>
+            )}
+            {c.colComments && p.comments > 0 && (
+              <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white tabular-nums backdrop-blur-sm">
+                <MessageSquare className="size-3" />
+                {p.comments}
+              </span>
+            )}
+          </div>
+          <div className="mt-2 flex min-w-0 items-center gap-1.5">
+            {c.colPrefix && <Prefix p={p} />}
+            <span className="truncate text-[14px] font-medium">{p.title}</span>
+          </div>
+          <Meta c={c} p={p} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 피드: 글 앞부분까지 보이는 카드 (사진이 있으면 오른쪽에 작게) */
+function FeedList({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open: Opener }) {
+  return (
+    <ul className="flex flex-col gap-3">
+      {posts.map((p) => (
+        <li
+          key={p.id}
+          {...rowProps(p, open)}
+          className="flex cursor-pointer gap-4 rounded-2xl border border-border bg-surface p-4 transition-colors hover:border-border-strong hover:bg-surface-2/40"
+        >
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 text-[12px] text-text-subtle">
+              <UserAvatar name={p.author} url={p.authorAvatar} className="size-5 text-[10px]" />
+              <span className="truncate text-text-muted">{p.author}</span>
+              <span aria-hidden>·</span>
+              <span className="shrink-0 tabular-nums">{formatPostDate(p.createdAt, 'relative')}</span>
+            </div>
+            <div className="mt-1.5 flex min-w-0 items-center gap-1.5">
+              {c.colPrefix && <Prefix p={p} />}
+              <span className="truncate text-[15px] font-semibold tracking-tight">{p.title}</span>
+            </div>
+            {p.excerpt && <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-text-muted">{p.excerpt}</p>}
+            <div className="mt-2 flex items-center gap-3 text-[12px] text-text-subtle tabular-nums">
+              <span className="inline-flex items-center gap-1">
+                <MessageSquare className="size-3.5" />
+                {compact(p.comments)}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Heart className="size-3.5" />
+                {compact(p.likes)}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Eye className="size-3.5" />
+                {compact(p.views)}
+              </span>
+            </div>
+          </div>
+          {p.thumbUrl && (
+            <img src={p.thumbUrl} alt="" loading="lazy" draggable={false} className="size-20 shrink-0 self-center rounded-xl border border-border object-cover @md:size-24" />
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Paging({ c }: { c: PostsConfig }) {
   if (c.paging === 'none' || c.paging === 'infinite') return null;
   if (c.paging === 'more')
@@ -515,4 +653,3 @@ function Paging({ c }: { c: PostsConfig }) {
   );
 }
 
-/** 목록 끝 표시: 화면에 들어오면 onReach (조금 미리) */

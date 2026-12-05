@@ -18,6 +18,8 @@ export interface PostListItem {
   title: string;
   excerpt: string;
   hasImage: boolean;
+  /** 대표 사진 (글의 첫 사진, 갤러리 보기) */
+  thumbUrl: string | null;
   notice: boolean;
   views: number;
   likes: number;
@@ -29,10 +31,12 @@ export interface Post extends PostListItem {
   stackId: string;
   content: JSONContent;
   editedAt: string | null;
+  /** 내가 좋아요를 눌렀는지 (로그인했을 때만) */
+  liked: boolean;
 }
 
 export const LIST_COLUMNS =
-  'id, number, board_id, prefix_id, title, excerpt, has_image, notice, view_count, like_count, comment_count, created_at, author:profiles!author_id(id, handle, display_name, avatar_url, avatar_path)';
+  'id, number, board_id, prefix_id, title, excerpt, has_image, thumb_path, notice, view_count, like_count, comment_count, created_at, author:profiles!author_id(id, handle, display_name, avatar_url, avatar_path)';
 
 export type Row = {
   id: string;
@@ -42,6 +46,7 @@ export type Row = {
   title: string;
   excerpt: string;
   has_image: boolean;
+  thumb_path: string | null;
   notice: boolean;
   view_count: number;
   like_count: number;
@@ -57,6 +62,7 @@ export const toItem = (r: Row): PostListItem => ({
   title: r.title,
   excerpt: r.excerpt,
   hasImage: r.has_image,
+  thumbUrl: r.thumb_path ? `${env.supabaseUrl}/storage/v1/object/public/post-media/${r.thumb_path}` : null,
   notice: r.notice,
   views: r.view_count,
   likes: r.like_count,
@@ -103,6 +109,8 @@ export function usePosts(stackId: string, target: PostsTarget | null, query: str
         q = q.eq('board_id', target!);
         if (prefix) q = q.eq('prefix_id', prefix);
       }
+      // 공지는 맨 위에 따로 고정 (useNotices) → 일반 목록에서는 뺌. 검색 · 말머리로 거를 때는 그대로 둠
+      if (pinsNotices(target) && !query.trim() && !prefix) q = q.eq('notice', false);
       const text = query
         .trim()
         .replace(/[%_,()\\]/g, ' ')
@@ -118,6 +126,28 @@ export function usePosts(stackId: string, target: PostsTarget | null, query: str
     },
   });
 }
+
+/**
+ * 맨 위에 고정할 공지 (게시판 하나 · 전체 글). 다른 목록(인기 · 내 글 등)에는 없음.
+ * 일반 목록에서는 공지를 빼고 보여 줌 (두 번 나오지 않게) — usePosts 의 target 이 게시판 · 'all' 일 때
+ */
+export function useNotices(stackId: string, target: PostsTarget | null) {
+  const uid = useUserId();
+  const pinned = !!target && (target === 'all' || !['popular', 'mine', 'commented'].includes(target));
+  return useQuery({
+    queryKey: [...postsKey(stackId), 'notices', target, uid],
+    enabled: pinned,
+    staleTime: 30_000,
+    queryFn: async () => {
+      let q = supabase.from('stack_posts').select(LIST_COLUMNS).eq('stack_id', stackId).eq('notice', true);
+      if (target !== 'all') q = q.eq('board_id', target!);
+      const { data, error } = await q.order('created_at', { ascending: false }).limit(10).returns<Row[]>();
+      if (error) throw new Error('공지를 불러오지 못했어요.');
+      return data.map(toItem);
+    },
+  });
+}
+export const pinsNotices = (target: PostsTarget | null) => !!target && !['popular', 'mine', 'commented'].includes(target);
 
 /** 새 글 · 고친 글 · 지운 글을 바로 (보는 사람 모두) */
 export function usePostsRealtime(stackId: string | undefined) {
@@ -148,14 +178,15 @@ export function usePost(id: string | undefined) {
     enabled: !!id,
     staleTime: 30_000,
     queryFn: async (): Promise<Post | null> => {
+      // 내 좋아요: 정책상 내 것만 보이므로 붙여서 한 번에
       const { data, error } = await supabase
         .from('stack_posts')
-        .select(`${LIST_COLUMNS}, stack_id, content, edited_at`)
+        .select(`${LIST_COLUMNS}, stack_id, content, edited_at${uid ? ', my_like:stack_post_likes(user_id)' : ''}`)
         .eq('id', id!)
-        .maybeSingle<Row & { stack_id: string; content: JSONContent; edited_at: string | null }>();
+        .maybeSingle<Row & { stack_id: string; content: JSONContent; edited_at: string | null; my_like?: { user_id: string }[] }>();
       if (error) throw new Error('글을 불러오지 못했어요.');
       if (!data) return null;
-      return { ...toItem(data), stackId: data.stack_id, content: data.content, editedAt: data.edited_at };
+      return { ...toItem(data), stackId: data.stack_id, content: data.content, editedAt: data.edited_at, liked: !!data.my_like?.length };
     },
   });
 }
@@ -254,6 +285,19 @@ export async function publishPost(input: {
   });
   if (error) throw friendly(error);
   return data as { id: string; number: number };
+}
+
+/** 좋아요 누르기 / 취소 → 서버의 지금 값 */
+export async function togglePostLike(id: string) {
+  const { data, error } = await supabase.rpc('toggle_post_like', { p_post: id });
+  if (error) throw new Error(error.message === 'not_member' ? '멤버만 좋아요를 누를 수 있어요.' : (MESSAGES[error.message] ?? '좋아요를 누르지 못했어요.'));
+  return data as { liked: boolean; count: number };
+}
+
+/** 공지로 고정 / 해제 (게시판 관리 권한) */
+export async function setPostNotice(id: string, notice: boolean) {
+  const { error } = await supabase.rpc('set_post_notice', { p_post: id, p_notice: notice });
+  if (error) throw friendly(error);
 }
 
 export async function deletePost(id: string) {

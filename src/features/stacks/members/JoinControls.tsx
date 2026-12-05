@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { cn } from '@/lib/cn';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import { DoorOpen, Lock, LogIn, LogOut, MoreHorizontal, UserPlus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -20,7 +21,8 @@ import { cancelJoinRequest, joinStack, leaveStack, refreshMembers, useMyStatus }
  * Stack 헤더 오른쪽: 가입 · 가입 신청 · 신청 취소 · (멤버) 나가기.
  * 가입 방식(누구나 / 승인 후 / 초대로만 / 가입 중단)과 내 상태에 따라 바뀐다.
  */
-export function JoinControls({ stack }: { stack: StackSummary }) {
+/** block: 사이드바처럼 한 줄을 꽉 채움 (아래 글쓰기 버튼과 같은 폭 · 높이) */
+export function JoinControls({ stack, block = false }: { stack: StackSummary; block?: boolean }) {
   const uid = useUserId();
   const qc = useQueryClient();
   const { pathname } = useLocation();
@@ -57,9 +59,9 @@ export function JoinControls({ stack }: { stack: StackSummary }) {
 
   return (
     <>
-      <Swap id={state} inline>
+      <Swap id={state} inline={!block}>
         {state === 'guest' ? (
-          <SmallButton icon={<LogIn className="size-3.5" />} onClick={() => void signInWithGoogle(pathname)}>
+          <SmallButton block={block} icon={<LogIn className="size-3.5" />} onClick={() => void signInWithGoogle(pathname)}>
             로그인하고 가입
           </SmallButton>
         ) : state === 'loading' ? (
@@ -68,6 +70,7 @@ export function JoinControls({ stack }: { stack: StackSummary }) {
           <MemberMenu stack={stack} isOwner={s?.role === 'owner'} />
         ) : state === 'requested' ? (
           <SmallButton
+            block={block}
             variant="secondary"
             icon={<X className="size-3.5" />}
             loading={busy}
@@ -81,11 +84,11 @@ export function JoinControls({ stack }: { stack: StackSummary }) {
             신청 취소
           </SmallButton>
         ) : state === 'open' ? (
-          <SmallButton icon={<UserPlus className="size-3.5" />} loading={busy} onClick={() => void join()}>
+          <SmallButton block={block} icon={<UserPlus className="size-3.5" />} loading={busy} onClick={() => void join()}>
             가입하기
           </SmallButton>
         ) : state === 'approval' ? (
-          <SmallButton icon={<UserPlus className="size-3.5" />} loading={busy} onClick={() => (stack.joinQuestions.length ? setAsking(true) : void join())}>
+          <SmallButton block={block} icon={<UserPlus className="size-3.5" />} loading={busy} onClick={() => (stack.joinQuestions.length ? setAsking(true) : void join())}>
             가입 신청
           </SmallButton>
         ) : (
@@ -93,7 +96,12 @@ export function JoinControls({ stack }: { stack: StackSummary }) {
             label={state === 'invite' ? '초대 링크를 받으면 가입할 수 있어요' : state === 'banned' ? '이 Stack 에서 차단됐어요' : '지금은 가입을 받지 않아요'}
             side="bottom"
           >
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12px] text-text-subtle">
+            <span
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-lg px-2.5 text-[12px] text-text-subtle',
+                block ? 'h-9 w-full justify-center rounded-[10px] border border-dashed border-border-strong' : 'h-8',
+              )}
+            >
               <Lock className="size-3.5" />
               {state === 'invite' ? '초대로만 가입' : state === 'banned' ? '가입할 수 없음' : '가입 중단'}
             </span>
@@ -111,7 +119,9 @@ function SmallButton({
   onClick,
   loading,
   variant = 'primary',
+  block = false,
 }: {
+  block?: boolean;
   icon: React.ReactNode;
   children: React.ReactNode;
   onClick: () => void;
@@ -119,7 +129,13 @@ function SmallButton({
   variant?: 'primary' | 'secondary';
 }) {
   return (
-    <Button variant={variant} className="h-8 px-3 text-[13px]" icon={icon} loading={loading} onClick={onClick}>
+    <Button
+      variant={variant}
+      className={block ? 'h-9 w-full rounded-[10px]! px-3 text-[13px]' : 'h-8 px-3 text-[13px]'}
+      icon={icon}
+      loading={loading}
+      onClick={onClick}
+    >
       {children}
     </Button>
   );

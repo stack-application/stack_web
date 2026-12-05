@@ -150,7 +150,7 @@ export function FakeStackPlayground() {
         }),
         board('b3', 'g2', 'gallery', '사진첩', 'image', { layout: 'gallery' }),
         board('b4', 'g2', 'staff', '스태프 방', 'coffee', { readAccess: 'classes', readClasses: ['c1'], writeAccess: 'classes', writeClasses: ['c1'] }),
-        board('b5', null, 'hello', '가입 인사', 'hand', { description: '새로 오신 분들 인사 나눠요' }),
+        board('b5', null, 'hello', '가입 인사', 'hand', { description: '새로 오신 분들 인사 나눠요', layout: 'feed' }),
       ];
       qc.setQueryData(['stack-boards', fake.id, uid], {
         groups: [
@@ -172,6 +172,7 @@ export function FakeStackPlayground() {
       number: n,
       boardId: 'b2',
       prefixId: null as string | null,
+      thumbUrl: null as string | null,
       title,
       excerpt: '',
       hasImage: false,
@@ -199,6 +200,30 @@ export function FakeStackPlayground() {
       post(2, '디저트 맛집 추천 받아요', { prefixId: '11111111-1111-4111-8111-111111111111' }),
     ];
     qc.setQueryData(['stack-posts', fake.id, 'b2', '', me], { pages: [freePosts], pageParams: [0] });
+    // 공지 (자유게시판 · 전체 글 맨 위)
+    const notice = post(9, '자유게시판 이용 규칙', { notice: true, excerpt: '서로 존중해 주세요.' });
+    qc.setQueryData(['stack-posts', fake.id, 'notices', 'b2', me], [notice]);
+    qc.setQueryData(['stack-posts', fake.id, 'notices', 'all', me], [notice]);
+    // 사진첩(갤러리) · 가입 인사(피드)
+    const sun = `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/post-media/1aa52f96-7e5b-4b0e-b1be-063e2828ef27/2f95bdcf-03ce-4618-b264-0e377473a5c6/df9f78cb-6076-480b-b066-e09e49055111.webp`;
+    qc.setQueryData(['stack-posts', fake.id, 'b3', '', me], {
+      pages: [[
+        post(8, '해바라기 밭 다녀왔어요', { boardId: 'b3', hasImage: true, thumbUrl: sun, comments: 4 }),
+        post(7, '오늘의 마카롱', { boardId: 'b3', hasImage: true, thumbUrl: sun }),
+        post(6, '사진 없는 글', { boardId: 'b3' }),
+        post(5, '여름 하늘', { boardId: 'b3', hasImage: true, thumbUrl: sun, comments: 1 }),
+      ]],
+      pageParams: [0],
+    });
+    qc.setQueryData(['stack-posts', fake.id, 'notices', 'b3', me], []);
+    qc.setQueryData(['stack-posts', fake.id, 'b5', '', me], {
+      pages: [[
+        post(4, '안녕하세요 새로 왔어요!', { boardId: 'b5', excerpt: '디저트 좋아하는 대학생이에요. 마카롱 만드는 법 배우고 싶어서 가입했어요. 잘 부탁드려요!', hasImage: true, thumbUrl: sun }),
+        post(1, '가입 인사 드려요', { boardId: 'b5', excerpt: '반가워요. 앞으로 자주 올게요.' }),
+      ]],
+      pageParams: [0],
+    });
+    qc.setQueryData(['stack-posts', fake.id, 'notices', 'b5', me], []);
     for (const id of ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'])
       qc.setQueryData(['stack-posts', fake.id, 'b2', '', me, id], { pages: [freePosts.filter((p) => p.prefixId === id)], pageParams: [0] });
     // 글 보기 (p3) · 댓글 (답글 줄기 포함)

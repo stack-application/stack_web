@@ -176,9 +176,7 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
                       exit={{ opacity: 0, height: 0 }}
                       transition={spring.smooth}
                     >
-                      <div className="flex px-1">
-                        <JoinControls stack={stack} />
-                      </div>
+                      <JoinControls stack={stack} block />
                     </Collapse>
                   )}
                 </AnimatePresence>

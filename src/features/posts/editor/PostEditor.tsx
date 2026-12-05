@@ -93,8 +93,9 @@ export function PostEditor({
     editorProps: {
       attributes: comment
         ? { class: 'post-content comment-content outline-none', 'aria-label': '댓글 내용' }
-        : // 왼쪽 손잡이 자리까지 에디터 영역으로 (거기에 마우스를 올려도 손잡이가 뜨게)
-          { class: 'post-content outline-none -ml-16 pl-16', 'aria-label': '글 내용' },
+        : // 왼쪽 손잡이 자리까지 에디터 영역으로 (거기에 마우스를 올려도 손잡이가 뜨게).
+          // 손가락이 기본인 기기는 화면 여백만큼만 (손잡이가 화면 밖으로 나가지 않게, 글은 제목과 같은 줄에서 시작)
+          { class: 'post-content outline-none -ml-16 pl-16 pointer-coarse:-ml-5 pointer-coarse:pl-5', 'aria-label': '글 내용' },
       handleKeyDown: (_view, event) => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && submitRef.current) {
           event.preventDefault();

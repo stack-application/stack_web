@@ -3,7 +3,11 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/react';
 import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Copy, GripVertical, Plus, Trash2 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { NodeSelection } from '@tiptap/pm/state';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { spring } from '@/lib/motion';
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '@/components/ui/Menu';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { CALLOUT_TONES, type CalloutTone } from './blocks/Callout';
@@ -36,6 +40,8 @@ const lock = (editor: Editor, v: boolean) => editor.view.dispatch(editor.state.t
  * 끄는 동안의 움직임은 Web Animations 로만 (글 내용 DOM 의 속성을 건드리지 않아 에디터가 다시 그리지 않음)
  */
 export function BlockHandle({ editor }: { editor: Editor }) {
+  // 손가락이 기본인 기기(휴대폰 · 태블릿): 마우스 올림이 없으므로 쓰고 있는 블록 옆에 손잡이
+  const coarse = useMediaQuery('(pointer: coarse)');
   const hovered = useRef<{ pos: number; node: PMNode } | null>(null);
   const grip = useRef<HTMLSpanElement>(null);
   const [menu, setMenu] = useState<{ pos: number; node: PMNode } | null>(null);
@@ -155,34 +161,38 @@ export function BlockHandle({ editor }: { editor: Editor }) {
 
   return (
     <>
-      <DragHandle editor={editor} onNodeChange={({ node, pos }) => (hovered.current = node && pos >= 0 ? { pos, node } : null)}>
-        <div className="flex items-center gap-0.5 pr-1.5" onDragStart={(e) => e.preventDefault()}>
-          <Tooltip label="아래에 블록 넣기" side="top">
-            <button
-              type="button"
-              aria-label="아래에 블록 넣기"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={addBelow}
-              className="grid size-6 place-items-center rounded-md text-text-subtle transition-colors hover:bg-surface-2 hover:text-text"
-            >
-              <Plus className="size-4" />
-            </button>
-          </Tooltip>
-          <Tooltip label="끌어서 옮기기 · 눌러서 메뉴" side="top">
-            <span
-              ref={grip}
-              role="button"
-              tabIndex={-1}
-              aria-label="블록 메뉴"
-              onMouseDown={(e) => e.preventDefault()}
-              onPointerDown={onPointerDown}
-              className="grid h-6 w-5 cursor-grab touch-none place-items-center rounded-md text-text-subtle transition-colors hover:bg-surface-2 hover:text-text active:cursor-grabbing"
-            >
-              <GripVertical className="size-4" />
-            </span>
-          </Tooltip>
-        </div>
-      </DragHandle>
+      {coarse ? (
+        <TouchGrip editor={editor} gripRef={grip} current={hovered} keep={!!menu} onPointerDown={onPointerDown} />
+      ) : (
+        <DragHandle editor={editor} onNodeChange={({ node, pos }) => (hovered.current = node && pos >= 0 ? { pos, node } : null)}>
+          <div className="flex items-center gap-0.5 pr-1.5" onDragStart={(e) => e.preventDefault()}>
+            <Tooltip label="아래에 블록 넣기" side="top">
+              <button
+                type="button"
+                aria-label="아래에 블록 넣기"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={addBelow}
+                className="grid size-6 place-items-center rounded-md text-text-subtle transition-colors hover:bg-surface-2 hover:text-text"
+              >
+                <Plus className="size-4" />
+              </button>
+            </Tooltip>
+            <Tooltip label="끌어서 옮기기 · 눌러서 메뉴" side="top">
+              <span
+                ref={grip}
+                role="button"
+                tabIndex={-1}
+                aria-label="블록 메뉴"
+                onMouseDown={(e) => e.preventDefault()}
+                onPointerDown={onPointerDown}
+                className="grid h-6 w-5 cursor-grab touch-none place-items-center rounded-md text-text-subtle transition-colors hover:bg-surface-2 hover:text-text active:cursor-grabbing"
+              >
+                <GripVertical className="size-4" />
+              </span>
+            </Tooltip>
+          </div>
+        </DragHandle>
+      )}
 
       <Menu open={!!menu} onClose={closeMenu} anchor={grip} label="블록 메뉴" placement="bottom-start" width={220}>
         {menu?.node.isTextblock && (
@@ -431,4 +441,110 @@ function beginDrag(editor: Editor, pos: number, startY: number, grip: HTMLElemen
         );
     },
   };
+}
+
+/**
+ * 손가락용 손잡이: 커서가 있는 맨 위 블록의 왼쪽(화면 여백)에 붙음.
+ * 누르면 블록 메뉴, 끌면 블록이 따라오며 옮겨짐 (마우스 손잡이와 같은 동작).
+ * 에디터를 떠나면 숨김 (메뉴가 열려 있거나 끄는 중이면 유지)
+ */
+function TouchGrip({
+  editor,
+  gripRef,
+  current,
+  keep,
+  onPointerDown,
+}: {
+  editor: Editor;
+  gripRef: React.RefObject<HTMLSpanElement | null>;
+  current: React.RefObject<{ pos: number; node: PMNode } | null>;
+  keep: boolean;
+  onPointerDown: (e: React.PointerEvent) => void;
+}) {
+  const [at, setAt] = useState<{ pos: number; node: PMNode; top: number; left: number; h: number } | null>(null);
+  const [focused, setFocused] = useState(false);
+  const pressing = useRef(false);
+
+  const measure = useCallback(() => {
+    const { view, state } = editor;
+    const sel = state.selection;
+    const pos = sel instanceof NodeSelection && sel.$from.depth === 0 ? sel.from : sel.$from.depth >= 1 ? sel.$from.before(1) : null;
+    const node = pos == null ? null : state.doc.nodeAt(pos);
+    const dom = pos == null ? null : view.nodeDOM(pos);
+    const box = view.dom.parentElement?.parentElement;
+    if (pos == null || !node || !(dom instanceof HTMLElement) || !box) return setAt(null);
+    const r = dom.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    const v = view.dom.getBoundingClientRect();
+    // 글자 블록은 첫 줄 가운데에, 나머지는 위쪽에
+    const line = node.isTextblock ? Math.min(r.height, parseFloat(getComputedStyle(dom).lineHeight) || 24) : 28;
+    setAt({ pos, node, top: r.top - b.top + line / 2 - 14, left: v.left - b.left, h: line });
+  }, [editor]);
+
+  useEffect(() => {
+    let raf = 0;
+    const soon = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(measure);
+    };
+    let blurTimer: number | undefined;
+    const onFocus = () => {
+      window.clearTimeout(blurTimer);
+      setFocused(true);
+      soon();
+    };
+    // 손잡이를 누르는 순간 에디터가 잠깐 포커스를 잃어도 사라지지 않게 조금 기다림
+    const onBlur = () => {
+      blurTimer = window.setTimeout(() => !pressing.current && setFocused(false), 200);
+    };
+    editor.on('selectionUpdate', soon);
+    editor.on('update', soon);
+    editor.on('focus', onFocus);
+    editor.on('blur', onBlur);
+    window.addEventListener('resize', soon);
+    if (editor.isFocused) onFocus();
+    return () => {
+      editor.off('selectionUpdate', soon);
+      editor.off('update', soon);
+      editor.off('focus', onFocus);
+      editor.off('blur', onBlur);
+      window.removeEventListener('resize', soon);
+      cancelAnimationFrame(raf);
+      window.clearTimeout(blurTimer);
+    };
+  }, [editor, measure]);
+
+  const show = !!at && (focused || keep);
+  return (
+    <AnimatePresence>
+      {show && (
+        <motion.span
+          ref={gripRef}
+          role="button"
+          tabIndex={-1}
+          aria-label="블록 메뉴 · 끌어서 옮기기"
+          initial={{ opacity: 0, scale: 0.7, x: at.left, y: at.top }}
+          animate={{ opacity: 1, scale: 1, x: at.left, y: at.top }}
+          exit={{ opacity: 0, scale: 0.7 }}
+          transition={spring.snappy}
+          onMouseDown={(e) => e.preventDefault()}
+          onPointerDown={(e) => {
+            pressing.current = true;
+            current.current = { pos: at.pos, node: at.node };
+            const up = () => {
+              pressing.current = false;
+              window.removeEventListener('pointerup', up);
+              window.removeEventListener('pointercancel', up);
+            };
+            window.addEventListener('pointerup', up);
+            window.addEventListener('pointercancel', up);
+            onPointerDown(e);
+          }}
+          className="absolute top-0 left-0 z-10 grid h-7 w-5 touch-none place-items-center rounded-md text-text-subtle active:bg-surface-2 active:text-text"
+        >
+          <GripVertical className="size-4" />
+        </motion.span>
+      )}
+    </AnimatePresence>
+  );
 }

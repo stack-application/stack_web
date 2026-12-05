@@ -23,7 +23,7 @@ const linkOptions = (editable: boolean) => ({
   isAllowedUri: (url: string) => isSafeHref(url),
   HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' },
 });
-const imageExt = () => Image.configure({ inline: false, allowBase64: false, HTMLAttributes: { loading: 'lazy', decoding: 'async' } });
+const imageExt = () => Image.configure({ inline: false, allowBase64: false, HTMLAttributes: { loading: 'lazy', decoding: 'async', 'data-zoomable': '' } });
 
 /** 댓글에서 쓰는 것만 (블록 · 글자 모양). 보기 전에 이 밖의 것은 뺌 */
 export const COMMENT_NODES = new Set(['doc', 'paragraph', 'text', 'hardBreak', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'codeBlock', 'image']);
@@ -76,7 +76,7 @@ export function baseExtensions({ editable, extra = [] }: { editable: boolean; ex
     BackgroundColor,
     // 정렬: 글 · 제목 · 사진 (Ctrl+Shift+L/E/R)
     TextAlign.configure({ types: ['heading', 'paragraph', 'image'], alignments: ['left', 'center', 'right'] }),
-    Image.configure({ inline: false, allowBase64: false, HTMLAttributes: { loading: 'lazy', decoding: 'async' } }),
+    Image.configure({ inline: false, allowBase64: false, HTMLAttributes: { loading: 'lazy', decoding: 'async', 'data-zoomable': '' } }),
     ...(editable
       ? [
           Placeholder.configure({

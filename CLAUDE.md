@@ -72,6 +72,12 @@
 - public 테이블은 RLS 자동 활성화 + API 역할 기본 권한 없음 → 테이블마다 `grant` 와 정책을 명시. 적용 후 `npm run db:audit`.
 - 비밀 값(DB 연결 문자열)은 `supabase/.env` 에만. 브라우저에는 publishable 키만.
 
+## 글 좋아요 · 공지 · 보기 형태 · 사진
+- 글 좋아요: `stack_post_likes` · `toggle_post_like` (내 것만 보임, 개수는 트리거). 공지: `set_post_notice` (manage_boards) → 게시판 · 전체 글 맨 위 고정 (`useNotices`, 일반 목록에서는 빠짐).
+- 게시판 보기 형태(`stack_boards.layout`): list → 표/목록, gallery → 대표 사진 바둑판, feed → 앞부분 카드. 대표 사진은 `stack_posts.thumb_path` (첫 우리 저장소 사진, 트리거가 채움).
+- 글 · 댓글 사진은 누르면 `Lightbox` (`src/components/image`) — 제자리에서 커지고 돌아감. 크게 볼 사진은 `img[data-zoomable]` (Image 확장 HTMLAttributes).
+- 블록 손잡이: 마우스는 `DragHandle`(올리면 보임), 손가락 기기(`pointer: coarse`)는 커서가 있는 블록 옆 `TouchGrip`. 에디터 왼쪽 여백은 손가락 기기에서 화면 여백만큼.
+
 ## 피드 · 탐색 · 알림
 - 탐색 `/explore`: `explore_stacks` (인기 · 활발한 · 새로운, 삭제 예정 제외). 멤버 수 · 글 수는 `private.stack_stats` (트리거가 맞춤). Stack 소개는 `stacks.description` (`update_stack_description`, 기본 정보 설정).
 - 피드 `/`: 가입한 Stack 의 글 (`src/features/feed`). 읽기 권한은 글 정책이 거름.
