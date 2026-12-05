@@ -97,3 +97,36 @@ export function useMyRole(slug: string | undefined): StackRole | null {
   const { data } = useMyStacks();
   return data?.find((s) => s.slug === slug)?.role ?? null;
 }
+
+/** Stack 멤버 수 · 글 수 (가입 · 탈퇴 · 새 글에 실시간으로) */
+export function useStackCounts(stackId: string | undefined) {
+  const qc = useQueryClient();
+  const key = ['stack-counts', stackId ?? ''];
+  useEffect(() => {
+    if (!stackId) return;
+    const channel = supabase
+      .channel(`stack-counts:${stackId}:${crypto.randomUUID().slice(0, 8)}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_stats', filter: `stack_id=eq.${stackId}` }, (p) => {
+        const r = p.new as { member_count?: number; post_count?: number } | null;
+        if (r && typeof r.member_count === 'number') qc.setQueryData(['stack-counts', stackId], { members: r.member_count, posts: r.post_count ?? 0 });
+      })
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [stackId, qc]);
+  return useQuery({
+    queryKey: key,
+    enabled: !!stackId,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('stack_stats')
+        .select('member_count, post_count')
+        .eq('stack_id', stackId!)
+        .maybeSingle<{ member_count: number; post_count: number }>();
+      if (error) throw new Error('Stack 정보를 불러오지 못했어요.');
+      return { members: data?.member_count ?? 0, posts: data?.post_count ?? 0 };
+    },
+  });
+}

@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Search, Settings, SquarePen } from 'lucide-react';
+import { ArrowLeft, Search, Settings, SquarePen, Users } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useLocation, useMatch, useNavigate } from 'react-router';
 import { Collapse } from '@/components/ui/Collapse';
 import { ScrollArea } from '@/components/ui/ScrollArea';
-import { Swap } from '@/components/ui/Swap';
+import { Pop, Swap } from '@/components/ui/Swap';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { IconButton } from '@/components/ui/IconButton';
 import { StackAvatar } from '@/components/StackAvatar';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -14,7 +15,7 @@ import { useBoards } from '@/features/stacks/boards/api';
 import { useStackParts } from '@/features/stacks/home/parts';
 import { useMyStatus, useMyStatusRealtime } from '@/features/stacks/members/api';
 import { JoinControls } from '@/features/stacks/members/JoinControls';
-import { useStack } from '@/features/stacks/queries';
+import { useStack, useStackCounts } from '@/features/stacks/queries';
 import { useHomeEntry, useStackHomeRealtime } from '@/features/home/api';
 import { SECTIONS, sectionPath } from '@/features/stacks/settings/sections';
 import type { StackSummary } from '@/features/stacks/types';
@@ -97,6 +98,7 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
   const sections = useSettingsSections(stack);
   const parts = useStackParts(stack);
   const layoutId = useStackIconLayoutId(stack.id);
+  const counts = useStackCounts(stack.id).data;
   useCloseOnPick(parts.nav.id);
   const uid = useUserId();
   const showJoin = !stack.deletionScheduledFor && (!uid || (!!status.data && !status.data.role));
@@ -131,7 +133,15 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
             </motion.span>
             <motion.span className="min-w-0" initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} transition={{ ...spring.smooth, delay: 0.05 }}>
               <span className="block truncate text-[14px] leading-tight font-semibold tracking-tight">{stack.name}</span>
-              <span className="block truncate text-[11px] text-text-subtle">/s/{stack.slug}</span>
+              {/* 멤버 수 (실시간). 줄 높이는 미리 잡아 둬서 숫자가 뜰 때 이름이 움직이지 않게 */}
+              <span className="flex h-4 min-w-0 items-center text-[11px] text-text-subtle">
+                <Pop show={counts !== undefined} className="inline-flex shrink-0 items-center gap-1 tabular-nums">
+                  <Users className="size-3" />
+                  <span>
+                    멤버 <AnimatedNumber value={counts?.members ?? 0} />명
+                  </span>
+                </Pop>
+              </span>
             </motion.span>
           </Link>
           {canManage && (
