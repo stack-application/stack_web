@@ -37,18 +37,25 @@ export function Lightbox({ images, start, onClose }: { images: LightboxImage[]; 
     [count],
   );
 
-  // 닫기: 처음 사진이면 제자리로 돌아가며, 아니면 흐려지며
+  // 닫기: 처음 사진이면 제자리로 돌아가며, 아니면 흐려지며. 배경도 같은 박자로 옅어진 뒤에 닫힘
   const flip = useRef<{ close: () => Promise<void> } | null>(null);
+  const closingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const close = useCallback(async () => {
-    if (closing) return;
+    if (closingRef.current) return;
+    closingRef.current = true;
     setClosing(true);
-    animate(backdrop, 0, { duration: 0.22 });
-    await (flip.current?.close() ?? Promise.resolve());
-    onClose();
-  }, [closing, backdrop, onClose]);
+    await Promise.all([animate(backdrop, 0, spring.snappy), flip.current?.close() ?? Promise.resolve()]);
+    onCloseRef.current();
+  }, [backdrop]);
+
+  // 열 때 한 번만: 배경이 진해짐 (닫는 중에 다시 진해지지 않게 따로 둠)
+  useEffect(() => {
+    animate(backdrop, 1, spring.smooth);
+  }, [backdrop]);
 
   useEffect(() => {
-    animate(backdrop, 1, { duration: 0.22 });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -58,7 +65,7 @@ export function Lightbox({ images, start, onClose }: { images: LightboxImage[]; 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [backdrop, close, go]);
+  }, [close, go]);
 
   // 옆 사진 미리 받아 두기
   useEffect(() => {
