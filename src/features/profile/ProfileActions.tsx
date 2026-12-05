@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Ban, Check, Clock, Flag, MessageCircle, MoreVertical, UserCheck, UserMinus, UserPlus, X } from 'lucide-react';
+import { Ban, Check, ChevronDown, Clock, Flag, MessageCircle, MoreVertical, UserCheck, UserMinus, UserPlus, X } from 'lucide-react';
 import { ReportDialog } from '@/features/reports/ReportDialog';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -8,6 +8,7 @@ import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu';
 import { Swap } from '@/components/ui/Swap';
 import { toast } from '@/components/ui/Toaster';
 import { removeFriend, requestFriend, respondFriend, useFriends } from '@/features/friends/api';
+import { RemoveFriendDialog } from '@/features/friends/RemoveFriendDialog';
 import { setBlocked, usePeer, type Person } from '@/features/messages/api';
 import { cn } from '@/lib/cn';
 
@@ -15,7 +16,7 @@ import { cn } from '@/lib/cn';
 const btn = 'inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors disabled:opacity-60 sm:px-3';
 const label = 'sr-only sm:not-sr-only';
 
-/** 다른 사람 프로필의 버튼: 친구(요청 · 받기 · 친구) · 메시지 · 더 보기(끊기 · 차단) */
+/** 다른 사람 프로필의 버튼: 친구(요청 · 받기 · 친구 → 누르면 친구 삭제) · 메시지 · 더 보기(친구 삭제 · 차단 · 신고) */
 export function ProfileActions({ person }: { person: Person }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -27,6 +28,9 @@ export function ProfileActions({ person }: { person: Person }) {
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
+  const friendRef = useRef<HTMLButtonElement>(null);
+  const [friendMenu, setFriendMenu] = useState(false);
+  const [removing, setRemoving] = useState(false);
 
   const act = async (fn: () => Promise<unknown>, done?: string) => {
     setBusy(true);
@@ -49,10 +53,20 @@ export function ProfileActions({ person }: { person: Person }) {
             <span className={label}>차단함</span>
           </span>
         ) : state === 'friend' ? (
-          <span title="친구" className={cn(btn, 'bg-accent-soft text-accent')}>
+          // 누르면 친구 메뉴 (친구 삭제)
+          <button
+            ref={friendRef}
+            type="button"
+            aria-label="친구"
+            aria-haspopup="menu"
+            aria-expanded={friendMenu}
+            onClick={() => setFriendMenu((v) => !v)}
+            className={cn(btn, 'bg-accent-soft text-accent hover:brightness-110')}
+          >
             <UserCheck className="size-3.5" />
             <span className={label}>친구</span>
-          </span>
+            <ChevronDown className="size-3.5 opacity-70" />
+          </button>
         ) : state === 'outgoing' ? (
           <button type="button" disabled={busy} onClick={() => act(() => removeFriend(qc, person.id), '친구 요청을 취소했어요')} className={cn(btn, 'border border-border-strong text-text-muted hover:bg-surface-2')}>
             <Clock className="size-3.5" />
@@ -92,12 +106,13 @@ export function ProfileActions({ person }: { person: Person }) {
           <>
             <MenuItem
               icon={<UserMinus className="size-4" />}
+              danger
               onSelect={() => {
                 setMenu(false);
-                void act(() => removeFriend(qc, person.id), '친구를 끊었어요');
+                setRemoving(true);
               }}
             >
-              친구 끊기
+              친구 삭제
             </MenuItem>
             <MenuSeparator />
           </>
@@ -123,6 +138,19 @@ export function ProfileActions({ person }: { person: Person }) {
           신고하기
         </MenuItem>
       </Menu>
+      <Menu open={friendMenu} onClose={() => setFriendMenu(false)} anchor={friendRef} placement="bottom-end" label="친구 메뉴" width={180}>
+        <MenuItem
+          icon={<UserMinus className="size-4" />}
+          danger
+          onSelect={() => {
+            setFriendMenu(false);
+            setRemoving(true);
+          }}
+        >
+          친구 삭제
+        </MenuItem>
+      </Menu>
+      <RemoveFriendDialog open={removing} onClose={() => setRemoving(false)} person={person} />
       <ReportDialog open={reporting} onClose={() => setReporting(false)} type="user" target={person.id} />
     </div>
   );

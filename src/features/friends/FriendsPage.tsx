@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, Clock, LogIn, MessageCircle, UserMinus, Users, X } from 'lucide-react';
+import { Check, Clock, LogIn, MessageCircle, MoreVertical, UserMinus, UserRound, Users, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { UserAvatar } from '@/components/UserAvatar';
 import { IconButton } from '@/components/ui/IconButton';
+import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu';
 import { Swap } from '@/components/ui/Swap';
 import { toast } from '@/components/ui/Toaster';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -13,6 +14,7 @@ import { profileHref } from '@/features/profile/publicProfile';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 import { removeFriend, respondFriend, useFriends, type Friend, type FriendState } from './api';
+import { RemoveFriendDialog } from './RemoveFriendDialog';
 
 type Tab = FriendState;
 const TABS: { id: Tab; label: string; empty: string }[] = [
@@ -139,9 +141,7 @@ function FriendRow({ f }: { f: Friend }) {
             <Action label="메시지" onClick={() => navigate(`/messages/${f.handle}`)}>
               <MessageCircle className="size-4" />
             </Action>
-            <Action label="친구 끊기" disabled={busy} onClick={() => act(() => removeFriend(qc, f.id), '친구를 끊었어요')}>
-              <UserMinus className="size-4" />
-            </Action>
+            <FriendMenu f={f} />
           </>
         ) : f.state === 'incoming' ? (
           <>
@@ -171,6 +171,44 @@ function FriendRow({ f }: { f: Friend }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** 친구 줄의 더 보기: 프로필 보기 · 친구 삭제 (확인 후) */
+function FriendMenu({ f }: { f: Friend }) {
+  const navigate = useNavigate();
+  const ref = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  return (
+    <>
+      <IconButton ref={ref} aria-label="더 보기" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="size-8 text-text-muted">
+        <MoreVertical className="size-4" />
+      </IconButton>
+      <Menu open={open} onClose={() => setOpen(false)} anchor={ref} placement="bottom-end" label={`${f.name} 메뉴`} width={180}>
+        <MenuItem
+          icon={<UserRound className="size-4" />}
+          onSelect={() => {
+            setOpen(false);
+            navigate(profileHref(f.handle));
+          }}
+        >
+          프로필 보기
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem
+          icon={<UserMinus className="size-4" />}
+          danger
+          onSelect={() => {
+            setOpen(false);
+            setRemoving(true);
+          }}
+        >
+          친구 삭제
+        </MenuItem>
+      </Menu>
+      <RemoveFriendDialog open={removing} onClose={() => setRemoving(false)} person={f} />
+    </>
   );
 }
 
