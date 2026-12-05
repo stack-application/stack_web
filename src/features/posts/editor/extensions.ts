@@ -105,6 +105,13 @@ export function sanitizeDoc(doc: JSONContent, only?: { nodes: Set<string>; marks
     if (only && n.type && !only.nodes.has(n.type)) return null;
     if (only && n.marks) n = { ...n, marks: n.marks.filter((m) => only.marks.has(m.type)) };
     if (n.type === 'image' && !isPostMediaUrl(n.attrs?.src)) return null;
+    // 사진 크기: 자리를 미리 잡는 데만 씀 (속성으로 들어가므로 알맞은 숫자만)
+    if (n.type === 'image' && n.attrs) {
+      const size = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= 10000 ? v : null);
+      const width = size(n.attrs.width);
+      const height = size(n.attrs.height);
+      n = { ...n, attrs: { ...n.attrs, width: width && height ? width : null, height: width && height ? height : null } };
+    }
     // 정렬 · 색은 정해진 값만 (그대로 style 로 들어가므로)
     if (n.attrs && 'textAlign' in n.attrs && n.attrs.textAlign != null && !isAlign(n.attrs.textAlign)) n = { ...n, attrs: { ...n.attrs, textAlign: null } };
     if (n.marks?.some((m) => m.type === 'textStyle'))

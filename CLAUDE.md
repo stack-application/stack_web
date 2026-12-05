@@ -77,6 +77,7 @@
 ## 글 좋아요 · 공지 · 보기 형태 · 사진
 - 글 좋아요: `stack_post_likes` · `toggle_post_like` (내 것만 보임, 개수는 트리거). 공지: `set_post_notice` (manage_boards) → 게시판 · 전체 글 맨 위 고정 (`useNotices`, 일반 목록에서는 빠짐).
 - 게시판 보기 형태(`stack_boards.layout`): list → 표/목록, gallery → 대표 사진 바둑판, feed → 앞부분 카드. 대표 사진은 `stack_posts.thumb_path` (첫 우리 저장소 사진, 트리거가 채움).
+- 글 · 댓글 사진은 올릴 때 가로 · 세로 크기(`width` · `height` 속성)도 저장 → 받기 전에 비율대로 자리를 잡아 아래 글이 밀리지 않음 (`sanitizeDoc` 이 알맞은 숫자만 남김). 사진을 넣는 새 기능도 크기를 같이 넣는다.
 - 글 · 댓글 사진은 누르면 `Lightbox` (`src/components/image`) — 제자리에서 커지고 돌아감. 크게 볼 사진은 `img[data-zoomable]` (Image 확장 HTMLAttributes).
 - 블록 손잡이: 마우스는 `DragHandle`(올리면 보임), 손가락 기기(`pointer: coarse`)는 커서가 있는 블록 옆 `TouchGrip`. 에디터 왼쪽 여백은 손가락 기기에서 화면 여백만큼.
 

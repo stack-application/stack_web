@@ -70,9 +70,10 @@ export function PostEditor({
     setUploading((n) => n + images.length);
     for (const f of images) {
       try {
-        const { src } = await uploadPostImage(stackId, uid, f);
+        // 크기도 같이 저장: 보는 쪽에서 사진을 받기 전에 자리를 비율대로 잡아 둠 (불러오며 아래 글이 밀리지 않게)
+        const { src, width, height } = await uploadPostImage(stackId, uid, f);
         const chain = editor.chain().focus();
-        (at !== undefined ? chain.insertContentAt(at, { type: 'image', attrs: { src } }) : chain.setImage({ src })).run();
+        (at !== undefined ? chain.insertContentAt(at, { type: 'image', attrs: { src, width, height } }) : chain.setImage({ src, width, height })).run();
       } catch (e) {
         toast((e as Error).message, 'danger');
       } finally {
