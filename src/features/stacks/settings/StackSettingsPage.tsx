@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { cleanSlug, useLatinInput } from '@/lib/latinInput';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, CircleAlert, Copy, ImagePlus, Lock, Type, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -251,7 +252,9 @@ function BasicInfo({ draft, stack, locked }: { draft: BasicDraft; stack: StackSu
   const nameId = useId();
   const slugId = useId();
   const descId = useId();
-  const { name, setName, slug, setSlug, color, setColor, logo, setLogo, slugStatus, cleanName, icon, description, setDescription } = draft;
+  // 한글 조합 중에도 쳐 둔 글자가 지워지지 않게 (조합이 끝나면 한글만 빼고 정리)
+  const slugInput = useLatinInput(draft.slug, draft.setSlug, cleanSlug);
+  const { name, setName, slug, color, setColor, logo, setLogo, slugStatus, cleanName, icon, description, setDescription } = draft;
   const [file, setFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -347,15 +350,7 @@ function BasicInfo({ draft, stack, locked }: { draft: BasicDraft; stack: StackSu
               <span className="shrink-0 text-sm text-text-subtle">/s/</span>
               <input
                 id={slugId}
-                value={slug}
-                onChange={(e) =>
-                  setSlug(
-                    e.target.value
-                      .toLowerCase()
-                      .replace(/[^a-z0-9-]/g, '')
-                      .slice(0, 32),
-                  )
-                }
+                {...slugInput}
                 autoCapitalize="none"
                 spellCheck={false}
                 className="h-full min-w-0 flex-1 bg-transparent px-1 text-[15px] outline-none"

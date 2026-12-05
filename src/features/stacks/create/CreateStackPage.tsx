@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { cleanSlug, useLatinInput } from '@/lib/latinInput';
 import { AnimatePresence, motion, type Variants } from 'motion/react';
 import { ArrowLeft, ArrowRight, Check, CircleAlert, ImagePlus, LogIn, Type, Trash2 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -312,6 +313,8 @@ const SLUG_HINTS: Record<string, { tone: 'muted' | 'ok' | 'bad'; text: string }>
 function SlugStep({ slug, status, onChange }: { slug: string; status: string; onChange: (v: string) => void }) {
   const id = useId();
   const h = SLUG_HINTS[status]!;
+  // 한글 조합 중에도 쳐 둔 글자가 지워지지 않게 (조합이 끝나면 한글만 빼고 정리)
+  const input = useLatinInput(slug, onChange, cleanSlug);
   return (
     <div>
       <StepTitle title="주소를 정해 주세요" desc="이 주소로 바로 Stack 에 들어올 수 있어요. 나중에 설정에서 바꿀 수 있어요." />
@@ -320,15 +323,7 @@ function SlugStep({ slug, status, onChange }: { slug: string; status: string; on
       </label>
       <BigInput
         id={id}
-        value={slug}
-        onChange={(e) =>
-          onChange(
-            e.target.value
-              .toLowerCase()
-              .replace(/[^a-z0-9-]/g, '')
-              .slice(0, 32),
-          )
-        }
+        {...input}
         placeholder="my-stack"
         autoCapitalize="none"
         spellCheck={false}
