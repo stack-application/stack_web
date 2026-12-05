@@ -13,8 +13,9 @@ import { useAuth, useUserId } from '@/features/auth/session';
 import { profileHref } from '@/features/profile/publicProfile';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
-import { removeFriend, respondFriend, useFriends, type Friend, type FriendState } from './api';
-import { RemoveFriendDialog } from './RemoveFriendDialog';
+import { respondFriend, useFriends, type Friend, type FriendState } from './api';
+import { AskDialog, type ConfirmAsk } from '@/components/ui/ConfirmDialog';
+import { askCancelRequest, askRejectRequest, askRemoveFriend } from './confirms';
 
 type Tab = FriendState;
 const TABS: { id: Tab; label: string; empty: string }[] = [
@@ -115,6 +116,7 @@ function FriendRow({ f }: { f: Friend }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState<ConfirmAsk | null>(null);
   const act = async (fn: () => Promise<unknown>, done?: string) => {
     setBusy(true);
     try {
@@ -154,7 +156,7 @@ function FriendRow({ f }: { f: Friend }) {
               <Check className="size-3.5" />
               받기
             </button>
-            <Action label="거절" disabled={busy} onClick={() => act(() => respondFriend(qc, f.id, false))}>
+            <Action label="거절" disabled={busy} onClick={() => setAsk(askRejectRequest(qc, f))}>
               <X className="size-4" />
             </Action>
           </>
@@ -162,7 +164,7 @@ function FriendRow({ f }: { f: Friend }) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => act(() => removeFriend(qc, f.id), '친구 요청을 취소했어요')}
+            onClick={() => setAsk(askCancelRequest(qc, f))}
             className="inline-flex h-8 items-center gap-1 rounded-lg border border-border-strong px-3 text-[13px] font-medium text-text-muted transition-colors hover:bg-surface-2 disabled:opacity-60"
           >
             <Clock className="size-3.5" />
@@ -170,6 +172,7 @@ function FriendRow({ f }: { f: Friend }) {
           </button>
         )}
       </div>
+      <AskDialog ask={ask} onClose={() => setAsk(null)} />
     </div>
   );
 }
@@ -179,7 +182,8 @@ function FriendMenu({ f }: { f: Friend }) {
   const navigate = useNavigate();
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [removing, setRemoving] = useState(false);
+  const qc = useQueryClient();
+  const [ask, setAsk] = useState<ConfirmAsk | null>(null);
   return (
     <>
       <IconButton ref={ref} aria-label="더 보기" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="size-8 text-text-muted">
@@ -201,13 +205,13 @@ function FriendMenu({ f }: { f: Friend }) {
           danger
           onSelect={() => {
             setOpen(false);
-            setRemoving(true);
+            setAsk(askRemoveFriend(qc, f));
           }}
         >
           친구 삭제
         </MenuItem>
       </Menu>
-      <RemoveFriendDialog open={removing} onClose={() => setRemoving(false)} person={f} />
+      <AskDialog ask={ask} onClose={() => setAsk(null)} />
     </>
   );
 }

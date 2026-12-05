@@ -127,7 +127,20 @@ function MyFriends() {
         <AnimatePresence initial={false}>
           {incoming > 0 && (
             <motion.li key="incoming" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={spring.smooth}>
-              <NavItem to="/friends" icon={<UserPlus className="size-4" />} label="받은 친구 요청" active={pathname === '/friends'} unread={incoming} badgeLabel="받은 요청" emphasize />
+              {/* Stack · 친구 줄과 같은 틀 (h-9 · 24px 원형 자리) → 아이콘 · 글자 시작선이 맞음 */}
+              <Link
+                to="/friends"
+                className={cn(
+                  'group flex h-9 items-center gap-2.5 rounded-lg px-2 text-[14px] font-medium transition-colors duration-150 hover:bg-surface-2/70',
+                  pathname === '/friends' ? 'bg-surface-2 text-text' : 'text-text',
+                )}
+              >
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+                  <UserPlus className="size-3.5" />
+                </span>
+                <span className="min-w-0 flex-1 truncate">받은 친구 요청</span>
+                <CountBadge count={incoming} tone="muted" label="받은 요청" />
+              </Link>
             </motion.li>
           )}
           {shown.map((f) => (

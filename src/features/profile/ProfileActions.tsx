@@ -7,16 +7,17 @@ import { IconButton } from '@/components/ui/IconButton';
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu';
 import { Swap } from '@/components/ui/Swap';
 import { toast } from '@/components/ui/Toaster';
-import { removeFriend, requestFriend, respondFriend, useFriends } from '@/features/friends/api';
-import { RemoveFriendDialog } from '@/features/friends/RemoveFriendDialog';
-import { setBlocked, usePeer, type Person } from '@/features/messages/api';
+import { AskDialog, type ConfirmAsk } from '@/components/ui/ConfirmDialog';
+import { requestFriend, respondFriend, useFriends } from '@/features/friends/api';
+import { askBlock, askCancelRequest, askRejectRequest, askRemoveFriend } from '@/features/friends/confirms';
+import { usePeer, type Person } from '@/features/messages/api';
 import { cn } from '@/lib/cn';
 
 // 휴대폰에서는 아이콘만 (이름 옆 오른쪽에 들어가게), 넓으면 글자도
 const btn = 'inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors disabled:opacity-60 sm:px-3';
 const label = 'sr-only sm:not-sr-only';
 
-/** 다른 사람 프로필의 버튼: 친구(요청 · 받기 · 친구 → 누르면 친구 삭제) · 메시지 · 더 보기(친구 삭제 · 차단 · 신고) */
+/** 다른 사람 프로필의 버튼: 친구(요청 · 받기 · 친구 → 누르면 친구 삭제) · 메시지 · 더 보기(친구 삭제 · 차단 · 신고). 되돌리기 번거로운 것은 한 번 더 물음 */
 export function ProfileActions({ person }: { person: Person }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -30,7 +31,8 @@ export function ProfileActions({ person }: { person: Person }) {
   const moreRef = useRef<HTMLButtonElement>(null);
   const friendRef = useRef<HTMLButtonElement>(null);
   const [friendMenu, setFriendMenu] = useState(false);
-  const [removing, setRemoving] = useState(false);
+  // 차단 · 친구 삭제 · 요청 취소/거절은 한 번 더 묻고
+  const [ask, setAsk] = useState<ConfirmAsk | null>(null);
 
   const act = async (fn: () => Promise<unknown>, done?: string) => {
     setBusy(true);
@@ -68,7 +70,7 @@ export function ProfileActions({ person }: { person: Person }) {
             <ChevronDown className="size-3.5 opacity-70" />
           </button>
         ) : state === 'outgoing' ? (
-          <button type="button" disabled={busy} onClick={() => act(() => removeFriend(qc, person.id), '친구 요청을 취소했어요')} className={cn(btn, 'border border-border-strong text-text-muted hover:bg-surface-2')}>
+          <button type="button" disabled={busy} onClick={() => setAsk(askCancelRequest(qc, person))} className={cn(btn, 'border border-border-strong text-text-muted hover:bg-surface-2')}>
             <Clock className="size-3.5" />
             <span className={label}>요청 보냄</span>
           </button>
@@ -78,7 +80,7 @@ export function ProfileActions({ person }: { person: Person }) {
               <Check className="size-3.5" />
               <span className={label}>친구 받기</span>
             </button>
-            <button type="button" disabled={busy} onClick={() => act(() => respondFriend(qc, person.id, false))} aria-label="친구 요청 거절" className={cn(btn, 'border border-border-strong px-2.5 text-text-muted hover:bg-surface-2')}>
+            <button type="button" disabled={busy} onClick={() => setAsk(askRejectRequest(qc, person))} aria-label="친구 요청 거절" className={cn(btn, 'border border-border-strong px-2.5 text-text-muted hover:bg-surface-2')}>
               <X className="size-3.5" />
             </button>
           </span>
@@ -109,7 +111,7 @@ export function ProfileActions({ person }: { person: Person }) {
               danger
               onSelect={() => {
                 setMenu(false);
-                setRemoving(true);
+                setAsk(askRemoveFriend(qc, person));
               }}
             >
               친구 삭제
@@ -122,7 +124,7 @@ export function ProfileActions({ person }: { person: Person }) {
           danger={!blocked}
           onSelect={() => {
             setMenu(false);
-            void act(() => setBlocked(qc, person.id, !blocked), blocked ? '차단을 풀었어요' : '차단했어요. 서로 메시지 · 친구 요청을 보낼 수 없어요.');
+            setAsk(askBlock(qc, person, blocked));
           }}
         >
           {blocked ? '차단 풀기' : '차단하기'}
@@ -144,13 +146,13 @@ export function ProfileActions({ person }: { person: Person }) {
           danger
           onSelect={() => {
             setFriendMenu(false);
-            setRemoving(true);
+            setAsk(askRemoveFriend(qc, person));
           }}
         >
           친구 삭제
         </MenuItem>
       </Menu>
-      <RemoveFriendDialog open={removing} onClose={() => setRemoving(false)} person={person} />
+      <AskDialog ask={ask} onClose={() => setAsk(null)} />
       <ReportDialog open={reporting} onClose={() => setReporting(false)} type="user" target={person.id} />
     </div>
   );

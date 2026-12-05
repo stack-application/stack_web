@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowUpDown, Ban, Check, Flag, LogIn, MessageCircle, MoreHorizontal, Search, SendHorizontal, Trash2, UserRound, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpDown, Ban, Check, Flag, LogIn, MessageCircle, MoreVertical, Search, SendHorizontal, Trash2, UserRound, X } from 'lucide-react';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { ReportDialog } from '@/features/reports/ReportDialog';
 import type { ReportTarget } from '@/features/reports/api';
@@ -14,7 +14,9 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { UserAvatar } from '@/components/UserAvatar';
 import { IconButton } from '@/components/ui/IconButton';
 import { LoadMore } from '@/components/ui/LoadMore';
+import { AskDialog, type ConfirmAsk } from '@/components/ui/ConfirmDialog';
 import { Menu, MenuItem } from '@/components/ui/Menu';
+import { askBlock } from '@/features/friends/confirms';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import { Swap } from '@/components/ui/Swap';
 import { toast } from '@/components/ui/Toaster';
@@ -28,7 +30,6 @@ import {
   clearConversation,
   markConversationRead,
   sendMessage,
-  setBlocked,
   useConversations,
   useMessages,
   usePeer,
@@ -273,6 +274,8 @@ function Thread({ handle, showBack }: { handle: string; showBack: boolean }) {
   const moreRef = useRef<HTMLButtonElement>(null);
   // 신고: 사람(대화 메뉴) · 메시지(상대 말풍선을 누르면)
   const [report, setReport] = useState<{ type: ReportTarget; id: string } | null>(null);
+  // 대화 지우기 · 차단은 한 번 더 묻고
+  const [ask, setAsk] = useState<ConfirmAsk | null>(null);
 
   // 오래된 것 → 최근 순
   const list = useMemo(() => (msgs.data?.pages.flat() ?? []).slice().reverse(), [msgs.data]);
@@ -330,7 +333,7 @@ function Thread({ handle, showBack }: { handle: string; showBack: boolean }) {
           </span>
         </Link>
         <IconButton ref={moreRef} aria-label="대화 메뉴" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)} className="size-9 text-text-muted">
-          <MoreHorizontal className="size-4" />
+          <MoreVertical className="size-4" />
         </IconButton>
         <Menu open={menu} onClose={() => setMenu(false)} anchor={moreRef} placement="bottom-end" label="대화 메뉴" width={210}>
           <MenuItem
@@ -339,12 +342,16 @@ function Thread({ handle, showBack }: { handle: string; showBack: boolean }) {
             onSelect={() => {
               setMenu(false);
               if (id)
-                clearConversation(qc, id)
-                  .then(() => {
+                setAsk({
+                  title: '대화를 지울까요?',
+                  description: '내 쪽에서만 지금까지의 메시지가 사라지고, 되돌릴 수 없어요. 상대에게는 그대로 남아요.',
+                  confirmLabel: '지우기',
+                  run: async () => {
+                    await clearConversation(qc, id);
                     toast('대화를 지웠어요. 상대에게는 그대로 남아요.');
                     navigate('/messages');
-                  })
-                  .catch((e: Error) => toast(e.message, 'danger'));
+                  },
+                });
             }}
           >
             대화 지우기 (내 쪽만)
@@ -354,9 +361,7 @@ function Thread({ handle, showBack }: { handle: string; showBack: boolean }) {
             danger={!blocked}
             onSelect={() => {
               setMenu(false);
-              setBlocked(qc, person.id, !blocked)
-                .then(() => toast(blocked ? '차단을 풀었어요' : '차단했어요. 서로 메시지를 보낼 수 없어요.'))
-                .catch((e: Error) => toast(e.message, 'danger'));
+              setAsk(askBlock(qc, person, blocked));
             }}
           >
             {blocked ? '차단 풀기' : '차단하기'}
@@ -372,6 +377,7 @@ function Thread({ handle, showBack }: { handle: string; showBack: boolean }) {
             신고하기
           </MenuItem>
         </Menu>
+        <AskDialog ask={ask} onClose={() => setAsk(null)} />
         <ReportDialog open={!!report} onClose={() => setReport(null)} type={report?.type ?? 'user'} target={report?.id ?? person.id} />
       </div>
 
