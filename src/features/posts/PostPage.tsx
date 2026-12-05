@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { ArrowLeft, EyeOff, Eye, FileX, Flag, Heart, Megaphone, MessageSquare, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
 import { ReportDialog } from '@/features/reports/ReportDialog';
 import { moderate } from '@/features/reports/api';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { markPostNotificationsRead } from '@/features/notifications/api';
 import { Link, useNavigate, useParams } from 'react-router';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -27,6 +27,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage';
 import { deletePost, dropFromLists, postKey, postsKey, setPostNotice, togglePostLike, usePost, usePostsRealtime, useRecordView, type Post } from './api';
 import { PageNotice } from './PageNotice';
 import { PostContent } from './PostContent';
+import { PollPostContext } from './editor/blocks/Poll';
 import { findPrefix, PrefixChip } from '@/features/stacks/boards/PrefixChip';
 import { CommentsSection } from '@/features/comments/CommentsSection';
 import { profileHref } from '@/features/profile/publicProfile';
@@ -276,7 +277,7 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
       )}
 
       <motion.div {...rise(3)} className="mt-6">
-        <PostContent doc={post.content} />
+        <PostBody stackId={stack.id} post={post} />
       </motion.div>
 
       {/* 좋아요 */}
@@ -301,6 +302,17 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
         </div>
       </Dialog>
     </article>
+  );
+}
+
+/** 글 내용 + 이 글의 투표 (가입한 멤버만 투표) */
+function PostBody({ stackId, post }: { stackId: string; post: Post }) {
+  const member = !!useMyStatus(stackId).data?.role;
+  const poll = useMemo(() => ({ postId: post.id, canVote: member }), [post.id, member]);
+  return (
+    <PollPostContext.Provider value={poll}>
+      <PostContent doc={post.content} />
+    </PollPostContext.Provider>
   );
 }
 

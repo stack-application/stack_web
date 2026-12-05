@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowUp, ArrowUpDown, Ban, Check, Flag, LogIn, MessageCircle, MoreVertical, Paperclip, Search, Trash2, UserRound, X } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowUpDown, Ban, Check, Flag, LogIn, MessageCircle, MoreVertical, Paperclip, Reply, Search, Trash2, UserRound, X } from 'lucide-react';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { ReportDialog } from '@/features/reports/ReportDialog';
 import type { ReportTarget } from '@/features/reports/api';
@@ -15,6 +15,7 @@ import { uploadMessageImage } from '@/features/posts/api';
 import { Link, useNavigate, useParams } from 'react-router';
 import { UserAvatar } from '@/components/UserAvatar';
 import { IconButton } from '@/components/ui/IconButton';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { LoadMore } from '@/components/ui/LoadMore';
 import { AskDialog, type ConfirmAsk } from '@/components/ui/ConfirmDialog';
 import { Menu, MenuItem } from '@/components/ui/Menu';
@@ -31,10 +32,13 @@ import { spring } from '@/lib/motion';
 import {
   clearConversation,
   markConversationRead,
+  REACTIONS,
   sendMessage,
+  toggleReaction,
   useConversations,
   useMessages,
   usePeer,
+  useTyping,
   type ConversationItem,
   type Message,
 } from './api';
@@ -280,6 +284,9 @@ function Thread({ handle, showBack }: { handle: string; showBack: boolean }) {
   const [report, setReport] = useState<{ type: ReportTarget; id: string } | null>(null);
   // 대화 지우기 · 차단은 한 번 더 묻고
   const [ask, setAsk] = useState<ConfirmAsk | null>(null);
+  // 답장할 메시지 (입력 칸 위에 보임)
+  const [replying, setReplying] = useState<Message | null>(null);
+  const typing = useTyping(id, me);
 
   // 오래된 것 → 최근 순
   const list = useMemo(() => (msgs.data?.pages.flat() ?? []).slice().reverse(), [msgs.data]);
@@ -304,6 +311,11 @@ function Thread({ handle, showBack }: { handle: string; showBack: boolean }) {
     }
     prev.current = { height: el.scrollHeight, newest, count: list.length };
   }, [list, newest, me]);
+  // 상대가 쓰는 중 표시가 나타나면 (맨 아래를 보고 있을 때) 그만큼 내려 줌
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && typing.peerTyping && el.scrollHeight - el.clientHeight - el.scrollTop < 160) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, [typing.peerTyping]);
 
   if (peer.isPending) return <div className="flex-1" aria-busy />;
   if (!peer.data)
@@ -395,28 +407,101 @@ function Thread({ handle, showBack }: { handle: string; showBack: boolean }) {
             <p className="mt-1 text-[13px] text-text-subtle">첫 메시지를 보내 보세요.</p>
           </div>
         ) : (
-          <Bubbles list={list} me={me} onReport={(id) => setReport({ type: 'message', id })} />
+          <Bubbles
+            list={list}
+            me={me}
+            peerName={person.name}
+            onReport={(id) => setReport({ type: 'message', id })}
+            onReply={(m) => {
+              setReplying(m);
+              document.querySelector<HTMLElement>('[data-composer] .ProseMirror')?.focus();
+            }}
+            onReact={(m, e) => void toggleReaction(qc, me, m, e).catch((err: Error) => toast(err.message, 'danger'))}
+          />
         )}
+        {/* 상대가 쓰는 중 */}
+        <AnimatePresence initial={false}>
+          {typing.peerTyping && !blocked && (
+            <motion.div
+              key="typing"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={spring.smooth}
+              className="overflow-hidden"
+            >
+              <div className="flex items-end gap-1.5 pt-2.5" role="status" aria-label={`${person.name}님이 쓰는 중`}>
+                <span className="inline-flex h-9 items-center gap-1 rounded-2xl rounded-bl-md bg-surface-2 px-3.5">
+                  {[0, 1, 2].map((i) => (
+                    <motion.span
+                      key={i}
+                      className="size-1.5 rounded-full bg-text-subtle"
+                      animate={{ opacity: [0.3, 1, 0.3] }}
+                      transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.18, ease: 'easeInOut' }}
+                    />
+                  ))}
+                </span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </ScrollArea>
 
       <Composer
         disabled={blocked}
         me={me}
+        replying={replying ? { name: replying.senderId === me ? '나' : person.name, text: replying.body } : null}
+        onCancelReply={() => setReplying(null)}
+        onTyping={typing.notify}
         onSend={async (body, content) => {
           // 글자만 있으면(서식 · 목록 · 사진 없이) 블록 없이 글자로만 보내서 가볍게
           const plain = isPlain(content);
-          const conv = await sendMessage(qc, me, person, id, plain ? plainText(content) : body, plain ? null : content);
-          if (!id) setConvId(conv);
+          const reply = replying;
+          setReplying(null);
+          try {
+            const conv = await sendMessage(qc, me, person, id, plain ? plainText(content) : body, plain ? null : content, reply?.id ?? null);
+            if (!id) setConvId(conv);
+          } catch (e) {
+            setReplying(reply);
+            throw e;
+          }
         }}
       />
     </>
   );
 }
 
-/** 말풍선: 날짜 줄 · 같은 사람이 이어 쓴 것은 붙여서 · 시간은 묶음 끝에 */
-function Bubbles({ list, me, onReport }: { list: Message[]; me: string; onReport: (id: string) => void }) {
-  // 상대 말풍선을 누르면 그 아래 '신고' (휴대폰에서도 쓰도록 누르기로)
+/**
+ * 말풍선: 날짜 줄 · 같은 사람이 이어 쓴 것은 붙여서 · 시간은 묶음 끝에.
+ * 말풍선을 누르면 아래에 반응(이모지) · 답장 · (상대 것) 신고. 반응은 말풍선 아래 작은 칩, 답장은 말풍선 위에 원래 말
+ */
+function Bubbles({
+  list,
+  me,
+  peerName,
+  onReport,
+  onReply,
+  onReact,
+}: {
+  list: Message[];
+  me: string;
+  peerName: string;
+  onReport: (id: string) => void;
+  onReply: (m: Message) => void;
+  onReact: (m: Message, emoji: string) => void;
+}) {
+  // 누른 말풍선 (휴대폰에서도 쓰도록 누르기로)
   const [picked, setPicked] = useState<string | null>(null);
+  // 답장의 원래 말로 갔을 때 잠깐 표시
+  const [flash, setFlash] = useState<string | null>(null);
+  const byId = useMemo(() => new Map(list.map((m) => [m.id, m])), [list]);
+  const jump = (id: string) => {
+    const el = document.querySelector<HTMLElement>(`[data-msg="${CSS.escape(id)}"]`);
+    if (!el) return toast('예전 메시지라 위로 올려서 불러와 주세요.');
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setFlash(id);
+    window.setTimeout(() => setFlash((f) => (f === id ? null : f)), 1400);
+  };
   return (
     <ol className="flex flex-col">
       <AnimatePresence initial={false}>
@@ -428,38 +513,148 @@ function Bubbles({ list, me, onReport }: { list: Message[]; me: string; onReport
           const mine = m.senderId === me;
           const joinPrev = !newDay && prev?.senderId === m.senderId && minutes(prev.createdAt, m.createdAt) < 3;
           const joinNext = !!next && next.senderId === m.senderId && dayLabel(next.createdAt) === day && minutes(m.createdAt, next.createdAt) < 3;
+          const reactions = Object.entries(m.reactions).filter(([, who]) => who.length > 0);
+          const original = m.replyTo ? byId.get(m.replyTo) : undefined;
+          const open = picked === m.id;
           return (
             <motion.li key={m.id} layout="position" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring.smooth} className="flex flex-col">
               {newDay && <p className="my-3 text-center text-[11.5px] font-medium text-text-subtle">{day}</p>}
-              <div className={cn('flex items-end gap-1.5', mine ? 'flex-row-reverse' : 'flex-row', joinPrev ? 'mt-0.5' : 'mt-2.5')}>
+              <div className={cn('flex items-end gap-1.5', mine ? 'flex-row-reverse' : 'flex-row', joinPrev && !m.replyTo ? 'mt-0.5' : 'mt-2.5')}>
                 <div
-                  onClick={mine || m.pending ? undefined : (e) => !(e.target as HTMLElement).closest('a, img') && setPicked((v) => (v === m.id ? null : m.id))}
+                  data-msg={m.id}
+                  onClick={m.pending ? undefined : (e) => !(e.target as HTMLElement).closest('a, img, button') && setPicked((v) => (v === m.id ? null : m.id))}
                   className={cn(
-                    'max-w-[min(78%,520px)] px-3.5 py-2 text-[14.5px] leading-relaxed break-words whitespace-pre-wrap',
-                    mine ? 'bg-accent text-on-accent' : 'cursor-pointer bg-surface-2 text-text',
+                    'max-w-[min(78%,520px)] cursor-pointer px-3.5 py-2 text-[14.5px] leading-relaxed break-words whitespace-pre-wrap transition-shadow duration-300',
+                    mine ? 'bg-accent text-on-accent' : 'bg-surface-2 text-text',
                     mine ? 'rounded-2xl rounded-br-md' : 'rounded-2xl rounded-bl-md',
                     m.pending && 'opacity-60',
-                    picked === m.id && 'ring-2 ring-border-strong',
+                    (open || flash === m.id) && 'ring-2 ring-border-strong',
                   )}
                 >
-                  {m.content ? <MessageContent doc={m.content} /> : m.body}
-                </div>
-                {!joinNext && <span className="mb-0.5 shrink-0 text-[10.5px] text-text-subtle tabular-nums">{timeLabel(m.createdAt)}</span>}
-              </div>
-              <AnimatePresence initial={false}>
-                {picked === m.id && (
-                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={spring.smooth} className="overflow-hidden">
+                  {/* 답장: 원래 말 (누르면 그 메시지로) */}
+                  {m.replyTo && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setPicked(null);
-                        onReport(m.id);
-                      }}
-                      className="mt-1 inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[12px] text-text-muted transition-colors hover:bg-surface-2 hover:text-danger"
+                      onClick={() => jump(m.replyTo!)}
+                      className={cn(
+                        'mb-1.5 flex w-full min-w-0 flex-col rounded-lg border-l-2 px-2.5 py-1 text-left text-[12.5px] leading-snug',
+                        mine ? 'border-on-accent/60 bg-on-accent/15' : 'border-border-strong bg-bg/60',
+                      )}
                     >
-                      <Flag className="size-3.5" />
-                      이 메시지 신고
+                      <span className="font-semibold opacity-90">{original ? (original.senderId === me ? '나' : peerName) : '답장'}</span>
+                      <span className="line-clamp-2 opacity-80">{original ? original.body : '예전 메시지'}</span>
                     </button>
+                  )}
+                  {m.content ? <MessageContent doc={m.content} /> : m.body}
+                </div>
+                {!joinNext && !reactions.length && <span className="mb-0.5 shrink-0 text-[10.5px] text-text-subtle tabular-nums">{timeLabel(m.createdAt)}</span>}
+              </div>
+
+              {/* 반응: 말풍선 아래 작은 칩 (누르면 나도 · 빼기) */}
+              <AnimatePresence initial={false}>
+                {reactions.length > 0 && (
+                  <motion.div
+                    key="reactions"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={spring.smooth}
+                    className="overflow-hidden"
+                  >
+                    <div className={cn('flex flex-wrap items-center gap-1 pt-1', mine ? 'justify-end' : 'justify-start')}>
+                      <AnimatePresence initial={false} mode="popLayout">
+                        {reactions.map(([emoji, who]) => {
+                          const on = who.includes(me);
+                          return (
+                            <motion.button
+                              key={emoji}
+                              layout
+                              type="button"
+                              initial={{ opacity: 0, scale: 0.6 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.6 }}
+                              transition={spring.snappy}
+                              whileTap={{ scale: 0.92 }}
+                              onClick={() => onReact(m, emoji)}
+                              aria-pressed={on}
+                              aria-label={`${emoji} ${who.length}`}
+                              className={cn(
+                                'inline-flex h-6 items-center gap-1 rounded-full border px-1.5 text-[12px] tabular-nums transition-colors',
+                                on ? 'border-accent/50 bg-accent-soft text-accent' : 'border-border bg-surface text-text-muted hover:border-border-strong',
+                              )}
+                            >
+                              <span className="text-[13px] leading-none">{emoji}</span>
+                              {who.length > 1 && <AnimatedNumber value={who.length} />}
+                            </motion.button>
+                          );
+                        })}
+                      </AnimatePresence>
+                      {!joinNext && <span className="ml-1 text-[10.5px] text-text-subtle tabular-nums">{timeLabel(m.createdAt)}</span>}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* 누르면: 반응 · 답장 · 신고 */}
+              <AnimatePresence initial={false}>
+                {open && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={spring.smooth}
+                    className="overflow-hidden"
+                  >
+                    <div className={cn('flex pt-1.5', mine ? 'justify-end' : 'justify-start')}>
+                      <div className="flex items-center gap-0.5 rounded-full border border-border bg-surface p-1 shadow-[0_6px_20px_rgb(0_0_0/0.12)]">
+                        {REACTIONS.map((e) => (
+                          <motion.button
+                            key={e}
+                            type="button"
+                            whileTap={{ scale: 0.85 }}
+                            transition={spring.snappy}
+                            onClick={() => {
+                              setPicked(null);
+                              onReact(m, e);
+                            }}
+                            aria-label={`${e} 반응`}
+                            className={cn(
+                              'grid size-8 place-items-center rounded-full text-[17px] transition-colors hover:bg-surface-2',
+                              m.reactions[e]?.includes(me) && 'bg-accent-soft',
+                            )}
+                          >
+                            {e}
+                          </motion.button>
+                        ))}
+                        <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPicked(null);
+                            onReply(m);
+                          }}
+                          className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12.5px] text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+                        >
+                          <Reply className="size-3.5" />
+                          답장
+                        </button>
+                        {!mine && (
+                          <Tooltip label="이 메시지 신고" side="top">
+                            <button
+                              type="button"
+                              aria-label="이 메시지 신고"
+                              onClick={() => {
+                                setPicked(null);
+                                onReport(m.id);
+                              }}
+                              className="grid size-8 place-items-center rounded-full text-text-subtle transition-colors hover:bg-surface-2 hover:text-danger"
+                            >
+                              <Flag className="size-3.5" />
+                            </button>
+                          </Tooltip>
+                        )}
+                      </div>
+                    </div>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -499,7 +694,23 @@ const EMPTY: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
  * 입력 칸: 댓글과 같은 블록 에디터 (서식 · 목록 · 인용 · 코드 · 사진 · 링크, '/' 메뉴)
  * Enter 보내기 · Shift+Enter 줄바꿈 (목록 · 코드 블록 안에서는 Enter 가 원래대로). 길어지면 칸 안에서 스크롤
  */
-function Composer({ disabled, me, onSend }: { disabled: boolean; me: string; onSend: (body: string, content: JSONContent) => Promise<void> }) {
+function Composer({
+  disabled,
+  me,
+  replying,
+  onCancelReply,
+  onTyping,
+  onSend,
+}: {
+  disabled: boolean;
+  me: string;
+  /** 답장할 메시지 (누구 · 무슨 말) */
+  replying: { name: string; text: string } | null;
+  onCancelReply: () => void;
+  /** 쓰는 중인지 상대에게 알림 */
+  onTyping: (typing: boolean) => void;
+  onSend: (body: string, content: JSONContent) => Promise<void>;
+}) {
   const doc = useRef<JSONContent>(EMPTY);
   const [empty, setEmpty] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -512,6 +723,7 @@ function Composer({ disabled, me, onSend }: { disabled: boolean; me: string; onS
     const body = (excerpt || (hasImage ? '(사진)' : '')).slice(0, 2000);
     setBusy(true);
     setRestore(null);
+    onTyping(false);
     // 칸은 바로 비움 (보내는 동안에도 다음 말을 쓸 수 있게). 실패하면 되돌림
     doc.current = EMPTY;
     setEmpty(true);
@@ -532,7 +744,33 @@ function Composer({ disabled, me, onSend }: { disabled: boolean; me: string; onS
   const [restore, setRestore] = useState<JSONContent | null>(null);
   return (
     // 구분선 없이 아래에 떠 있는 한 줄 칸: [사진] 글 [보내기]. 칸 높이 44 = 버튼 32 + 위아래 6
-    <div className="shrink-0 px-3 pt-1 pb-3 lg:px-5 lg:pb-4">
+    <div className="shrink-0 px-3 pt-1 pb-3 lg:px-5 lg:pb-4" data-composer>
+      {/* 답장: 누구의 무슨 말에 답하는지 (X 로 취소) */}
+      <AnimatePresence initial={false}>
+        {replying && !disabled && (
+          <motion.div
+            key="reply"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={spring.smooth}
+            className="overflow-hidden"
+          >
+            <div className="mb-1.5 flex items-center gap-2 rounded-2xl bg-surface px-3 py-2">
+              <Reply className="size-4 shrink-0 text-accent" />
+              <div className="min-w-0 flex-1 text-[12.5px] leading-snug">
+                <Swap id={`${replying.name}:${replying.text}`}>
+                  <span className="block truncate font-semibold text-text">{replying.name === '나' ? '나에게 답장' : `${replying.name}님에게 답장`}</span>
+                  <span className="block truncate text-text-muted">{replying.text}</span>
+                </Swap>
+              </div>
+              <IconButton aria-label="답장 취소" onClick={onCancelReply} className="size-7 shrink-0 text-text-subtle">
+                <X className="size-3.5" />
+              </IconButton>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <Swap id={disabled ? 'off' : 'on'}>
         {disabled ? (
           <p className="rounded-[22px] bg-surface py-3 text-center text-[13px] text-text-subtle">차단한 사람이에요. 차단을 풀면 메시지를 보낼 수 있어요.</p>
@@ -564,7 +802,9 @@ function Composer({ disabled, me, onSend }: { disabled: boolean; me: string; onS
                 onSubmit={() => void send()}
                 onChange={(d) => {
                   doc.current = d;
-                  setEmpty(isEmptyDoc(d));
+                  const blank = isEmptyDoc(d);
+                  setEmpty(blank);
+                  onTyping(!blank);
                 }}
               />
             </ScrollArea>

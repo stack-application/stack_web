@@ -9,6 +9,7 @@ const MESSAGES: Record<string, string> = {
   handle_taken: '이미 다른 사람이 쓰고 있는 아이디예요.',
   invalid_avatar: '사진을 저장하지 못했어요. 다시 시도해 주세요.',
   invalid_banner: '배너를 저장하지 못했어요. 다시 시도해 주세요.',
+  invalid_bio: '소개는 160자 · 4줄까지 쓸 수 있어요.',
 };
 const friendly = (e: { message: string }) =>
   new Error(MESSAGES[e.message] ?? '저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
@@ -27,6 +28,13 @@ export async function checkHandle(handle: string, signal?: AbortSignal): Promise
 export async function updateMyProfile(displayName: string, handle: string) {
   const { error } = await supabase.rpc('update_my_profile', { p_display_name: displayName, p_handle: handle });
   if (error) throw friendly(error);
+}
+
+/** 소개 글 저장 → 정리된 글 (빈 글이면 null = 지움) */
+export async function setProfileBio(bio: string) {
+  const { data, error } = await supabase.rpc('set_profile_bio', { p_bio: bio });
+  if (error) throw friendly(error);
+  return (data as string | null) ?? null;
 }
 
 /**

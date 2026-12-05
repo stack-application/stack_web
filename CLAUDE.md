@@ -89,6 +89,17 @@
 - `/u/:handle` (`src/features/profile/ProfilePage.tsx` · `publicProfile.ts`): 사진 · 이름 · 아이디 · 가입한 때 · 글/댓글 수 · 운영하는 Stack · 쓴 글 / 댓글(내려가면 이어서). 보는 사람이 읽을 수 있는 글 · 댓글만.
 - 가입 목록은 본인만 보이므로 프로필에는 운영하는 Stack(주인 · 운영진)만 `profile_stacks` 로. 이름 · 사진을 보여 주는 새 화면은 `profileHref(handle)` 로 연결.
 
+## 소개 · @부르기 · 투표
+- 프로필 소개: `profiles.bio` (160자 · 4줄) · `set_profile_bio`. 설정 > 프로필은 닉네임 · 아이디 · 소개를 **한 폼 · 저장 버튼 하나**로.
+- @부르기: 인라인 블록 `mention` (attrs id · handle · label, `editor/mention.tsx`) — 화면에는 프로필 배지(지금 사진 · 이름, 화면에 나온 사람을 한 번에 불러옴). '@' 고르기는 `mention_candidates` (그 Stack 멤버 먼저). 글 · 홈 · 댓글에서 쓰고 메시지는 안 씀(`MESSAGE_NODES`). 글 · 댓글에 넣으면 트리거 `private.on_doc_tagged` 가 알림 `tagged` (새로 부른 사람만, 이미 그 댓글로 알림 받은 사람 제외).
+- 투표 블록 `poll` (`blocks/Poll.tsx`): 질문 · 선택지는 글 내용 attrs, 고른 것 `stack_poll_votes`(나만 보임) · 개수 `stack_poll_counts`('*' = 참여 인원, 실시간). 투표는 `vote_poll` 로만. 글쓰기 '/' 메뉴에만 (`POST_SLASH_ITEMS`), 글 화면이 `PollPostContext` 로 글 id · 투표 가능 여부를 줌. 노드 뷰 안에서는 글의 목록 · 문단 꾸밈이 붙지 않게 `ul/li/p` 대신 `div/span`.
+- 글 올리기 버튼 `PublishButton`(준비되면 포인트 색 · 올리는 중 · 올렸어요), 올리면 쓴 글이 위로 떠나가고 글 화면으로.
+
+## 메시지 반응 · 답장 · 입력 중
+- 반응: `messages.reactions` (이모지 → 누른 사람, 정해진 6개 `REACTIONS`) · `toggle_message_reaction`. 실시간은 메시지 UPDATE.
+- 답장: `messages.reply_to` · `send_message(..., p_reply_to)`. 말풍선을 누르면 반응 · 답장 · (상대 것) 신고.
+- 입력 중: 비공개 방송 채널 `typing:<대화 id>` (`useTyping`), `realtime.messages` 정책 + `can_use_typing_topic` (두 사람 · 차단 없을 때만).
+
 ## 프로필 배너
 - `profiles.banner_path` · `set_profile_banner`, 파일은 `profile-banners` 버킷 `<uid>/<uuid>` (8MB, GIF 는 그대로). 설정 > 프로필에서 고르면 바로 저장 (Stack 배너와 같은 `BannerField`). 프로필 화면 위에 3:1, 사진이 배너 아래에 걸쳐 앉음.
 

@@ -4,6 +4,7 @@ import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from '@
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Table2,
+  BarChart3,
   CheckSquare,
   ChevronRightSquare,
   Code2,
@@ -28,6 +29,7 @@ import { create } from 'zustand';
 import { Layer } from '@/components/ui/Layer';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
+import { newPollAttrs } from './blocks/Poll';
 
 /** '/' 로 넣는 블록 */
 export interface SlashItem {
@@ -216,6 +218,20 @@ export const SLASH_ITEMS: SlashItem[] = [
       slashFile.get(e)?.();
     },
   },
+];
+
+/** 글쓰기 '/' 메뉴: 기본 블록 + 투표 (투표는 글에만 — 결과가 글에 묶임) */
+export const POST_SLASH_ITEMS: SlashItem[] = [
+  ...SLASH_ITEMS.slice(0, SLASH_ITEMS.findIndex((i) => i.id === 'link')),
+  {
+    id: 'poll',
+    label: '투표',
+    desc: '질문과 선택지, 결과는 실시간으로',
+    icon: BarChart3,
+    keys: 'poll vote survey 투표 설문 선택',
+    run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: 'poll', attrs: newPollAttrs() }).run(),
+  },
+  ...SLASH_ITEMS.slice(SLASH_ITEMS.findIndex((i) => i.id === 'link')),
 ];
 
 /** 댓글 '/' 메뉴: 글 · 목록 · 인용 · 코드 · 사진만 */

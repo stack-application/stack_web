@@ -1,5 +1,5 @@
 import { Crown, Eye, FileText, Heart, ImageIcon, Layers, Link2, MessageSquare, MoreVertical, PenLine, ShieldCheck, UserRound } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { IconButton } from '@/components/ui/IconButton';
@@ -79,6 +79,24 @@ export function ProfilePage() {
                 {me === p!.id ? <OwnMenu handle={p!.handle} /> : me && <ProfileActions person={{ id: p!.id, handle: p!.handle, name: p!.displayName, avatarUrl: p!.avatarUrl }} />}
               </div>
             </div>
+
+            {/* 소개: 이름 줄 아래 전체 폭 (쓴 줄바꿈 그대로) */}
+            <AnimatePresence initial={false}>
+              {p!.bio && (
+                <motion.div
+                  key="bio"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={spring.smooth}
+                  className="overflow-hidden"
+                >
+                  <Swap id={p!.bio}>
+                    <p className="pt-4 text-[14.5px] leading-relaxed break-words whitespace-pre-line text-text">{p!.bio}</p>
+                  </Swap>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* 숫자: 칸마다 둥근 카드 (아이콘 · 숫자 · 이름). 휴대폰 2칸 × 2줄, 넓으면 4칸 한 줄 */}
             <dl className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">

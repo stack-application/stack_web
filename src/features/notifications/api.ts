@@ -6,12 +6,12 @@ import { stackLogoUrl } from '@/features/stacks/queries';
 import type { StackIcon } from '@/features/stacks/types';
 import { supabase } from '@/lib/supabase';
 
-export type NotificationKind = 'comment' | 'reply' | 'mention' | 'join_request' | 'join_approved' | 'report' | 'post_like' | 'notice' | 'friend_request' | 'friend_accepted' | 'message';
+export type NotificationKind = 'comment' | 'reply' | 'mention' | 'tagged' | 'join_request' | 'join_approved' | 'report' | 'post_like' | 'notice' | 'friend_request' | 'friend_accepted' | 'message';
 
 /** 알림 화면의 거르기 */
 export type NotificationFilter = 'all' | 'unread' | 'comment' | 'like' | 'join' | 'notice' | 'friend' | 'report';
 const FILTER_KINDS: Partial<Record<NotificationFilter, NotificationKind[]>> = {
-  comment: ['comment', 'reply', 'mention'],
+  comment: ['comment', 'reply', 'mention', 'tagged'],
   like: ['post_like'],
   join: ['join_request', 'join_approved'],
   notice: ['notice'],
@@ -72,7 +72,7 @@ const toItem = (r: Row): Notification => ({
 export const notificationsKey = ['notifications'] as const;
 
 /** 알림 문구 (기기 알림과 같은 말) */
-export function notificationText(n: Pick<Notification, 'kind' | 'actor' | 'extra'>) {
+export function notificationText(n: Pick<Notification, 'kind' | 'actor' | 'extra'> & { commentId?: string | null }) {
   const who = n.actor?.name ?? '누군가';
   switch (n.kind) {
     case 'comment':
@@ -81,6 +81,8 @@ export function notificationText(n: Pick<Notification, 'kind' | 'actor' | 'extra
       return `${who}님이 내 댓글에 답글을 남겼어요`;
     case 'mention':
       return `${who}님이 나에게 답글을 남겼어요`;
+    case 'tagged':
+      return n.commentId ? `${who}님이 댓글에서 나를 불렀어요` : `${who}님이 글에서 나를 불렀어요`;
     case 'join_request':
       return `${who}님이 가입을 신청했어요`;
     case 'join_approved':

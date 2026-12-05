@@ -13,6 +13,8 @@ import { FileBlock } from './blocks/FileBlock';
 import { calloutIcon, calloutTone } from './blocks/Callout';
 import { isAlign, isBgColor, isTextColor } from './colors';
 import { isSafeHref } from './safe';
+import { HANDLE_RE, Mention, UUID_RE } from './mention';
+import { cleanPollAttrs } from './blocks/Poll';
 
 export { isSafeHref };
 
@@ -28,9 +30,9 @@ const linkOptions = (editable: boolean) => ({
 const imageExt = () => Image.configure({ inline: false, allowBase64: false, HTMLAttributes: { loading: 'lazy', decoding: 'async', 'data-zoomable': '' } });
 
 /** 댓글에서 쓰는 것만 (블록 · 글자 모양). 보기 전에 이 밖의 것은 뺌 */
-export const COMMENT_NODES = new Set(['doc', 'paragraph', 'text', 'hardBreak', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'codeBlock', 'image']);
-/** 메시지: 댓글 틀 + 파일 (댓글에는 파일 없음) */
-export const MESSAGE_NODES = new Set([...COMMENT_NODES, 'file']);
+export const COMMENT_NODES = new Set(['doc', 'paragraph', 'text', 'hardBreak', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'codeBlock', 'image', 'mention']);
+/** 메시지: 댓글 틀 + 파일 (댓글에는 파일 없음), @부르기는 없음 (1:1 대화라서) */
+export const MESSAGE_NODES = new Set([...[...COMMENT_NODES].filter((n) => n !== 'mention'), 'file']);
 export const COMMENT_MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'link']);
 
 /** 댓글 · 메시지 에디터 · 보기: 글보다 단출하게 (글 · 목록 · 인용 · 코드 · 사진 · 기본 서식 · 링크, 메시지는 파일도 — 어느 것을 남길지는 sanitizeDoc 이 거름) */
@@ -47,6 +49,7 @@ export function commentExtensions({ editable, placeholder = '' }: { editable: bo
     }),
     imageExt(),
     FileBlock,
+    Mention,
     ...(editable ? [Placeholder.configure({ placeholder, showOnlyWhenEditable: true, includeChildren: false })] : []),
   ];
 }
@@ -55,6 +58,7 @@ export function commentExtensions({ editable, placeholder = '' }: { editable: bo
 export function baseExtensions({ editable, extra = [] }: { editable: boolean; extra?: Extensions }): Extensions {
   return [
     ...BLOCK_EXTENSIONS,
+    Mention,
     ...extra,
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
@@ -110,6 +114,21 @@ export function sanitizeDoc(doc: JSONContent, only?: { nodes: Set<string>; marks
     if (only && n.type && !only.nodes.has(n.type)) return null;
     if (only && n.marks) n = { ...n, marks: n.marks.filter((m) => only.marks.has(m.type)) };
     if (n.type === 'image' && !isPostMediaUrl(n.attrs?.src)) return null;
+    // 투표: id · 질문 · 선택지가 알맞은 것만
+    if (n.type === 'poll') {
+      const attrs = cleanPollAttrs(n.attrs);
+      return attrs ? { type: 'poll', attrs } : null;
+    }
+    // @부르기: 사람 id · 아이디 · 이름이 알맞을 때만 (아니면 이름 글자로)
+    if (n.type === 'mention') {
+      const id = n.attrs?.id;
+      const handle = n.attrs?.handle;
+      // eslint-disable-next-line no-control-regex
+      const label = typeof n.attrs?.label === 'string' ? n.attrs.label.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 40) : '';
+      if (typeof id !== 'string' || !UUID_RE.test(id) || typeof handle !== 'string' || !HANDLE_RE.test(handle) || !label)
+        return label ? { type: 'text', text: `@${label}` } : null;
+      return { type: 'mention', attrs: { id, handle, label } };
+    }
     // 파일: 우리 저장소 주소만, 이름 · 크기는 알맞은 값만
     if (n.type === 'file') {
       if (!isFileUrl(n.attrs?.src)) return null;
@@ -202,9 +221,11 @@ export function summarize(doc: JSONContent) {
     if (n.type === 'image') hasImage = true;
     // 파일만 올려도 비지 않게 · 목록 미리보기 · 기기 알림에서 무슨 파일인지 보이게
     if (n.type === 'file' && typeof n.attrs?.name === 'string') text += ` [파일] ${n.attrs.name} `;
+    if (n.type === 'mention' && typeof n.attrs?.label === 'string') text += `@${n.attrs.label}`;
+    if (n.type === 'poll' && typeof n.attrs?.question === 'string') text += ` [투표] ${n.attrs.question} `;
     if (n.type === 'text' && n.text) text += n.text;
     n.content?.forEach(walk);
-    if (n.type && n.type !== 'text' && n.type !== 'doc') text += ' ';
+    if (n.type && n.type !== 'text' && n.type !== 'doc' && n.type !== 'mention') text += ' ';
   };
   walk(doc);
   return { excerpt: text.replace(/\s+/g, ' ').trim().slice(0, 300), hasImage };

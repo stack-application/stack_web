@@ -5,6 +5,7 @@ import { Callout } from './Callout';
 import { FileBlock } from './FileBlock';
 import { LinkButton } from './LinkButton';
 import { LinkCard } from './LinkCard';
+import { Poll } from './Poll';
 import { TABLE_EXTENSIONS } from './Table';
 
 // 토글 펼침 단추 (꺾쇠). 우리가 만든 고정 SVG 만 넣음
@@ -45,6 +46,8 @@ export const BLOCK_EXTENSIONS: Extensions = [
   Callout,
   Banner,
   LinkButton,
+  // 투표: 글에서만 넣음 ('/' 메뉴는 글쓰기에만 — POST_SLASH_ITEMS)
+  Poll,
   Details.configure({
     // 펼침 상태를 글에 저장 (쓴 사람이 둔 대로 보임, 보는 사람은 눌러서 바꿔 볼 수 있음)
     persist: true,

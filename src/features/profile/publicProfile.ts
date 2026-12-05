@@ -15,6 +15,8 @@ export interface PublicProfile {
   avatarUrl: string | null;
   /** 배너 (가로로 긴 사진 · GIF 도) */
   bannerUrl: string | null;
+  /** 소개 글 */
+  bio: string | null;
   createdAt: string;
 }
 
@@ -28,12 +30,12 @@ export function usePublicProfile(handle: string | undefined) {
     queryFn: async (): Promise<PublicProfile | null> => {
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, handle, display_name, avatar_url, avatar_path, banner_path, created_at')
+        .select('id, handle, display_name, avatar_url, avatar_path, banner_path, bio, created_at')
         .eq('handle', handle!.toLowerCase())
-        .maybeSingle<{ id: string; handle: string; display_name: string; avatar_url: string | null; avatar_path: string | null; banner_path: string | null; created_at: string }>();
+        .maybeSingle<{ id: string; handle: string; display_name: string; avatar_url: string | null; avatar_path: string | null; banner_path: string | null; bio: string | null; created_at: string }>();
       if (error) throw new Error('프로필을 불러오지 못했어요.');
       return data
-        ? { id: data.id, handle: data.handle, displayName: data.display_name, avatarUrl: avatarOf(data), bannerUrl: data.banner_path ? profileBannerUrl(data.banner_path) : null, createdAt: data.created_at }
+        ? { id: data.id, handle: data.handle, displayName: data.display_name, avatarUrl: avatarOf(data), bannerUrl: data.banner_path ? profileBannerUrl(data.banner_path) : null, bio: data.bio, createdAt: data.created_at }
         : null;
     },
   });

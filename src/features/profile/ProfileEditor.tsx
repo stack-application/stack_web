@@ -14,7 +14,7 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { meKey, type MyProfile } from '@/features/auth/useMe';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
-import { checkHandle, HANDLE_RE, resetAvatar, setProfileBanner, updateMyProfile, uploadAvatar, type HandleStatus } from './api';
+import { checkHandle, HANDLE_RE, resetAvatar, setProfileBanner, setProfileBio, updateMyProfile, uploadAvatar, type HandleStatus } from './api';
 import { BannerField } from '@/features/stacks/settings/BannerField';
 import { Collapse } from '@/components/ui/Collapse';
 import type { Banner } from '@/features/stacks/settings/useBasicDraft';
@@ -28,7 +28,7 @@ export function ProfileEditor({ me }: { me: MyProfile }) {
   return (
     <section className="rounded-2xl border border-border bg-surface p-5">
       <h2 className="text-[15px] font-semibold">프로필</h2>
-      <p className="mt-0.5 text-sm text-text-muted">다른 사람에게 보이는 배너 · 사진 · 이름이에요.</p>
+      <p className="mt-0.5 text-sm text-text-muted">다른 사람에게 보이는 배너 · 사진 · 이름 · 소개예요.</p>
       <div className="mt-5">
         <ProfileBanner me={me} />
       </div>
@@ -39,6 +39,10 @@ export function ProfileEditor({ me }: { me: MyProfile }) {
     </section>
   );
 }
+
+// 소개 글: 160자 · 4줄까지 (비우고 저장하면 지움)
+const BIO_MAX = 160;
+const BIO_LINES = 4;
 
 // ── 프로필 배너 (고른 뒤 '저장'을 눌러야 반영 · '취소'면 원래대로) ─────────────────────
 function ProfileBanner({ me }: { me: MyProfile }) {
@@ -224,12 +228,16 @@ function NameForm({ me }: { me: MyProfile }) {
   const handleId = useId();
   const [name, setName] = useState(me.displayName);
   const [handle, setHandle] = useState(me.handle);
+  const bioId = useId();
+  const savedBio = me.bio ?? '';
+  const [bio, setBio] = useState(savedBio);
   const [check, setCheck] = useState<CheckState>('mine');
   const [saving, setSaving] = useState(false);
 
   // 다른 탭/기기에서 바뀌면 (편집 중이 아닐 때) 따라감
   useEffect(() => setName(me.displayName), [me.displayName]);
   useEffect(() => setHandle(me.handle), [me.handle]);
+  useEffect(() => setBio(savedBio), [savedBio]);
 
   // 아이디: 형식은 바로, 중복은 입력이 멈추면 서버에 확인
   useEffect(() => {
@@ -250,16 +258,30 @@ function NameForm({ me }: { me: MyProfile }) {
 
   const cleanName = normalizeName(name);
   const nameValid = cleanName.length >= 1 && [...cleanName].length <= NAME_MAX;
-  const dirty = cleanName !== me.displayName || handle !== me.handle;
+  const bioLength = [...bio].length;
+  const bioLines = bio.split('\n').length;
+  const bioValid = bioLength <= BIO_MAX && bioLines <= BIO_LINES;
+  const nameDirty = cleanName !== me.displayName || handle !== me.handle;
+  const bioDirty = bio.trim() !== savedBio;
+  const dirty = nameDirty || bioDirty;
   const handleValid = check === 'ok' || check === 'mine';
-  const canSave = dirty && nameValid && handleValid && !saving;
+  const canSave = dirty && nameValid && handleValid && bioValid && !saving;
 
+  // 이름 · 아이디 · 소개를 한 번에 (바뀐 것만 보냄)
   const save = async () => {
     setSaving(true);
     try {
-      await updateMyProfile(cleanName, handle);
-      qc.setQueryData<MyProfile>(meKey(me.id), (p) => (p ? { ...p, displayName: cleanName, handle } : p));
-      setName(cleanName);
+      if (nameDirty) {
+        await updateMyProfile(cleanName, handle);
+        qc.setQueryData<MyProfile>(meKey(me.id), (p) => (p ? { ...p, displayName: cleanName, handle } : p));
+        setName(cleanName);
+      }
+      if (bioDirty) {
+        const next = await setProfileBio(bio);
+        qc.setQueryData<MyProfile>(meKey(me.id), (p) => (p ? { ...p, bio: next } : p));
+        setBio(next ?? '');
+      }
+      void qc.invalidateQueries({ queryKey: ['profile', 'public'] });
       toast('프로필을 저장했어요', 'success');
     } catch (e) {
       toast((e as Error).message, 'danger');
@@ -312,6 +334,40 @@ function NameForm({ me }: { me: MyProfile }) {
         </div>
       </Field>
 
+      <Field
+        id={bioId}
+        label="소개"
+        aside={
+          <span className={cn('tabular-nums', bioLength > BIO_MAX ? 'text-danger' : 'text-text-subtle')}>
+            <AnimatedNumber value={bioLength} />/{BIO_MAX}
+          </span>
+        }
+        hint={
+          <Swap id={bioLines > BIO_LINES ? 'lines' : 'ok'}>
+            <span className={cn('flex items-center gap-1', bioLines > BIO_LINES ? 'text-danger' : 'text-text-subtle')}>
+              {bioLines > BIO_LINES && <CircleAlert className="size-3.5" />}
+              {bioLines > BIO_LINES ? `줄바꿈은 ${BIO_LINES}줄까지예요` : '프로필 이름 아래에 보여요'}
+            </span>
+          </Swap>
+        }
+      >
+        <textarea
+          id={bioId}
+          value={bio}
+          onChange={(e) => setBio(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              if (canSave) void save();
+            }
+          }}
+          rows={3}
+          maxLength={BIO_MAX + 20}
+          placeholder="나를 한두 줄로 소개해 보세요"
+          className="block w-full resize-none rounded-lg border border-border-strong bg-bg px-3 py-2 text-[15px] leading-relaxed outline-none transition-colors placeholder:text-text-subtle focus:border-accent"
+        />
+      </Field>
+
       <div className="flex justify-end gap-2">
         <motion.div initial={false} animate={{ opacity: dirty ? 1 : 0, x: dirty ? 0 : 8 }} transition={spring.snappy}>
           <Button
@@ -321,6 +377,7 @@ function NameForm({ me }: { me: MyProfile }) {
             onClick={() => {
               setName(me.displayName);
               setHandle(me.handle);
+              setBio(savedBio);
             }}
           >
             되돌리기

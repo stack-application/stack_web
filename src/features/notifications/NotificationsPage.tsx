@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, BellRing, CheckCheck, FileText, Flag, Heart, LogIn, Megaphone, MessageSquare, MoreHorizontal, Settings, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { AtSign, Bell, BellRing, CheckCheck, FileText, Flag, Heart, LogIn, Megaphone, MessageSquare, MoreHorizontal, Settings, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -181,7 +181,7 @@ export function NotificationsPage() {
 
 function Row({ n, onOpen, onDelete }: { n: Notification; onOpen: () => void; onDelete: () => void }) {
   // 댓글 계열: 상대가 쓴 말과 어느 글인지(아래 작은 줄 · 글 아이콘)를 나눠서 → 글 제목을 상대의 말로 헷갈리지 않게
-  const said = n.kind === 'comment' || n.kind === 'reply' || n.kind === 'mention';
+  const said = n.kind === 'comment' || n.kind === 'reply' || n.kind === 'mention' || n.kind === 'tagged';
   return (
     <div
       className={cn(
@@ -355,6 +355,7 @@ const KIND_BADGE: Record<NotificationKind, { icon: ReactNode; className: string 
   comment: { icon: <MessageSquare className="size-2.5" />, className: 'bg-accent text-on-accent' },
   reply: { icon: <MessageSquare className="size-2.5" />, className: 'bg-accent text-on-accent' },
   mention: { icon: <MessageSquare className="size-2.5" />, className: 'bg-accent text-on-accent' },
+  tagged: { icon: <AtSign className="size-2.5" />, className: 'bg-accent text-on-accent' },
   post_like: { icon: <Heart className="size-2.5 fill-current" />, className: 'bg-danger text-bg' },
   notice: { icon: <Megaphone className="size-2.5" />, className: 'bg-warning text-bg' },
   join_request: { icon: <UserPlus className="size-2.5" />, className: 'bg-success text-bg' },

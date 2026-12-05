@@ -1,11 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import type { Editor, JSONContent } from '@tiptap/react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Check, ChevronDown, CircleAlert, CloudUpload, FileX, Lock, LogIn, Megaphone, RotateCcw, Users } from 'lucide-react';
+import { AnimatePresence, motion, useAnimate } from 'motion/react';
+import { ArrowUp, Check, ChevronDown, CircleAlert, FileX, Lock, LogIn, Megaphone, RotateCcw, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { Button } from '@/components/ui/Button';
+import { Spinner } from '@/components/ui/Spinner';
 import { Menu, MenuItem, MenuLabel } from '@/components/ui/Menu';
 import { Swap } from '@/components/ui/Swap';
 import { toast } from '@/components/ui/Toaster';
@@ -23,6 +23,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage';
 import { discardDraft, postKey, postsKey, publishPost, saveDraft, setPostNotice, useDraft, usePost, useWritableBoards, type Draft, type Post } from './api';
 import { EMPTY_DOC, summarize } from './editor/extensions';
 import { PostEditor } from './editor/PostEditor';
+import { POST_SLASH_ITEMS } from './editor/slash';
 import { PageNotice } from './PageNotice';
 
 /**
@@ -102,6 +103,9 @@ function Writer({ stack, uid, post, draft }: { stack: StackSummary; uid: string;
   const [restored, setRestored] = useState(!!draft);
   const [save, setSave] = useState<SaveState>(draft ? 'saved' : 'idle');
   const [publishing, setPublishing] = useState(false);
+  // 올리기 단계: 올리는 중 → 올렸어요 (글이 위로 떠나가는 동안)
+  const [sent, setSent] = useState(false);
+  const [body, animateBody] = useAnimate<HTMLDivElement>();
   // 공지로 올리기: 게시판 관리 권한이 있을 때만
   const canPin = useCan(stack.id)('manage_boards');
   const [notice, setNotice] = useState(post?.notice ?? false);
@@ -183,6 +187,12 @@ function Writer({ stack, uid, post, draft }: { stack: StackSummary; uid: string;
       }
       void qc.invalidateQueries({ queryKey: postsKey(stack.id) });
       void qc.invalidateQueries({ queryKey: postKey(r.id) });
+      // 쓴 글이 위로 살짝 떠오르며 사라지고, 버튼은 '올렸어요' → 글 화면으로
+      setSent(true);
+      await animateBody(body.current, { y: -36, opacity: 0, scale: 0.985 }, spring.gentle).then(
+        () => undefined,
+        () => undefined,
+      );
       toast(post ? '글을 고쳤어요.' : '글을 올렸어요.', 'success');
       navigate(`/s/${stack.slug}/p/${r.id}`, { replace: true });
     } catch (e) {
@@ -340,68 +350,123 @@ function Writer({ stack, uid, post, draft }: { stack: StackSummary; uid: string;
         </div>
 
         <Tooltip label={post ? '고친 내용 올리기' : '글 올리기'} shortcut="Ctrl Enter" side="bottom">
-          <Button variant="primary" loading={publishing} onClick={() => void publish()} icon={<CloudUpload className="size-4" />}>
-            {post ? '고치기' : '올리기'}
-          </Button>
+          <PublishButton
+            phase={sent ? 'sent' : publishing ? 'sending' : 'idle'}
+            ready={!!board && !!title.trim() && !(board.prefixRequired && board.prefixes.length > 0 && !prefix)}
+            editing={!!post}
+            onClick={() => void publish()}
+          />
         </Tooltip>
       </div>
 
-      {/* 이어 쓰는 중 안내 */}
-      <AnimatePresence initial={false}>
-        {restored && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={spring.smooth}
-            className="overflow-hidden"
-          >
-            <div className="mt-1 mb-2 flex items-center gap-2 rounded-lg bg-surface px-3 py-2 text-[13px] text-text-muted">
-              <span className="min-w-0 flex-1 truncate">임시 저장한 글을 이어서 쓰고 있어요.</span>
-              <button
-                type="button"
-                onClick={() => void restart()}
-                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
-              >
-                <RotateCcw className="size-3" />
-                {post ? '원래 글로' : '새로 쓰기'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setRestored(false)}
-                className="h-7 shrink-0 rounded-md px-2 text-[12px] text-text-subtle transition-colors hover:bg-surface-2 hover:text-text"
-              >
-                닫기
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* 올리면 이 부분이 위로 떠나감 */}
+      <div ref={body}>
+        {/* 이어 쓰는 중 안내 */}
+        <AnimatePresence initial={false}>
+          {restored && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={spring.smooth}
+              className="overflow-hidden"
+            >
+              <div className="mt-1 mb-2 flex items-center gap-2 rounded-lg bg-surface px-3 py-2 text-[13px] text-text-muted">
+                <span className="min-w-0 flex-1 truncate">임시 저장한 글을 이어서 쓰고 있어요.</span>
+                <button
+                  type="button"
+                  onClick={() => void restart()}
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+                >
+                  <RotateCcw className="size-3" />
+                  {post ? '원래 글로' : '새로 쓰기'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRestored(false)}
+                  className="h-7 shrink-0 rounded-md px-2 text-[12px] text-text-subtle transition-colors hover:bg-surface-2 hover:text-text"
+                >
+                  닫기
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-      {/* 제목 */}
-      <TitleInput
-        value={title}
-        onChange={(v) => {
-          setTitle(v);
-          touch();
-        }}
-        onEnter={() => editor.current?.commands.focus('start')}
-      />
-
-      {/* 내용 */}
-      <div className="mt-4">
-        <PostEditor
-          stackId={stack.id}
-          uid={uid}
-          initial={start.content}
-          onReady={(e) => (editor.current = e)}
-          onChange={(doc) => {
-            content.current = doc;
+        {/* 제목 */}
+        <TitleInput
+          value={title}
+          onChange={(v) => {
+            setTitle(v);
             touch();
           }}
+          onEnter={() => editor.current?.commands.focus('start')}
         />
+
+        {/* 내용 */}
+        <div className="mt-4">
+          <PostEditor
+            stackId={stack.id}
+            uid={uid}
+            initial={start.content}
+            slashItems={POST_SLASH_ITEMS}
+            onReady={(e) => (editor.current = e)}
+            onChange={(doc) => {
+              content.current = doc;
+              touch();
+            }}
+          />
+        </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * 올리기 버튼: 둥근 알약 + 오른쪽 동그라미 화살표.
+ * 쓸 준비(게시판 · 제목 · 필요한 말머리)가 되면 포인트 색, 아니면 옅게 (눌러도 무엇이 빠졌는지 알려 줌).
+ * 누르면 올리는 중(빙글) → 올렸어요(체크)
+ */
+function PublishButton({ phase, ready, editing, onClick }: { phase: 'idle' | 'sending' | 'sent'; ready: boolean; editing: boolean; onClick: () => void }) {
+  const on = ready || phase !== 'idle';
+  const label = phase === 'sent' ? (editing ? '고쳤어요' : '올렸어요') : phase === 'sending' ? (editing ? '고치는 중' : '올리는 중') : editing ? '고치기' : '올리기';
+  return (
+    <motion.button
+      layout
+      type="button"
+      onClick={onClick}
+      disabled={phase !== 'idle'}
+      aria-busy={phase === 'sending' || undefined}
+      whileTap={phase === 'idle' ? { scale: 0.96 } : undefined}
+      transition={spring.snappy}
+      style={{ borderRadius: 999 }}
+      className={cn(
+        'inline-flex h-9 shrink-0 items-center gap-2 pr-1 pl-4 text-[14px] font-semibold transition-colors duration-200',
+        on ? 'bg-accent text-on-accent' : 'bg-surface-2 text-text-muted hover:text-text',
+        on && phase === 'idle' && 'hover:bg-accent-hover',
+      )}
+    >
+      <motion.span layout="position" transition={spring.snappy}>
+        <Swap id={label} inline>
+          <span className="whitespace-nowrap">{label}</span>
+        </Swap>
+      </motion.span>
+      <motion.span
+        layout="position"
+        transition={spring.snappy}
+        className={cn('grid size-7 place-items-center rounded-full transition-colors duration-200', on ? 'bg-on-accent/15' : 'bg-bg/70')}
+      >
+        <Swap id={phase} inline>
+          {phase === 'sending' ? (
+            <Spinner className="size-3.5" />
+          ) : phase === 'sent' ? (
+            <Check className="size-4" strokeWidth={2.6} />
+          ) : (
+            <ArrowUp className="size-4" strokeWidth={2.4} />
+          )}
+        </Swap>
+      </motion.span>
+    </motion.button>
   );
 }
 

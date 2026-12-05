@@ -19,6 +19,7 @@ import { bgColor, COLOR_NAME, isBgColor, isTextColor, PALETTE, textColor } from 
 import { baseExtensions, COMMENT_MARKS, COMMENT_NODES, commentExtensions, MESSAGE_NODES, dropAutoTrailing, isSafeHref, sanitizeDoc } from './extensions';
 import { COMMENT_SLASH_ITEMS, MESSAGE_SLASH_ITEMS, SlashCommand, slashFile, slashImage, SlashMenu, type SlashItem } from './slash';
 import { TableMenu } from './TableMenu';
+import { MentionMenu, MentionSuggest } from './mention';
 
 /**
  * 노션처럼 쓰는 에디터.
@@ -42,6 +43,7 @@ export function PostEditor({
   uploadFile,
   files,
   enterSubmits = false,
+  mentions,
 }: {
   stackId: string;
   uid: string;
@@ -65,9 +67,13 @@ export function PostEditor({
   files?: boolean;
   /** 채팅처럼 Enter 로 보내기 (Shift+Enter 줄바꿈, 목록 · 코드 블록 안에서는 원래대로) */
   enterSubmits?: boolean;
+  /** '@' 로 사람 부르기 (기본: 글 · 홈 · 댓글은 켬, 메시지는 끔) */
+  mentions?: boolean;
 }) {
   const comment = variant === 'comment';
   const allowFiles = files ?? !comment;
+  const allowMentions = mentions ?? !(comment && allowFiles);
+  const mentionExt = allowMentions ? [MentionSuggest.configure({ stackId })] : [];
   const submitRef = useRef(onSubmit);
   submitRef.current = onSubmit;
   const enterSubmitsRef = useRef(enterSubmits);
@@ -106,8 +112,8 @@ export function PostEditor({
 
   const editor = useEditor({
     extensions: comment
-      ? [...commentExtensions({ editable: true, placeholder }), SlashCommand.configure({ items: slashItems ?? (allowFiles ? MESSAGE_SLASH_ITEMS : COMMENT_SLASH_ITEMS) })]
-      : [...baseExtensions({ editable: true, extra: extensions }), slashItems ? SlashCommand.configure({ items: slashItems }) : SlashCommand],
+      ? [...commentExtensions({ editable: true, placeholder }), SlashCommand.configure({ items: slashItems ?? (allowFiles ? MESSAGE_SLASH_ITEMS : COMMENT_SLASH_ITEMS) }), ...mentionExt]
+      : [...baseExtensions({ editable: true, extra: extensions }), slashItems ? SlashCommand.configure({ items: slashItems }) : SlashCommand, ...mentionExt],
     // 저장된 내용도 정해진 모양만 (색 · 정렬 · 주소, 댓글은 댓글에서 쓰는 것만)
     content: sanitizeDoc(initial, comment ? { nodes: allowFiles ? MESSAGE_NODES : COMMENT_NODES, marks: COMMENT_MARKS } : undefined),
     immediatelyRender: true,
@@ -206,6 +212,7 @@ export function PostEditor({
         {!comment && <TableMenu editor={editor} />}
         <EditorContent editor={editor} />
         <SlashMenu editor={editor} />
+        {allowMentions && <MentionMenu editor={editor} />}
 
         <input
           ref={fileRef}
