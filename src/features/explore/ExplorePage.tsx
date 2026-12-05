@@ -142,7 +142,11 @@ function StackCard({ s, joined }: { s: ExploreStack; joined: boolean }) {
         <span className="inline-flex items-center gap-1">
           <FileText className="size-3.5" />글 {compact(s.posts)}
         </span>
-        {s.lastPostAt && <span>새 글 {formatPostDate(s.lastPostAt, 'relative')}</span>}
+        {s.lastPostAt && (
+          <span className="inline-flex items-center gap-1">
+            <Activity className="size-3.5" />새 글 {formatPostDate(s.lastPostAt, 'relative')}
+          </span>
+        )}
         {join && <span className="ml-auto rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] text-text-muted">{join}</span>}
       </div>
     </Link>
