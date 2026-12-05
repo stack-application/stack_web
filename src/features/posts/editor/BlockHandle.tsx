@@ -39,7 +39,11 @@ function firstLineCenter(dom: HTMLElement): number | null {
   range.selectNodeContents(dom);
   const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
   const first = rects[0];
-  if (!first) return null;
+  // 글자가 없는 줄(빈 줄 · 빈 제목): 블록이 한 줄 높이면 그 가운데 (글자를 치기 전에도 같은 자리)
+  if (!first) {
+    const h = dom.getBoundingClientRect().height;
+    return h > 0 && h <= 72 ? h / 2 : null;
+  }
   const line = rects.filter((r) => r.top < first.bottom - 1);
   const top = Math.min(...line.map((r) => r.top));
   const bottom = Math.max(...line.map((r) => r.bottom));
