@@ -62,7 +62,7 @@ export function FeedPage() {
   const side = !!uid && ids.length > 0;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-5 py-8 lg:px-10 lg:py-12">
+    <div className="mx-auto w-full max-w-6xl px-5 pt-6 pb-10 lg:px-10 lg:pt-8 lg:pb-12">
       {/* 오른쪽 칸이 있을 때만 두 칸 (둘러보기 화면은 본문이 넓게) */}
       <div className={cn('grid gap-10', side && 'xl:grid-cols-[minmax(0,1fr)_300px]')}>
         <div className="min-w-0">
@@ -130,6 +130,7 @@ export function FeedPage() {
         {/* 넓은 화면 오른쪽: 추천 Stack · 이번 주 인기 글 (둘러보기 화면에서는 본문에 이미 있어 숨김) */}
         {side && (
           <aside className="hidden xl:block">
+            {/* 따라 내려올 때 붙는 위치 = 처음 위치(페이지 위 여백 lg:pt-8) → 스크롤해도 움직였다 멈추지 않고 그 자리에 고정 */}
             <div className="sticky top-8 flex flex-col gap-8">
               <Suggested joined={new Set(ids)} />
               <WeeklyPopular />

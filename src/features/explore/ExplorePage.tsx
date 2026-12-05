@@ -28,7 +28,7 @@ export function ExplorePage() {
   const mine = new Set((useMyStacks().data ?? []).map((s) => s.id));
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-5 py-8 lg:px-10 lg:py-12">
+    <div className="mx-auto w-full max-w-5xl px-5 pt-6 pb-10 lg:px-10 lg:pt-8 lg:pb-12">
       <h1 className="text-2xl font-semibold tracking-tight">Stack 탐색</h1>
       <p className="mt-1.5 text-[15px] text-text-muted">관심 있는 이야기가 모인 곳을 찾아 가입해 보세요.</p>
 

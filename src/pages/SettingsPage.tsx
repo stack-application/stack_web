@@ -26,7 +26,7 @@ import { Download, Share } from 'lucide-react';
 
 export function SettingsPage() {
   return (
-    <div className="mx-auto w-full max-w-3xl px-5 py-8 lg:px-10 lg:py-12">
+    <div className="mx-auto w-full max-w-3xl px-5 pt-6 pb-10 lg:px-10 lg:pt-8 lg:pb-12">
       <h1 className="text-2xl font-semibold tracking-tight">설정</h1>
       <p className="mt-1.5 text-[15px] text-text-muted">계정과 화면을 설정해요.</p>
 

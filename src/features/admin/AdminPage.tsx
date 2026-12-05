@@ -24,7 +24,7 @@ export function AdminPage() {
   if (!admin.data) return <NotFoundPage />;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-5 py-8 lg:px-10 lg:py-12">
+    <div className="mx-auto w-full max-w-3xl px-5 pt-6 pb-10 lg:px-10 lg:pt-8 lg:pb-12">
       <div className="flex items-center gap-2.5">
         <ShieldCheck className="size-6 text-accent" />
         <h1 className="text-2xl font-semibold tracking-tight">운영</h1>
