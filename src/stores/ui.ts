@@ -20,6 +20,9 @@ interface SidebarState {
   collapsed: boolean;
   /** 데스크톱에서 얇은(아이콘) 사이드바 사용 */
   slim: boolean;
+  /** Stack 안 사이드바 머리를 간략히 (배너 · 소개 · 숫자를 접고 로고 · 이름 한 줄) */
+  compactHeader: boolean;
+  setCompactHeader: (v: boolean) => void;
   setSlim: (v: boolean) => void;
   setWidth: (w: number) => void;
   resetWidth: () => void;
@@ -33,7 +36,9 @@ export const useSidebar = create<SidebarState>()(
       width: SIDEBAR.default,
       collapsed: false,
       slim: false,
+      compactHeader: false,
       setSlim: (slim) => set({ slim }),
+      setCompactHeader: (compactHeader) => set({ compactHeader }),
       setWidth: (w) => set({ width: clampWidth(w) }),
       resetWidth: () => set({ width: SIDEBAR.default }),
       toggleCollapsed: () => set((s) => ({ collapsed: !s.collapsed })),
@@ -51,6 +56,7 @@ export const useSidebar = create<SidebarState>()(
           width: typeof p.width === 'number' && Number.isFinite(p.width) ? clampWidth(p.width) : SIDEBAR.default,
           collapsed: p.collapsed === true,
           slim: p.slim === true,
+          compactHeader: p.compactHeader === true,
         };
       },
     },

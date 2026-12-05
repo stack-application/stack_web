@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { formatPostDate } from '@/features/widgets/posts/postsConfig';
-import { Activity, ArrowLeft, Check, Crown, FileText, Flag, Settings, ShieldCheck, SquarePen, Users } from 'lucide-react';
+import { Activity, ArrowLeft, Check, ChevronsDownUp, ChevronsUpDown, Crown, FileText, Flag, Settings, ShieldCheck, SquarePen, Users } from 'lucide-react';
 import { ReportDialog } from '@/features/reports/ReportDialog';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useMatch, useNavigate } from 'react-router';
@@ -27,7 +27,7 @@ import { ButtonWidget } from '@/features/widgets/button/ButtonWidget';
 import { useSignals, WidgetListContext } from '@/features/widgets/links';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
-import { useDrawer, useLastAppPath, usePeek } from '@/stores/ui';
+import { useDrawer, useLastAppPath, usePeek, useSidebar } from '@/stores/ui';
 import { useSidebarMode } from './context';
 import { NavItem, NavSectionLabel } from './NavItem';
 import { FadeIn } from './PanelSwap';
@@ -152,6 +152,11 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
   useCloseOnPick(parts.nav.id);
   const uid = useUserId();
   const showJoin = !stack.deletionScheduledFor && (!uid || (!!status.data && !status.data.role));
+  // 간략히 보기: 배너 · 소개 · 숫자 · 큰 글쓰기 버튼을 접고 로고 · 이름 한 줄 (+ 글쓰기 아이콘)
+  const compact = useSidebar((s) => s.compactHeader);
+  const { data: boardData } = useBoards(stack.id);
+  const pickedBoard = useSignals((s) => s.board[parts.nav.id]);
+  const writeTo = `/s/${stack.slug}/write${(boardData?.boards ?? []).some((b) => b.id === pickedBoard) ? `?board=${pickedBoard}` : ''}`;
   // 처음 그려진 뒤인지 (설정 ↔ 첫 화면 전환에서만 접고 펼침)
   const mounted = useRef(false);
   useEffect(() => {
@@ -182,6 +187,20 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
               <ReportDialog open={reporting} onClose={() => setReporting(false)} type="stack" target={stack.id} />
             </FadeIn>
           )}
+          <FadeIn className="shrink-0" delay={0.05}>
+            <Tooltip label={compact ? '자세히 보기' : '간략히 보기'} side="bottom">
+              <IconButton
+                aria-label={compact ? '이름표 자세히 보기' : '이름표 간략히 보기'}
+                aria-pressed={compact}
+                onClick={() => useSidebar.getState().setCompactHeader(!compact)}
+                className="size-7 shrink-0 text-text-subtle"
+              >
+                <Swap id={compact ? 'open' : 'close'} className="grid">
+                  {compact ? <ChevronsUpDown className="size-4" /> : <ChevronsDownUp className="size-4" />}
+                </Swap>
+              </IconButton>
+            </Tooltip>
+          </FadeIn>
           {canManage && (
             <FadeIn className="shrink-0" delay={0.05}>
               <Tooltip label={onSettings ? 'Stack 으로 돌아가기' : 'Stack 설정'} side="bottom">
@@ -201,10 +220,11 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
         </div>
 
         {/* 이름표: 로고 · 이름 · 내 역할 · 소개 · 숫자 (아이콘은 목록에서 날아와 앉고, 나머지는 떠오르며) */}
+        <div className="relative">
         <Link to={`/s/${stack.slug}`} className="mx-2 mt-1 flex flex-col gap-2.5 rounded-xl px-2 py-2 transition-colors hover:bg-surface-2/60">
           {/* 배너 (있을 때만, GIF 도). 생기거나 없어지면 접히며, 바뀌면 겹쳐 바뀜 */}
           <AnimatePresence initial={false}>
-            {stack.bannerUrl && (
+            {stack.bannerUrl && !compact && (
               <Collapse
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
@@ -227,21 +247,21 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
             <motion.span
               layoutId={layoutId}
               layoutCrossfade={false}
-              className="size-11 shrink-0 overflow-hidden text-[18px]"
-              style={{ borderRadius: 12 }}
+              className={cn('shrink-0 overflow-hidden', compact ? 'size-8 text-[14px]' : 'size-11 text-[18px]')}
+              style={{ borderRadius: compact ? 9 : 12 }}
               transition={spring.smooth}
             >
               <StackAvatar name={stack.name} icon={stack.icon} />
             </motion.span>
             <motion.span
-              className="flex min-w-0 flex-col gap-1"
+              className={cn('flex min-w-0 flex-col gap-1', compact && 'pr-10')}
               initial={{ opacity: 0, x: -4 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ ...spring.smooth, delay: 0.05 }}
             >
               <span className="truncate text-[15px] leading-tight font-bold tracking-tight">{stack.name}</span>
               {/* 내 역할 (멤버일 때만). 로그인했으면 자리를 미리 잡아 둠 (불러오는 동안 이름이 움직이지 않게) */}
-              {!!uid && (status.isPending || !!status.data?.role) && (
+              {!!uid && !compact && (status.isPending || !!status.data?.role) && (
                 <span className="flex h-[18px] items-center">
                   <Pop show={!!status.data?.role} className="inline-flex">
                     <span
@@ -264,36 +284,68 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
               )}
             </motion.span>
           </span>
-          {stack.description && (
-            <FadeIn delay={0.07}>
-              <span className="line-clamp-2 text-[12px] leading-relaxed text-text-muted">{stack.description}</span>
-            </FadeIn>
-          )}
-          {/* 숫자 (실시간). 줄 높이는 미리 잡아 둠 */}
-          <span className="flex h-4 min-w-0 flex-wrap items-center gap-x-3 overflow-hidden text-[11px] text-text-subtle tabular-nums">
-            <Pop show={counts !== undefined} className="inline-flex shrink-0 items-center gap-1">
-              <Users className="size-3" />
-              <span>
-                멤버 <AnimatedNumber value={counts?.members ?? 0} />
+          {/* 소개 · 숫자: 간략히 보기면 접힘 (접혀 있는 동안 위 간격이 남지 않게 간격만큼 당기고 안쪽 위 여백으로 채움) */}
+          <AnimatePresence initial={false}>
+            {!compact && (
+              <Collapse
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={spring.smooth}
+                className="-mt-2.5"
+              >
+                <span className="flex flex-col gap-2.5 pt-2.5">
+              {stack.description && (
+                <FadeIn delay={0.07}>
+                  <span className="line-clamp-2 text-[12px] leading-relaxed text-text-muted">{stack.description}</span>
+                </FadeIn>
+              )}
+              {/* 숫자 (실시간). 줄 높이는 미리 잡아 둠 */}
+              <span className="flex h-4 min-w-0 flex-wrap items-center gap-x-3 overflow-hidden text-[11px] text-text-subtle tabular-nums">
+                <Pop show={counts !== undefined} className="inline-flex shrink-0 items-center gap-1">
+                  <Users className="size-3" />
+                  <span>
+                    멤버 <AnimatedNumber value={counts?.members ?? 0} />
+                  </span>
+                </Pop>
+                <Pop show={counts !== undefined} className="inline-flex shrink-0 items-center gap-1">
+                  <FileText className="size-3" />
+                  <span>
+                    글 <AnimatedNumber value={counts?.posts ?? 0} />
+                  </span>
+                </Pop>
+                <Pop show={!!counts?.lastPostAt} className="inline-flex min-w-0 items-center gap-1">
+                  <Activity className="size-3 shrink-0" />
+                  <span className="truncate">새 글 {counts?.lastPostAt ? formatPostDate(counts.lastPostAt, 'relative') : ''}</span>
+                </Pop>
               </span>
-            </Pop>
-            <Pop show={counts !== undefined} className="inline-flex shrink-0 items-center gap-1">
-              <FileText className="size-3" />
-              <span>
-                글 <AnimatedNumber value={counts?.posts ?? 0} />
-              </span>
-            </Pop>
-            <Pop show={!!counts?.lastPostAt} className="inline-flex min-w-0 items-center gap-1">
-              <Activity className="size-3 shrink-0" />
-              <span className="truncate">새 글 {counts?.lastPostAt ? formatPostDate(counts.lastPostAt, 'relative') : ''}</span>
-            </Pop>
-          </span>
+                </span>
+              </Collapse>
+            )}
+          </AnimatePresence>
         </Link>
+        {/* 간략히 보기: 글쓰기는 이름 줄 오른쪽 아이콘으로 (멤버일 때) */}
+        <Pop show={compact && !onSettings && !!status.data?.role} className="absolute top-1/2 right-4 mt-0.5 -translate-y-1/2">
+          <Tooltip label="글쓰기" side="bottom">
+            {/* 아이콘 버튼의 기본 글자색 · 올렸을 때 색을 쓰지 않고 강조색 위 진한 아이콘으로 (흐려 보이지 않게) */}
+            <motion.button
+              type="button"
+              aria-label="글쓰기"
+              onClick={() => navigate(writeTo)}
+              whileTap={{ scale: 0.92 }}
+              transition={spring.snappy}
+              className="grid size-7 place-items-center rounded-lg bg-accent text-on-accent transition-colors hover:bg-accent-hover"
+            >
+              <SquarePen className="size-3.5" strokeWidth={2.25} />
+            </motion.button>
+          </Tooltip>
+        </Pop>
+        </div>
 
-        {/* 첫 화면: 검색 · 가입 · 글쓰기 (설정으로 가면 접히며 사라짐) */}
+        {/* 첫 화면: 가입 · 글쓰기 (설정으로 가면 접히며 사라짐) */}
         {/* AnimatePresence initial={false} 는 안쪽 FadeIn 까지 막으므로: 처음엔 Collapse 만 멈춰 두고 안쪽은 떠오르게 */}
         <AnimatePresence>
-          {!onSettings && (
+          {!onSettings && (showJoin || !compact) && (
             <Collapse
               initial={mounted.current ? { opacity: 0, height: 0 } : false}
               animate={{ opacity: 1, height: 'auto' }}
@@ -314,9 +366,22 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
                     </Collapse>
                   )}
                 </AnimatePresence>
-                <div className="h-9">
-                  <ButtonWidget widget={parts.write} />
-                </div>
+                {/* 큰 글쓰기 버튼: 간략히 보기면 접힘 (이름 줄의 아이콘으로) */}
+                <AnimatePresence initial={false}>
+                  {!compact && (
+                    <Collapse
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={spring.smooth}
+                      className="-mt-2"
+                    >
+                      <div className="h-11 pt-2">
+                        <ButtonWidget widget={parts.write} />
+                      </div>
+                    </Collapse>
+                  )}
+                </AnimatePresence>
               </FadeIn>
             </Collapse>
           )}
