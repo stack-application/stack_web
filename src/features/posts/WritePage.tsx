@@ -326,7 +326,10 @@ function Writer({ stack, uid, post, draft }: { stack: StackSummary; uid: string;
                 notice ? 'border-accent/40 bg-accent-soft text-accent' : 'border-border text-text-muted hover:border-border-strong hover:text-text',
               )}
             >
-              <Megaphone className="size-4" />
+              {/* 켜지면 체크 표시 (색만 바뀌면 켜졌는지 헷갈려서) */}
+              <Swap id={notice ? 'on' : 'off'} inline>
+                {notice ? <Check className="size-4" strokeWidth={2.5} /> : <Megaphone className="size-4" />}
+              </Swap>
               <span className="hidden sm:inline">공지</span>
             </button>
           </Tooltip>

@@ -41,7 +41,8 @@ function RecentPostsView({ node, editor, updateAttributes, selected }: NodeViewP
   const boards = boardData?.boards ?? [];
   const board = boards.find((b) => b.id === target);
   const special = SPECIALS.find((s) => s.id === target && (s.id === 'all' || s.id === 'popular'));
-  const list = usePosts(ctx?.stackId ?? '', ctx && (board || special) ? target : null, '');
+  // 공지도 함께 (게시판 목록처럼 맨 위 고정 칸이 없으니 빼지 않음)
+  const list = usePosts(ctx?.stackId ?? '', ctx && (board || special) ? target : null, '', null, true);
   const posts = (list.data?.pages[0] ?? []).slice(0, count);
   const title = board?.name ?? special?.label ?? '새 글';
   // 더 보기: 목록에서 이 게시판으로

@@ -81,10 +81,10 @@ const PAGE = 20;
 export const postsKey = (stackId: string) => ['stack-posts', stackId] as const;
 
 /** 글 목록 (내려가면 이어서 PAGE 개씩). 검색어는 제목 · 요약에서. prefix: 게시판 안에서 이 말머리 글만 */
-export function usePosts(stackId: string, target: PostsTarget | null, query: string, prefix: string | null = null) {
+export function usePosts(stackId: string, target: PostsTarget | null, query: string, prefix: string | null = null, keepNotices = false) {
   const uid = useUserId();
   return useInfiniteQuery({
-    queryKey: [...postsKey(stackId), target, query.trim(), uid, ...(prefix ? [prefix] : [])],
+    queryKey: [...postsKey(stackId), target, query.trim(), uid, ...(prefix ? [prefix] : []), ...(keepNotices ? ['with-notices'] : [])],
     enabled: !!target,
     staleTime: 30_000,
     initialPageParam: 0,
@@ -112,7 +112,8 @@ export function usePosts(stackId: string, target: PostsTarget | null, query: str
         if (prefix) q = q.eq('prefix_id', prefix);
       }
       // 공지는 맨 위에 따로 고정 (useNotices) → 일반 목록에서는 뺌. 검색 · 말머리로 거를 때는 그대로 둠
-      if (pinsNotices(target) && !query.trim() && !prefix) q = q.eq('notice', false);
+      // keepNotices: 공지를 따로 고정해 보여 주지 않는 곳(홈의 새 글 블록 등)은 공지도 그대로
+      if (pinsNotices(target) && !query.trim() && !prefix && !keepNotices) q = q.eq('notice', false);
       const text = query
         .trim()
         .replace(/[%_,()\\]/g, ' ')

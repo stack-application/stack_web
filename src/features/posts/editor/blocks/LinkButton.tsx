@@ -1,4 +1,5 @@
 import { mergeAttributes, Node } from '@tiptap/core';
+import { Link } from 'react-router';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { ExternalLink } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -58,10 +59,17 @@ function LinkButtonView({ node, editor, updateAttributes, selected }: NodeViewPr
           {!href && <span className="text-[11px] font-normal opacity-70">· 주소 없음</span>}
         </button>
       ) : href && isSafeHref(href) ? (
-        <a href={href} target="_blank" rel="noopener noreferrer nofollow" className={cls}>
-          <span className="truncate">{label}</span>
-          <ExternalLink className="size-3.5 shrink-0 opacity-70" />
-        </a>
+        inApp(href) ? (
+          // 같은 사이트 안 주소: 새 탭 없이 바로 그 화면으로
+          <Link to={inApp(href)!} className={cls}>
+            <span className="truncate">{label}</span>
+          </Link>
+        ) : (
+          <a href={href} target="_blank" rel="noopener noreferrer nofollow" className={cls}>
+            <span className="truncate">{label}</span>
+            <ExternalLink className="size-3.5 shrink-0 opacity-70" />
+          </a>
+        )
       ) : null}
       {editing && <ButtonDialog open={open} onClose={() => setOpen(false)} attrs={{ label, href, look, align }} onSave={updateAttributes} />}
     </NodeViewWrapper>
@@ -153,4 +161,16 @@ function ButtonDialog({
       </form>
     </Dialog>
   );
+}
+
+/** 이 사이트 안 주소면 앱 안 경로 (아니면 null) */
+function inApp(href: string) {
+  try {
+    const u = new URL(href);
+    const base = new URL(import.meta.env.BASE_URL, window.location.origin);
+    if (u.origin !== base.origin || !u.pathname.startsWith(base.pathname)) return null;
+    return '/' + u.pathname.slice(base.pathname.length) + u.search + u.hash;
+  } catch {
+    return null;
+  }
 }
