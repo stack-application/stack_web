@@ -202,9 +202,9 @@ export function useStackDetails(stackId: string | undefined) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('stacks')
-        .select('created_at, owner:profiles!owner_id(id, display_name, avatar_url, avatar_path)')
+        .select('created_at, owner:profiles!owner_id(id, handle, display_name, avatar_url, avatar_path)')
         .eq('id', stackId!)
-        .maybeSingle<{ created_at: string; owner: { id: string; display_name: string; avatar_url: string | null; avatar_path: string | null } | null }>();
+        .maybeSingle<{ created_at: string; owner: { id: string; handle: string; display_name: string; avatar_url: string | null; avatar_path: string | null } | null }>();
       if (error) throw new Error('Stack 정보를 불러오지 못했어요.');
       return data;
     },

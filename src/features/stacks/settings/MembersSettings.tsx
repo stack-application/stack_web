@@ -1,4 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { profileHref } from '@/features/profile/publicProfile';
+import { Link } from 'react-router';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { Ban as BanIcon, Check, ChevronDown, Crown, MoreHorizontal, Search, ShieldCheck, ShieldOff, Tags, UserMinus, UserX, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -322,12 +324,14 @@ function MemberRow({
       transition={spring.smooth}
       className="flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-surface-2/50"
     >
-      <UserAvatar name={m.displayName} url={m.avatarUrl} className="size-9 text-sm" />
+      <Link to={profileHref(m.handle)} aria-label={`${m.displayName} 프로필`} className="shrink-0 rounded-full">
+        <UserAvatar name={m.displayName} url={m.avatarUrl} className="size-9 text-sm" />
+      </Link>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-[14px] font-medium" style={top ? { color: top.color } : undefined}>
+          <Link to={profileHref(m.handle)} className="truncate text-[14px] font-medium hover:underline" style={top ? { color: top.color } : undefined}>
             {m.displayName}
-          </span>
+          </Link>
           {v.role !== 'member' && (
             <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent">
               {v.role === 'owner' ? <Crown className="size-2.5" /> : <ShieldCheck className="size-2.5" />}
@@ -614,9 +618,13 @@ function RequestsTab({ stack, status }: { stack: StackSummary; status: MyStatus 
                   className="rounded-xl border border-border bg-bg p-3"
                 >
                   <div className="flex items-center gap-3">
-                    <UserAvatar name={r.displayName} url={r.avatarUrl} className="size-9 text-sm" />
+                    <Link to={profileHref(r.handle)} aria-label={`${r.displayName} 프로필`} className="shrink-0 rounded-full">
+                      <UserAvatar name={r.displayName} url={r.avatarUrl} className="size-9 text-sm" />
+                    </Link>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-medium">{r.displayName}</p>
+                      <Link to={profileHref(r.handle)} className="block truncate text-[14px] font-medium hover:underline">
+                        {r.displayName}
+                      </Link>
                       <p className="truncate text-[12px] text-text-subtle">
                         @{r.handle} · {formatDay(r.createdAt)} 신청
                       </p>
@@ -758,9 +766,13 @@ function BansTab({ stack }: { stack: StackSummary }) {
                   transition={spring.smooth}
                   className="flex items-center gap-3 rounded-xl px-2 py-2.5"
                 >
-                  <UserAvatar name={b.displayName} url={b.avatarUrl} className="size-9 text-sm" />
+                  <Link to={profileHref(b.handle)} aria-label={`${b.displayName} 프로필`} className="shrink-0 rounded-full">
+                    <UserAvatar name={b.displayName} url={b.avatarUrl} className="size-9 text-sm" />
+                  </Link>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-medium">{b.displayName}</p>
+                    <Link to={profileHref(b.handle)} className="block truncate text-[14px] font-medium hover:underline">
+                      {b.displayName}
+                    </Link>
                     <p className="truncate text-[12px] text-text-subtle">
                       @{b.handle} · {formatDay(b.createdAt)}
                       {b.bannedByName ? ` · ${b.bannedByName} 님이 차단` : ''}

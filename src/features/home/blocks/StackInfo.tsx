@@ -1,4 +1,6 @@
 import { mergeAttributes, Node } from '@tiptap/core';
+import { profileHref } from '@/features/profile/publicProfile';
+import { Link } from 'react-router';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { Activity, CalendarDays, Crown, DoorOpen, FileText, SlidersHorizontal, Users } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
@@ -81,10 +83,10 @@ function StackInfoView({ node, editor, updateAttributes, selected }: NodeViewPro
       icon: <Crown className="size-4" />,
       label: '주인',
       value: (
-        <span className="inline-flex min-w-0 items-center gap-1.5">
+        <Link to={profileHref(owner.handle)} className="inline-flex min-w-0 items-center gap-1.5 hover:underline">
           <UserAvatar name={owner.display_name} url={avatarOf(owner)} className="size-5 text-[10px]" />
           <span className="truncate">{owner.display_name}</span>
-        </span>
+        </Link>
       ),
     });
   if (show.has('join') && stack) rows.push({ key: 'join', icon: <DoorOpen className="size-4" />, label: '가입 방식', value: JOIN_LABEL[stack.joinMode] });

@@ -1,4 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { profileHref } from '@/features/profile/publicProfile';
+import { Link } from 'react-router';
 import { ShieldCheck } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
@@ -73,11 +75,13 @@ function Suspensions() {
                 className="overflow-hidden border-b border-border last:border-b-0"
               >
                 <div className="flex items-center gap-3 px-4 py-3">
-                  <UserAvatar name={s.name} url={null} className="size-9 text-[13px]" />
+                  <Link to={profileHref(s.handle)} aria-label={`${s.name} 프로필`} className="shrink-0 rounded-full">
+                    <UserAvatar name={s.name} url={null} className="size-9 text-[13px]" />
+                  </Link>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-medium">
+                    <Link to={profileHref(s.handle)} className="block truncate text-[14px] font-medium hover:underline">
                       {s.name} <span className="font-normal text-text-subtle">@{s.handle}</span>
-                    </p>
+                    </Link>
                     <p className="truncate text-[12px] text-text-subtle tabular-nums">
                       {new Date(s.until).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })} 까지
                       {s.reason && ` · ${s.reason}`}
