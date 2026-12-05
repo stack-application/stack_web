@@ -31,6 +31,7 @@ export function SidebarFooter({ compact = false }: { compact?: boolean }) {
   const me = useMe();
   const choice = useThemeStore((s) => s.choice);
   const setChoice = useThemeStore((s) => s.setChoice);
+  const customThemes = useThemeStore((s) => s.customThemes);
 
   const go = (to: string) => {
     setOpen(false);
@@ -86,20 +87,20 @@ export function SidebarFooter({ compact = false }: { compact?: boolean }) {
           >
             <Swap id={stateKey} className="min-w-0 flex-1">
               <span className="flex min-w-0 items-center gap-2.5">
-            {avatar}
-            {loading ? (
-              <span className="h-3.5 w-24 animate-pulse rounded bg-surface-2" />
-            ) : profile ? (
-              <span className="min-w-0">
-                <span className="block truncate text-[13px] font-medium">{profile.displayName}</span>
-                <span className="block truncate text-xs text-text-subtle">@{profile.handle}</span>
-              </span>
-            ) : (
-              <span className="min-w-0">
-                <span className="block truncate text-[13px] font-medium">게스트</span>
-                <span className="block truncate text-xs text-text-subtle">로그인하고 참여하세요</span>
-              </span>
-            )}
+                {avatar}
+                {loading ? (
+                  <span className="h-3.5 w-24 animate-pulse rounded bg-surface-2" />
+                ) : profile ? (
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13px] font-medium">{profile.displayName}</span>
+                    <span className="block truncate text-xs text-text-subtle">@{profile.handle}</span>
+                  </span>
+                ) : (
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13px] font-medium">게스트</span>
+                    <span className="block truncate text-xs text-text-subtle">로그인하고 참여하세요</span>
+                  </span>
+                )}
               </span>
             </Swap>
           </motion.button>
@@ -136,6 +137,16 @@ export function SidebarFooter({ compact = false }: { compact?: boolean }) {
             onSelect={() => setChoice(value)}
           >
             {label}
+          </MenuItem>
+        ))}
+        {customThemes.map((t) => (
+          <MenuItem
+            key={t.id}
+            icon={<span className="size-3.5 rounded-full border border-border-strong" style={{ background: t.colors.accent }} />}
+            hint={choice === t.id ? <Check className="size-4 text-accent" /> : undefined}
+            onSelect={() => setChoice(t.id)}
+          >
+            {t.name}
           </MenuItem>
         ))}
         <MenuSeparator />

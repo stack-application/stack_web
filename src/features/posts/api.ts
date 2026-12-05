@@ -1,0 +1,343 @@
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import type { JSONContent } from '@tiptap/react';
+import { useEffect } from 'react';
+import { loadImageFile } from '@/components/image/loadImage';
+import { useUserId } from '@/features/auth/session';
+import { useBoards } from '@/features/stacks/boards/api';
+import { avatarOf } from '@/features/stacks/members/api';
+import { env } from '@/lib/env';
+import { supabase } from '@/lib/supabase';
+
+/** 글 목록 한 줄 */
+export interface PostListItem {
+  id: string;
+  number: number;
+  boardId: string;
+  /** 고른 말머리 (게시판의 말머리 목록에서 찾음) */
+  prefixId: string | null;
+  title: string;
+  excerpt: string;
+  hasImage: boolean;
+  notice: boolean;
+  views: number;
+  likes: number;
+  comments: number;
+  createdAt: string;
+  author: { id: string; handle: string; displayName: string; avatarUrl: string | null };
+}
+export interface Post extends PostListItem {
+  stackId: string;
+  content: JSONContent;
+  editedAt: string | null;
+}
+
+export const LIST_COLUMNS =
+  'id, number, board_id, prefix_id, title, excerpt, has_image, notice, view_count, like_count, comment_count, created_at, author:profiles!author_id(id, handle, display_name, avatar_url, avatar_path)';
+
+export type Row = {
+  id: string;
+  number: number;
+  board_id: string;
+  prefix_id: string | null;
+  title: string;
+  excerpt: string;
+  has_image: boolean;
+  notice: boolean;
+  view_count: number;
+  like_count: number;
+  comment_count: number;
+  created_at: string;
+  author: { id: string; handle: string; display_name: string; avatar_url: string | null; avatar_path: string | null } | null;
+};
+export const toItem = (r: Row): PostListItem => ({
+  id: r.id,
+  number: r.number,
+  boardId: r.board_id,
+  prefixId: r.prefix_id,
+  title: r.title,
+  excerpt: r.excerpt,
+  hasImage: r.has_image,
+  notice: r.notice,
+  views: r.view_count,
+  likes: r.like_count,
+  comments: r.comment_count,
+  createdAt: r.created_at,
+  author: r.author
+    ? { id: r.author.id, handle: r.author.handle, displayName: r.author.display_name, avatarUrl: avatarOf(r.author) }
+    : { id: '', handle: '', displayName: '(탈퇴한 사용자)', avatarUrl: null },
+});
+
+/** 목록 대상: 게시판 id · 기본 항목 */
+export type PostsTarget = string; // 'all' | 'popular' | 'mine' | 'commented' | 게시판 id
+const PAGE = 20;
+export const postsKey = (stackId: string) => ['stack-posts', stackId] as const;
+
+/** 글 목록 (내려가면 이어서 PAGE 개씩). 검색어는 제목 · 요약에서. prefix: 게시판 안에서 이 말머리 글만 */
+export function usePosts(stackId: string, target: PostsTarget | null, query: string, prefix: string | null = null) {
+  const uid = useUserId();
+  return useInfiniteQuery({
+    queryKey: [...postsKey(stackId), target, query.trim(), uid, ...(prefix ? [prefix] : [])],
+    enabled: !!target,
+    staleTime: 30_000,
+    initialPageParam: 0,
+    getNextPageParam: (last: PostListItem[], pages) => (last.length < PAGE ? undefined : pages.length * PAGE),
+    queryFn: async ({ pageParam }) => {
+      if ((target === 'mine' || target === 'commented') && !uid) return [];
+      let q = supabase.from('stack_posts').select(LIST_COLUMNS).eq('stack_id', stackId);
+      if (target === 'mine') q = q.eq('author_id', uid!);
+      else if (target === 'commented') {
+        // 내가 댓글을 단 글 (최근 것부터 500개까지)
+        const { data: mine, error: e } = await supabase
+          .from('stack_comments')
+          .select('post_id')
+          .eq('stack_id', stackId)
+          .eq('author_id', uid!)
+          .order('created_at', { ascending: false })
+          .limit(500)
+          .returns<{ post_id: string }[]>();
+        if (e) throw new Error('글을 불러오지 못했어요.');
+        const ids = [...new Set(mine.map((m) => m.post_id))];
+        if (!ids.length) return [];
+        q = q.in('id', ids);
+      } else if (target !== 'all' && target !== 'popular') {
+        q = q.eq('board_id', target!);
+        if (prefix) q = q.eq('prefix_id', prefix);
+      }
+      const text = query
+        .trim()
+        .replace(/[%_,()\\]/g, ' ')
+        .trim();
+      if (text) q = q.or(`title.ilike.%${text}%,excerpt.ilike.%${text}%`);
+      q =
+        target === 'popular'
+          ? q.order('like_count', { ascending: false }).order('view_count', { ascending: false }).order('created_at', { ascending: false })
+          : q.order('created_at', { ascending: false });
+      const { data, error } = await q.range(pageParam, pageParam + PAGE - 1).returns<Row[]>();
+      if (error) throw new Error('글을 불러오지 못했어요.');
+      return data.map(toItem);
+    },
+  });
+}
+
+/** 새 글 · 고친 글 · 지운 글을 바로 (보는 사람 모두) */
+export function usePostsRealtime(stackId: string | undefined) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!stackId) return;
+    const refresh = (p: { new: Record<string, unknown>; old: Record<string, unknown> }) => {
+      void qc.invalidateQueries({ queryKey: postsKey(stackId) });
+      const id = (p.new?.id ?? p.old?.id) as string | undefined;
+      if (id) void qc.invalidateQueries({ queryKey: postKey(id) });
+    };
+    const channel = supabase
+      .channel(`posts:${stackId}:${crypto.randomUUID().slice(0, 8)}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_posts', filter: `stack_id=eq.${stackId}` }, refresh)
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [stackId, qc]);
+}
+
+export const postKey = (id: string) => ['stack-post', id] as const;
+/** 글 하나 (읽을 수 없으면 null) */
+export function usePost(id: string | undefined) {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: [...postKey(id ?? ''), uid],
+    enabled: !!id,
+    staleTime: 30_000,
+    queryFn: async (): Promise<Post | null> => {
+      const { data, error } = await supabase
+        .from('stack_posts')
+        .select(`${LIST_COLUMNS}, stack_id, content, edited_at`)
+        .eq('id', id!)
+        .maybeSingle<Row & { stack_id: string; content: JSONContent; edited_at: string | null }>();
+      if (error) throw new Error('글을 불러오지 못했어요.');
+      if (!data) return null;
+      return { ...toItem(data), stackId: data.stack_id, content: data.content, editedAt: data.edited_at };
+    },
+  });
+}
+
+/** 들어오면 조회수 하나 (같은 탭에서 같은 글은 한 번만) */
+export function useRecordView(postId: string | undefined) {
+  useEffect(() => {
+    if (!postId) return;
+    const key = `post:view:${postId}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch {
+      /* 저장 공간이 없으면 그냥 셈 */
+    }
+    void supabase.rpc('record_post_view', { p_post: postId });
+  }, [postId]);
+}
+
+// ── 임시 저장 ─────────────────────────────────────────────────────────────
+export interface Draft {
+  boardId: string | null;
+  prefixId: string | null;
+  title: string;
+  content: JSONContent;
+  updatedAt: string;
+}
+/** 내 임시 저장 (새 글: postId 없음 / 고치는 글: postId) */
+export function useDraft(stackId: string, postId: string | null) {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: ['post-draft', stackId, postId, uid],
+    enabled: !!uid,
+    staleTime: 0,
+    gcTime: 0,
+    retry: 1,
+    queryFn: async (): Promise<Draft | null> => {
+      let q = supabase.from('stack_post_drafts').select('board_id, prefix_id, title, content, updated_at').eq('stack_id', stackId).eq('user_id', uid!);
+      q = postId ? q.eq('post_id', postId) : q.is('post_id', null);
+      const { data, error } = await q.maybeSingle<{ board_id: string | null; prefix_id: string | null; title: string; content: JSONContent; updated_at: string }>();
+      if (error) throw new Error('임시 저장을 불러오지 못했어요.');
+      return data ? { boardId: data.board_id, prefixId: data.prefix_id, title: data.title, content: data.content, updatedAt: data.updated_at } : null;
+    },
+  });
+}
+
+const MESSAGES: Record<string, string> = {
+  forbidden: '권한이 없어요.',
+  not_member: '멤버만 글을 쓸 수 있어요.',
+  cannot_write: '이 게시판에는 글을 쓸 수 없어요.',
+  invalid_title: '제목을 1~150자로 써 주세요.',
+  invalid_post: '글 내용을 확인해 주세요.',
+  stack_pending_deletion: '삭제 예정인 Stack 이에요.',
+  post_not_found: '이미 지워진 글이에요.',
+  invalid_prefix: '이 게시판에 없는 말머리예요. 다시 골라 주세요.',
+  prefix_required: '이 게시판은 말머리를 골라야 올릴 수 있어요.',
+};
+const friendly = (e: { message: string }) => new Error(MESSAGES[e.message] ?? '처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+
+export async function saveDraft(stackId: string, postId: string | null, boardId: string | null, title: string, content: JSONContent, prefixId: string | null) {
+  const { data, error } = await supabase.rpc('save_post_draft', {
+    p_stack: stackId,
+    p_post: postId,
+    p_board: boardId,
+    p_title: title,
+    p_content: content,
+    p_prefix: prefixId,
+  });
+  if (error) throw friendly(error);
+  return data as string;
+}
+export async function discardDraft(stackId: string, postId: string | null) {
+  const { error } = await supabase.rpc('discard_post_draft', { p_stack: stackId, p_post: postId });
+  if (error) throw friendly(error);
+}
+
+export async function publishPost(input: {
+  stackId: string;
+  boardId: string;
+  title: string;
+  content: JSONContent;
+  excerpt: string;
+  hasImage: boolean;
+  postId?: string | null;
+  prefixId?: string | null;
+}) {
+  const { data, error } = await supabase.rpc('publish_post', {
+    p_stack: input.stackId,
+    p_board: input.boardId,
+    p_title: input.title,
+    p_content: input.content,
+    p_excerpt: input.excerpt,
+    p_has_image: input.hasImage,
+    p_post: input.postId ?? null,
+    p_prefix: input.prefixId ?? null,
+  });
+  if (error) throw friendly(error);
+  return data as { id: string; number: number };
+}
+
+export async function deletePost(id: string) {
+  const { error } = await supabase.rpc('delete_post', { p_post: id });
+  if (error) throw friendly(error);
+}
+
+/** 지운 · 고친 글을 목록 캐시에서 바로 빼기 / 새로고침 */
+export function dropFromLists(qc: ReturnType<typeof useQueryClient>, stackId: string, id: string) {
+  qc.setQueriesData<InfiniteData<PostListItem[]>>({ queryKey: postsKey(stackId) }, (d) =>
+    d ? { ...d, pages: d.pages.map((p) => p.filter((x) => x.id !== id)) } : d,
+  );
+}
+
+// ── 글 사진 ───────────────────────────────────────────────────────────────
+export const POST_MEDIA_PREFIX = `${env.supabaseUrl}/storage/v1/object/public/post-media/`;
+/** 글에 넣을 수 있는 사진 주소 (우리 저장소 것만) */
+export const isPostMediaUrl = (src: unknown): src is string => typeof src === 'string' && src.startsWith(POST_MEDIA_PREFIX);
+
+/** 사진 올리기 → 주소. GIF 는 움직임을 살리려고 그대로, 나머지는 긴 변 2400px 이하 webp */
+export async function uploadPostImage(stackId: string, uid: string, file: File): Promise<{ src: string; width: number; height: number }> {
+  const { img, url } = await loadImageFile(file);
+  try {
+    let blob: Blob = file;
+    let ext = 'gif';
+    let type = file.type;
+    let width = img.naturalWidth;
+    let height = img.naturalHeight;
+    if (file.type !== 'image/gif') {
+      const scale = Math.min(1, 2400 / Math.max(width, height));
+      width = Math.round(width * scale);
+      height = Math.round(height * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d')!.drawImage(img, 0, 0, width, height);
+      const webp = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/webp', 0.88));
+      if (webp && webp.type === 'image/webp') {
+        blob = webp;
+        ext = 'webp';
+        type = 'image/webp';
+      } else {
+        const jpg = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.9));
+        if (!jpg) throw new Error('사진을 처리하지 못했어요.');
+        blob = jpg;
+        ext = 'jpg';
+        type = 'image/jpeg';
+      }
+    }
+    const path = `${stackId}/${uid}/${crypto.randomUUID()}.${ext}`;
+    const { error } = await supabase.storage.from('post-media').upload(path, blob, { contentType: type, cacheControl: '31536000' });
+    if (error) throw new Error('사진을 올리지 못했어요. 이 Stack 멤버만 사진을 올릴 수 있어요.');
+    return { src: POST_MEDIA_PREFIX + path, width, height };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** 내가 글을 쓸 수 있는 게시판 (순서대로) */
+export function useWritableBoards(stackId: string | undefined) {
+  const uid = useUserId();
+  const { data } = useBoards(stackId);
+  const ids = data?.boards.map((b) => b.id) ?? [];
+  return useQuery({
+    queryKey: ['writable-boards', stackId, uid, ids.join(',')],
+    enabled: !!stackId && !!uid && !!data,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const ok = await Promise.all(
+        ids.map(async (id) => {
+          const { data: can, error } = await supabase.rpc('can_write_board', { p_board: id });
+          return !error && !!can;
+        }),
+      );
+      return data!.boards.filter((_, i) => ok[i]);
+    },
+  });
+}
+
+/** 이미 자른 사진(Blob) 올리기 → 주소 (배너 등) */
+export async function uploadPostBlob(stackId: string, uid: string, blob: Blob) {
+  const ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/gif' ? 'gif' : 'jpg';
+  const path = `${stackId}/${uid}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from('post-media').upload(path, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000' });
+  if (error) throw new Error('사진을 올리지 못했어요. 이 Stack 멤버만 사진을 올릴 수 있어요.');
+  return POST_MEDIA_PREFIX + path;
+}

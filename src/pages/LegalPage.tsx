@@ -22,10 +22,18 @@ export function LegalPage({ kind }: { kind: 'terms' | 'privacy' }) {
           </button>
           <span className="text-[14px] font-medium">{doc.title}</span>
           <nav className="ml-auto flex gap-1 text-[13px]">
-            <Link to="/terms" replace className={kind === 'terms' ? 'rounded-md bg-surface-2 px-2 py-1 text-text' : 'rounded-md px-2 py-1 text-text-muted hover:text-text'}>
+            <Link
+              to="/terms"
+              replace
+              className={kind === 'terms' ? 'rounded-md bg-surface-2 px-2 py-1 text-text' : 'rounded-md px-2 py-1 text-text-muted hover:text-text'}
+            >
               이용약관
             </Link>
-            <Link to="/privacy" replace className={kind === 'privacy' ? 'rounded-md bg-surface-2 px-2 py-1 text-text' : 'rounded-md px-2 py-1 text-text-muted hover:text-text'}>
+            <Link
+              to="/privacy"
+              replace
+              className={kind === 'privacy' ? 'rounded-md bg-surface-2 px-2 py-1 text-text' : 'rounded-md px-2 py-1 text-text-muted hover:text-text'}
+            >
               개인정보 처리방침
             </Link>
           </nav>

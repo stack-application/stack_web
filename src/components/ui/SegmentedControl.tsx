@@ -61,11 +61,11 @@ export function SegmentedControl<T extends string>({
             {active && (
               <motion.span
                 layoutId={`${id}-indicator`}
-                className="absolute inset-0 rounded-[9px] bg-bg shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_var(--c-border)]"
+                className="absolute inset-0 z-0 rounded-[9px] bg-bg shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_var(--c-border)]"
                 transition={spring.snappy}
               />
             )}
-            <span className="relative flex items-center gap-1.5">
+            <span className="relative z-[1] flex items-center gap-1.5">
               {s.icon}
               {s.label}
             </span>

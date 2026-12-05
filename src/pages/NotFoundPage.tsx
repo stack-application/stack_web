@@ -4,7 +4,7 @@ import { spring } from '@/lib/motion';
 
 export function NotFoundPage() {
   return (
-    <div className="grid min-h-full place-items-center px-6 py-20 text-center">
+    <div className="grid flex-1 place-items-center px-6 py-20 text-center">
       <motion.div initial={{ opacity: 0, y: 10, filter: 'blur(4px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={spring.gentle}>
         <p className="text-sm font-semibold text-accent">404</p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">페이지를 찾을 수 없어요</h1>

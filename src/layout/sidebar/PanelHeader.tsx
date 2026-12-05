@@ -21,24 +21,16 @@ export function PanelHeader() {
       <Link to="/" aria-label="Stack 홈" className="flex min-w-0 flex-1 items-center rounded-md py-1.5 pl-1 text-text outline-offset-2">
         <StackWordmark className="h-[18px] w-auto" />
       </Link>
- {mode === 'docked' && (
+      {mode === 'docked' && (
         <Tooltip label="얇게 보기" side="bottom">
-          <IconButton
-            aria-label="사이드바 얇게 보기"
-            onClick={() => setSlim(true)}
-            className="opacity-0 group-hover/header:opacity-100 focus-visible:opacity-100"
-          >
+          <IconButton aria-label="사이드바 얇게 보기" onClick={() => setSlim(true)} className="text-text-subtle">
             <PanelLeftDashed className="size-4" />
           </IconButton>
         </Tooltip>
       )}
       {mode === 'docked' && (
         <Tooltip label="사이드바 접기" shortcut={`${modLabel} \\`} side="bottom">
-          <IconButton
-            aria-label="사이드바 접기"
-            onClick={() => setCollapsed(true)}
-            className="opacity-0 group-hover/header:opacity-100 focus-visible:opacity-100"
-          >
+          <IconButton aria-label="사이드바 접기" onClick={() => setCollapsed(true)} className="text-text-subtle">
             <ChevronsLeft className="size-4" />
           </IconButton>
         </Tooltip>

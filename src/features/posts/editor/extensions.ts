@@ -1,0 +1,193 @@
+import Highlight from '@tiptap/extension-highlight';
+import Image from '@tiptap/extension-image';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import TextAlign from '@tiptap/extension-text-align';
+import { BackgroundColor, Color, TextStyle } from '@tiptap/extension-text-style';
+import { Placeholder } from '@tiptap/extensions';
+import type { Extensions, JSONContent } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import { isPostMediaUrl } from '../api';
+import { BLOCK_EXTENSIONS } from './blocks';
+import { calloutIcon, calloutTone } from './blocks/Callout';
+import { isAlign, isBgColor, isTextColor } from './colors';
+import { isSafeHref } from './safe';
+
+export { isSafeHref };
+
+const linkOptions = (editable: boolean) => ({
+  openOnClick: !editable,
+  autolink: true,
+  linkOnPaste: true,
+  defaultProtocol: 'https',
+  protocols: ['http', 'https', 'mailto'],
+  isAllowedUri: (url: string) => isSafeHref(url),
+  HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' },
+});
+const imageExt = () => Image.configure({ inline: false, allowBase64: false, HTMLAttributes: { loading: 'lazy', decoding: 'async' } });
+
+/** 댓글에서 쓰는 것만 (블록 · 글자 모양). 보기 전에 이 밖의 것은 뺌 */
+export const COMMENT_NODES = new Set(['doc', 'paragraph', 'text', 'hardBreak', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'codeBlock', 'image']);
+export const COMMENT_MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'link']);
+
+/** 댓글 에디터 · 보기: 글보다 단출하게 (글 · 목록 · 인용 · 코드 · 사진 · 기본 서식 · 링크) */
+export function commentExtensions({ editable, placeholder = '' }: { editable: boolean; placeholder?: string }): Extensions {
+  return [
+    StarterKit.configure({
+      heading: false,
+      horizontalRule: false,
+      link: linkOptions(editable),
+      codeBlock: { HTMLAttributes: { spellcheck: 'false' } },
+      dropcursor: { color: 'var(--c-accent)', width: 2 },
+      // 끝에 표 · 사진이 오면 뒤에 쓸 수 있게 빈 줄을 붙여 주는 것 — 쓸 때만 (보기에서는 쓴 그대로)
+      trailingNode: editable ? {} : false,
+    }),
+    imageExt(),
+    ...(editable ? [Placeholder.configure({ placeholder, showOnlyWhenEditable: true, includeChildren: false })] : []),
+  ];
+}
+
+/** 글 내용 블록 (쓰기 · 읽기가 같은 틀을 써야 똑같이 보임) */
+export function baseExtensions({ editable, extra = [] }: { editable: boolean; extra?: Extensions }): Extensions {
+  return [
+    ...BLOCK_EXTENSIONS,
+    ...extra,
+    StarterKit.configure({
+      heading: { levels: [1, 2, 3] },
+      link: {
+        openOnClick: !editable,
+        autolink: true,
+        linkOnPaste: true,
+        defaultProtocol: 'https',
+        protocols: ['http', 'https', 'mailto'],
+        isAllowedUri: (url) => isSafeHref(url),
+        HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' },
+      },
+      codeBlock: { HTMLAttributes: { spellcheck: 'false' } },
+      dropcursor: { color: 'var(--c-accent)', width: 2 },
+      // 끝에 표 · 사진이 오면 뒤에 쓸 수 있게 빈 줄을 붙여 주는 것 — 쓸 때만 (보기에서는 쓴 그대로)
+      trailingNode: editable ? {} : false,
+    }),
+    TaskList,
+    TaskItem.configure({ nested: true }),
+    Highlight,
+    // 글자 색 · 배경 색 (정해진 색만 — colors.ts)
+    TextStyle,
+    Color,
+    BackgroundColor,
+    // 정렬: 글 · 제목 · 사진 (Ctrl+Shift+L/E/R)
+    TextAlign.configure({ types: ['heading', 'paragraph', 'image'], alignments: ['left', 'center', 'right'] }),
+    Image.configure({ inline: false, allowBase64: false, HTMLAttributes: { loading: 'lazy', decoding: 'async' } }),
+    ...(editable
+      ? [
+          Placeholder.configure({
+            showOnlyCurrent: true,
+            includeChildren: false,
+            placeholder: ({ node }) =>
+              node.type.name === 'heading'
+                ? `제목 ${node.attrs.level}`
+                : node.type.name === 'detailsSummary'
+                  ? '토글 제목'
+                  : node.type.name === 'paragraph'
+                    ? "글을 쓰거나 '/' 를 눌러 블록을 넣어요"
+                    : '',
+          }),
+        ]
+      : []),
+  ];
+}
+
+/**
+ * 읽기 전에 안전하게: 우리 저장소가 아닌 사진 · 허용하지 않는 링크는 뺌.
+ * only 를 주면 그 블록 · 글자 모양만 남김 (댓글)
+ */
+export function sanitizeDoc(doc: JSONContent, only?: { nodes: Set<string>; marks: Set<string> }): JSONContent {
+  const walk = (n: JSONContent): JSONContent | null => {
+    if (only && n.type && !only.nodes.has(n.type)) return null;
+    if (only && n.marks) n = { ...n, marks: n.marks.filter((m) => only.marks.has(m.type)) };
+    if (n.type === 'image' && !isPostMediaUrl(n.attrs?.src)) return null;
+    // 정렬 · 색은 정해진 값만 (그대로 style 로 들어가므로)
+    if (n.attrs && 'textAlign' in n.attrs && n.attrs.textAlign != null && !isAlign(n.attrs.textAlign)) n = { ...n, attrs: { ...n.attrs, textAlign: null } };
+    if (n.marks?.some((m) => m.type === 'textStyle'))
+      n = {
+        ...n,
+        marks: n.marks.map((m) =>
+          m.type !== 'textStyle'
+            ? m
+            : {
+                ...m,
+                attrs: {
+                  ...m.attrs,
+                  color: isTextColor(m.attrs?.color) ? m.attrs!.color : null,
+                  backgroundColor: isBgColor(m.attrs?.backgroundColor) ? m.attrs!.backgroundColor : null,
+                },
+              },
+        ),
+      };
+    // 홈 블록: 배너 사진은 우리 저장소 것만, 링크는 허용한 것만
+    if (n.type === 'banner') {
+      const slides = (Array.isArray(n.attrs?.slides) ? n.attrs.slides : [])
+        .filter((x: { src?: unknown }) => isPostMediaUrl(x?.src))
+        .map((x: { src: string; href?: unknown }) => ({ src: x.src, href: typeof x.href === 'string' && isSafeHref(x.href) ? x.href : '' }));
+      return { ...n, attrs: { ...n.attrs, slides } };
+    }
+    // 표 칸: 합친 수 · 열 폭은 숫자만, 배경 색은 정해진 색만
+    if (n.type === 'tableCell' || n.type === 'tableHeader') {
+      const int = (v: unknown, max: number) => (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= max ? v : 1);
+      const colwidth =
+        Array.isArray(n.attrs?.colwidth) && n.attrs.colwidth.every((w: unknown) => Number.isFinite(w) && (w as number) > 0 && (w as number) < 4000)
+          ? n.attrs.colwidth
+          : null;
+      n = {
+        ...n,
+        attrs: {
+          ...n.attrs,
+          colspan: int(n.attrs?.colspan, 100),
+          rowspan: int(n.attrs?.rowspan, 500),
+          colwidth,
+          background: isBgColor(n.attrs?.background) ? n.attrs!.background : null,
+          align: isAlign(n.attrs?.align) ? n.attrs!.align : null,
+          valign: ['top', 'middle', 'bottom'].includes(n.attrs?.valign) ? n.attrs!.valign : null,
+        },
+      };
+    }
+    if (n.type === 'callout') n = { ...n, attrs: { ...n.attrs, tone: calloutTone(n.attrs?.tone), icon: calloutIcon(n.attrs?.icon) } };
+    if (n.type === 'linkCard' && !(typeof n.attrs?.href === 'string' && isSafeHref(n.attrs.href))) return null;
+    if (n.type === 'linkButton') {
+      const href = typeof n.attrs?.href === 'string' && isSafeHref(n.attrs.href) ? n.attrs.href : '';
+      return { ...n, attrs: { ...n.attrs, href } };
+    }
+    const marks = n.marks?.filter((m) => m.type !== 'link' || (typeof m.attrs?.href === 'string' && isSafeHref(m.attrs.href)));
+    const content = n.content?.map(walk).filter((x): x is JSONContent => !!x);
+    return { ...n, ...(n.marks ? { marks } : {}), ...(n.content ? { content } : {}) };
+  };
+  return walk(doc) ?? { type: 'doc', content: [] };
+}
+
+/** 목록에 보일 요약 · 사진 여부 */
+export function summarize(doc: JSONContent) {
+  let text = '';
+  let hasImage = false;
+  const walk = (n: JSONContent) => {
+    if (n.type === 'image') hasImage = true;
+    if (n.type === 'text' && n.text) text += n.text;
+    n.content?.forEach(walk);
+    if (n.type && n.type !== 'text' && n.type !== 'doc') text += ' ';
+  };
+  walk(doc);
+  return { excerpt: text.replace(/\s+/g, ' ').trim().slice(0, 300), hasImage };
+}
+
+/**
+ * 에디터가 스스로 붙인 끝 빈 줄 빼기: 마지막이 표 · 사진 같은 블록이면 뒤에 쓸 수 있게 빈 줄 하나를 붙임 (trailingNode).
+ * 쓴 사람이 넣은 빈 줄과 구분하려고, 글이 아닌 블록 바로 뒤의 빈 줄 하나만 뺀다 (저장할 때 · 보여 줄 때)
+ */
+export function dropAutoTrailing(doc: JSONContent): JSONContent {
+  const blocks = doc.content ?? [];
+  const last = blocks[blocks.length - 1];
+  const prev = blocks[blocks.length - 2];
+  const empty = last?.type === 'paragraph' && !last.content?.length && !last.attrs?.textAlign;
+  if (!empty || !prev || prev.type === 'paragraph' || prev.type === 'heading') return doc;
+  return { ...doc, content: blocks.slice(0, -1) };
+}
+
+export const EMPTY_DOC: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };

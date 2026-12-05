@@ -5,9 +5,18 @@ const CACHE_KEY = 'stack:theme-cache';
 
 /** 테마 전환 시 색이 부드럽게 바뀌도록 잠깐 전환 클래스를 붙인다 */
 let transitionTimer: number | undefined;
+let lastApplyAt = 0;
 function withColorTransition(run: () => void, animate: boolean) {
   const root = document.documentElement;
-  if (!animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return run();
+  const now = performance.now();
+  // 색 고르기 도구를 끄는 중처럼 연달아 빠르게 바뀔 때는 즉시 반영 (전환이 끼면 한 박자씩 늦게 따라옴)
+  const rapid = now - lastApplyAt < 250;
+  lastApplyAt = now;
+  if (rapid) {
+    window.clearTimeout(transitionTimer);
+    root.classList.remove('theme-transition');
+  }
+  if (!animate || rapid || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return run();
   root.classList.add('theme-transition');
   run();
   window.clearTimeout(transitionTimer);

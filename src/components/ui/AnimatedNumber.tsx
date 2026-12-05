@@ -17,7 +17,14 @@ export const AnimatedNumber = memo(function AnimatedNumber({
 }) {
   const text = format(value);
   // 오른쪽 자리부터 key 를 매겨 자릿수가 늘거나 줄어도 같은 자리끼리 이어서 굴러가게 한다
-  const chars = useMemo(() => [...text].reverse().map((ch, i) => ({ ch, key: `p${i}` })).reverse(), [text]);
+  const chars = useMemo(
+    () =>
+      [...text]
+        .reverse()
+        .map((ch, i) => ({ ch, key: `p${i}` }))
+        .reverse(),
+    [text],
+  );
 
   return (
     <span className={cn('inline-flex tabular-nums', className)} aria-label={text} role="text">
@@ -25,7 +32,9 @@ export const AnimatedNumber = memo(function AnimatedNumber({
         {chars.map(({ ch, key }) => (
           <motion.span
             key={key}
+            // 숫자(글자)가 바뀔 때만 자리 이동 — 감싼 화면이 움직이거나 크기가 바뀔 때 따라 흔들리지 않게
             layout="position"
+            layoutDependency={text}
             aria-hidden
             className="relative inline-block overflow-hidden"
             style={{ height: '1.2em', lineHeight: '1.2em' }}

@@ -12,6 +12,7 @@ export function NavItem({
   label,
   active,
   unread = 0,
+  badgeLabel = '새 글',
   emphasize = false,
 }: {
   to: string;
@@ -19,6 +20,8 @@ export function NavItem({
   label: string;
   active: boolean;
   unread?: number;
+  /** 배지 읽어 주는 이름 */
+  badgeLabel?: string;
   /** 새 글이 있으면 글자를 진하게 */
   emphasize?: boolean;
 }) {
@@ -45,7 +48,7 @@ export function NavItem({
         {icon}
       </span>
       <span className={cn('relative z-10 min-w-0 flex-1 truncate', (active || emphasize) && 'font-medium')}>{label}</span>
-      <CountBadge count={active ? 0 : unread} tone="muted" label="새 글" className="relative z-10" />
+      <CountBadge count={active ? 0 : unread} tone="muted" label={badgeLabel} className="relative z-10" />
     </Link>
   );
 }

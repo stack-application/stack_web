@@ -1,18 +1,25 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { Bell, ChevronsRight, Compass, Newspaper, Plus, Search } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { Bell, ChevronsRight, Clock3, Compass, Newspaper, Plus, Search } from 'lucide-react';
+import { useContext, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { StackAvatar } from '@/components/StackAvatar';
 import { StackLogo } from '@/components/StackLogo';
 import { Pop } from '@/components/ui/Swap';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { useMyStacks } from '@/features/stacks/queries';
+import { openSearch } from '@/features/search/SearchPalette';
+import { groupStacks, useMyStacks } from '@/features/stacks/queries';
 import { modLabel } from '@/hooks/useHotkey';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
 import { usePeek, useSidebar } from '@/stores/ui';
 import { SidebarModeContext } from './context';
 import { SidebarFooter } from './SidebarFooter';
+import { StackSlimPanel, useCurrentStack } from './StackPanel';
+import { PanelSwap } from './PanelSwap';
+import { StackIconShare } from './stackIconShare';
+import { prefetchBoards } from '@/features/stacks/boards/api';
+import { useUnreadCount } from '@/features/notifications/api';
 
 /**
  * 얇은(아이콘) 사이드바. 기본 사이드바와 같은 메뉴를 아이콘 + 툴팁으로.
@@ -20,7 +27,11 @@ import { SidebarFooter } from './SidebarFooter';
  */
 export function SlimSidebar({ canExpand }: { canExpand: boolean }) {
   const { pathname } = useLocation();
+  const unreadNotes = useUnreadCount().data ?? 0;
+  const { slug: stackSlug, stack } = useCurrentStack();
   const { data: stacks } = useMyStacks();
+  const shareIcons = useContext(StackIconShare);
+  const qc = useQueryClient();
   const setSlim = useSidebar((s) => s.setSlim);
   const peekOpen = usePeek((s) => s.open);
   const lastPointer = useRef('');
@@ -31,71 +42,119 @@ export function SlimSidebar({ canExpand }: { canExpand: boolean }) {
         <nav aria-label="메뉴" className="flex h-full flex-col items-center bg-sidebar">
           <div className="flex h-12 shrink-0 items-center">
             <Tooltip label="Stack 홈">
-              <Link to="/" aria-label="Stack 홈" className="grid size-10 place-items-center rounded-lg text-text outline-offset-0 transition-colors hover:bg-surface-2">
+              <Link
+                to="/"
+                aria-label="Stack 홈"
+                className="grid size-10 place-items-center rounded-lg text-text outline-offset-0 transition-colors hover:bg-surface-2"
+              >
                 <StackLogo className="h-[22px] w-auto" />
               </Link>
             </Tooltip>
           </div>
 
-          <motion.div
-            className="no-scrollbar flex w-full min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto pt-1 pb-3"
-          >
-            <SlimItem to="/search" label="검색" shortcut={`${modLabel} K`} active={pathname === '/search'}>
-              <Search className="size-[18px]" />
-            </SlimItem>
-            <SlimItem to="/" label="피드" active={pathname === '/'}>
-              <Newspaper className="size-[18px]" />
-            </SlimItem>
-            <SlimItem to="/notifications" label="알림" active={pathname === '/notifications'}>
-              <Bell className="size-[18px]" />
-            </SlimItem>
-            <SlimItem to="/explore" label="Stack 탐색" active={pathname.startsWith('/explore')}>
-              <Compass className="size-[18px]" />
-            </SlimItem>
-
-            <div className="my-2 h-px w-7 shrink-0 bg-border" />
-
-            <AnimatePresence initial={false}>
-              {stacks?.map((s) => (
-                <motion.div
-                  key={s.id}
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  transition={spring.smooth}
-                >
-                  <Tooltip label={s.name}>
-                    <Link
-                      to={`/s/${s.slug}`}
-                      aria-label={s.unread ? `${s.name} (새 글 ${s.unread}개)` : s.name}
-                      className="relative grid size-10 place-items-center rounded-lg outline-offset-0 transition-colors duration-150 hover:bg-surface-2"
+          <motion.div className="no-scrollbar flex w-full min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto pt-1 pb-3">
+            <PanelSwap id={stackSlug ? `stack:${stackSlug}` : 'app'} className="w-full">
+              {stackSlug ? (
+                stack ? (
+                  <StackSlimPanel stack={stack} />
+                ) : null
+              ) : (
+                <div className="flex w-full flex-col items-center gap-1">
+                  <Tooltip label="검색" shortcut={`${modLabel} K`}>
+                    <button
+                      type="button"
+                      aria-label="검색"
+                      aria-haspopup="dialog"
+                      onClick={openSearch}
+                      className="grid size-10 place-items-center rounded-lg text-text-subtle transition-colors duration-150 hover:bg-surface-2/60 hover:text-text"
                     >
-                      <motion.span
-                        layoutId={`stack-avatar-${s.id}`}
-                        className="size-7 overflow-hidden text-sm"
-                        style={{ borderRadius: 7 }}
+                      <Search className="size-[18px]" />
+                    </button>
+                  </Tooltip>
+                  <SlimItem to="/" label="피드" active={pathname === '/'}>
+                    <Newspaper className="size-[18px]" />
+                  </SlimItem>
+                  <SlimItem to="/notifications" label="알림" active={pathname === '/notifications'} dot={unreadNotes > 0}>
+                    <Bell className="size-[18px]" />
+                  </SlimItem>
+                  <SlimItem to="/explore" label="Stack 탐색" active={pathname.startsWith('/explore')}>
+                    <Compass className="size-[18px]" />
+                  </SlimItem>
+
+                  <div className="my-2 h-px w-7 shrink-0 bg-border" />
+
+                  {/* 묶음(내 · 함께 운영 · 가입) 사이에 구분선 */}
+                  <AnimatePresence initial={false}>
+                    {groupStacks(stacks ?? []).map((g, gi) => (
+                      <motion.div
+                        key={g.role}
+                        role="group"
+                        aria-label={g.label}
+                        className="flex flex-col items-center gap-1"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
                         transition={spring.smooth}
                       >
-                        <StackAvatar name={s.name} icon={s.icon} />
-                      </motion.span>
-                      <Pop
-                        show={s.mentions > 0}
-                        className="absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-semibold text-bg ring-2 ring-sidebar"
-                      >
-                        {s.mentions > 9 ? '9+' : s.mentions}
-                      </Pop>
-                      <Pop show={s.mentions === 0 && s.unread > 0} className="absolute top-1 right-1 size-2 rounded-full bg-accent ring-2 ring-sidebar">
-                        {null}
-                      </Pop>
-                    </Link>
-                  </Tooltip>
-                </motion.div>
-              ))}
-            </AnimatePresence>
+                        {gi > 0 && <div className="my-1 h-px w-5 shrink-0 bg-border" />}
+                        {g.stacks.map((s) => (
+                          <motion.div
+                            key={s.id}
+                            initial={{ opacity: 0, scale: 0.8 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.8 }}
+                            transition={spring.smooth}
+                          >
+                            <Tooltip label={s.deletionScheduledFor ? `${s.name} · 삭제 예정` : s.name}>
+                              <Link
+                                to={`/s/${s.slug}`}
+                                onPointerEnter={() => prefetchBoards(qc, s.id)}
+                                onPointerDown={() => prefetchBoards(qc, s.id)}
+                                onFocus={() => prefetchBoards(qc, s.id)}
+                                aria-label={s.unread ? `${s.name} (새 글 ${s.unread}개)` : s.name}
+                                className="relative grid size-10 place-items-center rounded-lg outline-offset-0 transition-colors duration-150 hover:bg-surface-2"
+                              >
+                                <motion.span
+                                  layoutId={shareIcons ? `stack-avatar-${s.id}` : undefined}
+                                  layoutCrossfade={false}
+                                  className="size-7 overflow-hidden text-sm"
+                                  style={{ borderRadius: 7 }}
+                                  transition={spring.smooth}
+                                >
+                                  <StackAvatar name={s.name} icon={s.icon} />
+                                </motion.span>
+                                <Pop
+                                  show={s.mentions > 0}
+                                  className="absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-semibold text-bg ring-2 ring-sidebar"
+                                >
+                                  {s.mentions > 9 ? '9+' : s.mentions}
+                                </Pop>
+                                <Pop
+                                  show={s.mentions === 0 && s.unread > 0}
+                                  className="absolute top-1 right-1 size-2 rounded-full bg-accent ring-2 ring-sidebar"
+                                >
+                                  {null}
+                                </Pop>
+                                <Pop
+                                  show={!!s.deletionScheduledFor && s.mentions === 0}
+                                  className="absolute -right-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full bg-sidebar text-danger"
+                                >
+                                  <Clock3 className="size-3" />
+                                </Pop>
+                              </Link>
+                            </Tooltip>
+                          </motion.div>
+                        ))}
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
 
-            <SlimItem to="/new" label="Stack 만들기" active={pathname === '/new'}>
-              <Plus className="size-[18px]" />
-            </SlimItem>
+                  <SlimItem to="/new" label="Stack 만들기" active={pathname === '/new'}>
+                    <Plus className="size-[18px]" />
+                  </SlimItem>
+                </div>
+              )}
+            </PanelSwap>
           </motion.div>
 
           {/* 태블릿: 옆에 전체 사이드바를 띄워 보기 (마우스면 올리기만 해도) */}
@@ -147,7 +206,22 @@ export function SlimSidebar({ canExpand }: { canExpand: boolean }) {
   );
 }
 
-function SlimItem({ to, label, shortcut, active, children }: { to: string; label: string; shortcut?: string; active: boolean; children: ReactNode }) {
+function SlimItem({
+  to,
+  label,
+  shortcut,
+  active,
+  dot = false,
+  children,
+}: {
+  to: string;
+  label: string;
+  shortcut?: string;
+  active: boolean;
+  /** 안 읽은 것이 있으면 작은 점 */
+  dot?: boolean;
+  children: ReactNode;
+}) {
   return (
     <Tooltip label={label} shortcut={shortcut}>
       <Link
@@ -165,6 +239,9 @@ function SlimItem({ to, label, shortcut, active, children }: { to: string; label
           <span className="absolute inset-0 z-0 rounded-lg bg-surface-2 opacity-0 transition-opacity duration-150 group-hover:opacity-60" />
         )}
         <span className="relative z-10">{children}</span>
+        <Pop show={dot && !active} className="absolute top-1.5 right-1.5 z-10 size-2 rounded-full bg-accent ring-2 ring-sidebar">
+          {null}
+        </Pop>
       </Link>
     </Tooltip>
   );

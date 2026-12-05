@@ -2,12 +2,15 @@
 
 - 사용자에게 하는 설명·보고는 **한국어**로.
 - 화면에 보이는 문구에는 내부 기술·서비스 이름(Supabase 등)을 쓰지 않는다. 사용자에게는 모두 "Stack" 으로.
+- **화면 문구에 다른 서비스 이름(디스코드·노션·네이버 카페 등)을 절대 쓰지 않는다.** "○○처럼" 같은 비교도 금지. 기능은 그 자체로 설명한다.
 - 기획과 단계 목록은 [PROJECT.md](PROJECT.md). 한 기능씩 만들고 사용자 검토를 받는다. 끝난 단계는 PROJECT.md 에 ✅ 표시.
 
 ## 애니메이션
 - **모든 변화에는 애니메이션이 있어야 한다.** 화면 전환, 상태 교체(불러오는 중 → 결과, 게스트 → 로그인), 나타남/사라짐, 숫자 변화(굴러가는 숫자) 모두.
 - 바운스 없이 쫀득하게: `src/lib/motion.ts` 의 `spring`(bounce 0) 을 쓴다.
 - 내용 교체는 `Swap`, 작은 요소의 나타남/사라짐은 `Pop` (`src/components/ui/Swap.tsx`), 숫자는 `AnimatedNumber`, 배지는 `CountBadge`.
+- 목록처럼 높이가 바뀌는 영역은 `AutoHeight` 로 감싼다 (높이가 움직이는 동안에만 넘침을 가려서 평소엔 테두리·글자가 잘리지 않음).
+- 버튼에 붙는 팝업은 `useAnchoredPosition` 으로 위치를 잡는다 (공간 없으면 자동으로 위로 뒤집힘). 색 고르기는 `ColorPicker`.
 - 같은 컴포넌트를 쓰는 화면끼리 이동할 때도 전환이 돌도록 key 로 구분한다 (React 가 재사용하면 애니메이션이 안 돈다).
 - 스크롤 초기화 같은 위치 변경은 애니메이션 도중이 아니라 나가는 화면이 다 빠진 뒤에.
 - 과한 장식(배경 빛, 파장 같은 효과)은 쓰지 않는다. 정돈되고 디테일하게.
@@ -29,20 +32,50 @@
 ## 레이아웃
 - 디스코드식 세로 아이콘 줄(서버 레일) 같은 특정 서비스 레이아웃을 그대로 따라 하지 않는다.
 - 일반 화면: 왼쪽에 일반 사이드바 하나 (피드·알림·탐색·내 Stack·프로필).
+  - **상단 헤더는 휴대폰에만** (`TopBar`: Stack 로고 · 검색, 페이지 이름은 넣지 않음). 데스크톱 · 태블릿은 헤더 없음 — 사이드바를 접으면 본문 왼쪽 위에 펼치기 버튼(`SidebarExpandButton`).
   - 데스크톱(≥1024): 기본/얇은(아이콘) 모드, 폭 조절(아주 좁히면 얇게), 접기(`Ctrl+\`), 가장자리 잠깐 보기
   - 태블릿(768~1023): 얇은 사이드바 고정
   - 휴대폰(<768): 하단 바텀 내비게이션 + 서랍(Stack 탭)
-- Stack 안(`/s/:slug/*`): 사이드바를 통째로 숨기고 **얇은 헤더(나가기 + Stack 이름)만** 둔다. Stack 화면 본문은 사이트 빌더식 위젯 배치 레이아웃이 들어올 자리.
+- Stack 안(`/s/:slug/*`): **같은 사이드바**를 쓰고 내용만 Stack 메뉴로 바뀐다 (`src/layout/sidebar/StackPanel.tsx`) — 나가기 · 로고 · 설정 · 글 검색 · 가입 · 글쓰기 · 기본 항목(전체 글 · 인기 글 · 내가 쓴 글 · 댓글 단 글) · 게시판. 설정 화면에서는 게시판 대신 설정 메뉴. **Stack 안 헤더는 휴대폰에만** (`StackTopBar`: 나가기 · 로고 · 이름 · 지금 보는 곳 · 오른쪽 햄버거 = 서랍). 데스크톱 · 태블릿은 헤더 없음. 반응형(얇게 · 접기 · 서랍 · 바텀 내비)은 일반 화면과 같다.
+- Stack 첫 화면은 **정해진 배치** (편집 모드 없음): 본문은 글 목록 하나 (상자 없이, 내려가면 이어서). 부품 구성 · 연결은 `src/features/stacks/home/parts.ts`.
+- Stack 만들기(`/new`) 같은 집중 화면: 사이드바 · 바텀 내비를 숨기고 얇은 헤더만 (AppShell 의 focus).
+- 사이드바 Stack 목록은 내 Stack(owner) / 함께 운영하는 Stack(admin) / 가입한 Stack(member) 으로 나눈다. 검색은 팝업(`SearchPalette`, Ctrl+K).
 
 ## 로그인 · 계정
 - Google 로그인만. 가입 트리거가 이메일/전화 가입을 DB 에서 거부한다.
 - 로그인 후 약관 동의 전·탈퇴 대기 중에는 앱 대신 동의/복구 화면만 보인다 (AppShell).
 - **앞으로 만드는 테이블의 쓰기(INSERT/UPDATE/DELETE) 정책에는 반드시 `public.is_account_active()` 를 넣는다** (동의 전·탈퇴 대기 계정 차단).
+- Stack 관리 기능은 역할(owner/admin)이 아니라 **권한**으로 검사한다: DB 는 `public.has_stack_permission(stack, '권한')`, 화면은 `useMyStatus` 의 permissions. 권한 종류는 `private.stack_permission_keys()` 와 `src/features/stacks/members/api.ts` 의 PERMISSIONS 를 같이 늘린다. 클래스는 디스코드 역할처럼 위계(position)가 있고, 운영진이 아닌 관리자는 자기 최고 클래스보다 낮은 것만 · 자기가 가진 권한만 다룬다.
+- 게시판은 Stack 설정에서 관리(`stack_board_groups` · `stack_boards`). **게시판 페이지는 없다 — 게시판 · 글은 Stack 첫 화면(사이드바 게시판 목록 · 본문 글 목록)으로만 본다.** 부품끼리 주고받기(고른 게시판 · 검색어)는 `src/features/widgets/links.ts`. 글 · 댓글을 만들 때: 게시판을 지우면 함께 지워지게 `on delete cascade`, 읽기는 `public.can_read_board`, 쓰기는 `public.can_write_board` 를 정책 · 함수에서 쓴다.
 - 약관 문서는 `src/legal/documents.ts`. 내용을 바꾸면 버전을 올린다 → 모든 사용자에게 재동의.
 - 저장소 파일 삭제는 SQL 로 하지 않는다 (기록만 지워지고 파일은 남음). `private.enqueue_storage_deletion` 으로 목록에 올리면 pg_cron 이 저장소 API 로 지운다 (Vault 의 `stack_storage_secret_key` 필요).
 - 탈퇴: 3일 유예 후 pg_cron 이 완전 삭제. 개인 데이터 테이블은 `profiles`/`auth.users` 에 `on delete cascade` 로 연결해 함께 지워지게 한다.
+- Stack 삭제도 3일 유예 (`stacks.deletion_scheduled_for`, `delete_stack` → `cancel_stack_deletion`). 유예 중에는 수정 불가·검색 제외, 앞으로 만드는 쓰기(가입·글쓰기 등)도 유예 중인 Stack 이면 막는다.
+
+## 글 · 홈
+- 글 에디터는 `src/features/posts/editor` (`PostEditor` 쓰기 · `PostContent` 보기 — 같은 `baseExtensions` 를 써야 똑같이 보임). 블록 손잡이 `BlockHandle`: 끌면 실시간으로 따라오고 다른 블록이 비켜 줌, 누르면 블록 메뉴. 끄는 동안 글 내용 DOM 의 속성은 건드리지 않고 Web Animations 로만 움직인다 (에디터가 다시 그리지 않게).
+- 보기 전에는 `sanitizeDoc` (우리 저장소 사진 · 허용한 링크만). 새 블록에 주소가 들어가면 여기도 같이 거른다.
+- 공용 블록(링크 카드 · 콜아웃 · 토글 · 배너 · 버튼)은 `src/features/posts/editor/blocks`, 홈 전용(새 글)은 `src/features/home/blocks`.
+- 글자 색 · 배경 색 · 정렬은 정해진 값만 (`editor/colors.ts`, CSS 변수 `--pc-*` · `--pb-*` 로 테마 따라 바뀜). 그대로 style 로 들어가므로 `sanitizeDoc` 이 목록 밖 값은 지운다.
+- 글쓰기 `/s/:slug/write?board=` · 고치기 `/write/:postId` · 글 보기 `/s/:slug/p/:postId`. 쓰는 동안 임시 저장(`stack_post_drafts`).
+- Stack 홈: `stack_homes` · `save_stack_home` · 권한 `manage_home`. 홈 블록(배너 · 새 글 · 버튼)은 `src/features/home/blocks` — 글 에디터에 `extensions` · `slashItems` 로 더해서 쓴다. 홈이 있으면 사이드바 맨 위 "홈" 이 처음 고른 항목.
+- 사이드바에서 게시판을 고르면(`useSignals.setBoard`) 글 화면에 있어도 목록으로 돌아간다 (`StackPickNavigator`). 사용자가 고른 게 아닌 기본값 맞추기는 `setBoardQuiet`.
+- **모든 세로 스크롤은 `ScrollArea`** (본문 `#main` · 사이드바 · 대화상자 · 메뉴 · 고르기 목록). 기본 스크롤바를 숨기고 막대를 겹쳐 그려서 스크롤이 생겨도 폭이 그대로. 새로 스크롤 영역을 만들 때 `overflow-y-auto` 를 직접 쓰지 말 것. 가로 스크롤 줄은 `no-scrollbar`.
+- 말머리: 게시판마다 `stack_boards.prefixes` (이름 · 아이콘(아이콘/이모지) · 색, 최대 20) · `prefix_required`, 게시판 설정에서 함께 저장. 글은 `prefix_id` 만 가짐 → 표시는 `PrefixChip` + `findPrefix` (지워진 말머리는 안 보임).
+- `AutoHeight` 는 한 번에 바뀐 높이만 애니메이션, 안쪽이 움직이며 계속 바뀌는 높이는 바로 따라감 (안쪽 펼치기를 늦게 쫓아가며 답답해지지 않게).
+- 댓글: `stack_comments` · `add_comment` · `edit_comment` · `delete_comment` (`src/features/comments`). 답글은 한 단계(맨 위 댓글 아래), 답글에 답하면 `reply_to` 로 "@이름". 답글이 달린 댓글을 지우면 "지워진 댓글" 로 남음. 글 · 답글 수는 트리거가 맞춤.
+- 댓글 쓰기는 같은 에디터의 `variant="comment"` (글 · 목록 · 인용 · 코드 · 사진 · 기본 서식 · 링크만, `COMMENT_NODES`/`COMMENT_MARKS`). 한 화면에 에디터가 여럿이라 '/' 메뉴 · 사진 고르기는 에디터마다 따로.
+- 보기는 쓴 그대로 (빈 줄도 의도일 수 있어서 자르지 않음). 끝에 빈 줄을 붙이는 trailingNode 는 쓸 때만.
 
 ## 데이터베이스
 - 스키마 변경은 항상 새 마이그레이션 (`npm run db:migrate -- --new 이름`). 적용된 파일은 수정 금지.
 - public 테이블은 RLS 자동 활성화 + API 역할 기본 권한 없음 → 테이블마다 `grant` 와 정책을 명시. 적용 후 `npm run db:audit`.
 - 비밀 값(DB 연결 문자열)은 `supabase/.env` 에만. 브라우저에는 publishable 키만.
+
+## 피드 · 탐색 · 알림
+- 탐색 `/explore`: `explore_stacks` (인기 · 활발한 · 새로운, 삭제 예정 제외). 멤버 수 · 글 수는 `private.stack_stats` (트리거가 맞춤). Stack 소개는 `stacks.description` (`update_stack_description`, 기본 정보 설정).
+- 피드 `/`: 가입한 Stack 의 글 (`src/features/feed`). 읽기 권한은 글 정책이 거름.
+- 알림 `notifications`: 트리거로만 만듦 (`private.notify` — 스스로 · 동의 전 · 글을 못 읽는 사람 제외). 새 알림 종류를 늘리면 테이블 check · `push_job` 문구 · `notificationText` · `PUSH_KINDS` 를 같이.
+- 기기 알림(백그라운드): **켜기 전에 반드시 동의 화면**(`PushConsent`, 버전 `PUSH_CONSENT_VERSION`). 구독은 `save_push_subscription` (브라우저 알림 서비스 주소만 허용), 로그아웃하면 끔.
+  알림이 생기면 pg_net → 서버 함수 `supabase/functions/push` → `push_job`/`push_done`. 비밀(VAPID · 호출 비밀)은 Vault 에만 (`npm run push:setup`), 공개 키만 `.env` 의 `VITE_VAPID_PUBLIC_KEY`.
+  서버 함수 배포: `npx supabase functions deploy push --project-ref <ref> --no-verify-jwt --use-api` (사용자가 로그인 후 직접).

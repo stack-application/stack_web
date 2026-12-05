@@ -1,0 +1,59 @@
+import { DoorOpen, Info, LayoutList, Tags, Trash2, Users, type LucideIcon } from 'lucide-react';
+import type { Permission } from '../members/api';
+
+export type SectionId = 'general' | 'boards' | 'members' | 'classes' | 'join' | 'delete';
+
+export interface SettingsSection {
+  id: SectionId;
+  label: string;
+  icon: LucideIcon;
+  group: string;
+  /** 화면 위 설명 */
+  desc: string;
+  /** 이 중 하나라도 있으면 보임 (소유자 · 운영진은 모두) */
+  need: Permission[];
+  ownerOnly?: boolean;
+  danger?: boolean;
+}
+
+/** Stack 설정 메뉴 (위 → 아래 순서 = 전환 방향) */
+export const SECTIONS: SettingsSection[] = [
+  { id: 'general', label: '기본 정보', icon: Info, group: 'Stack', desc: '로고 · 이름 · 주소를 바꿀 수 있어요.', need: ['manage_info'] },
+  {
+    id: 'boards',
+    label: '게시판',
+    icon: LayoutList,
+    group: 'Stack',
+    desc: '그룹을 만들고 그 안에 게시판을 넣어요. 게시판마다 누가 읽고 쓸 수 있는지 정해요.',
+    need: ['manage_boards'],
+  },
+  {
+    id: 'members',
+    label: '멤버',
+    icon: Users,
+    group: '사람',
+    desc: 'Stack 에 가입한 사람들을 보고 관리해요.',
+    need: ['manage_members', 'manage_classes', 'manage_joins'],
+  },
+  {
+    id: 'classes',
+    label: '클래스',
+    icon: Tags,
+    group: '사람',
+    desc: '이름과 색이 있는 클래스를 만들어 멤버에게 주고, 권한을 나눠요.',
+    need: ['manage_classes'],
+  },
+  { id: 'join', label: '참여', icon: DoorOpen, group: '사람', desc: '누가 어떻게 Stack 에 들어올 수 있는지 정해요.', need: ['manage_joins'] },
+  {
+    id: 'delete',
+    label: 'Stack 삭제',
+    icon: Trash2,
+    group: '관리',
+    desc: 'Stack 을 삭제해요. 3일 동안은 취소할 수 있어요.',
+    need: [],
+    ownerOnly: true,
+    danger: true,
+  },
+];
+
+export const sectionPath = (slug: string, id: SectionId) => (id === 'general' ? `/s/${slug}/settings` : `/s/${slug}/settings/${id}`);

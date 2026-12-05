@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { disablePushQuietly } from '@/features/notifications/push';
 
 const NEXT_KEY = 'stack:auth-next';
 
@@ -43,6 +44,8 @@ export function takeNext(): string {
 
 /** 이 기기에서 로그아웃 */
 export async function signOut() {
+  // 이 기기 알림을 먼저 끔 (같은 기기를 다른 사람이 쓸 수 있어서)
+  await disablePushQuietly();
   await supabase.auth.signOut({ scope: 'local' });
 }
 

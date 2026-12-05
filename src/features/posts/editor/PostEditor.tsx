@@ -1,0 +1,413 @@
+import type { Editor, Extensions, JSONContent } from '@tiptap/react';
+import { EditorContent, useEditor } from '@tiptap/react';
+import { NodeSelection } from '@tiptap/pm/state';
+import { CellSelection } from '@tiptap/pm/tables';
+import { BubbleMenu, type BubbleMenuProps } from '@tiptap/react/menus';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowLeft, Ban, Bold, Code, Italic, Link2, Strikethrough, Underline, X } from 'lucide-react';
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { IMAGE_ACCEPT } from '@/components/image/loadImage';
+import { toast } from '@/components/ui/Toaster';
+import { Tooltip } from '@/components/ui/Tooltip';
+import { cn } from '@/lib/cn';
+import { spring } from '@/lib/motion';
+import { uploadPostImage } from '../api';
+import { BlockHandle } from './BlockHandle';
+import { BlockContext, useBlockCtx } from './blocks/context';
+import { bgColor, COLOR_NAME, isBgColor, isTextColor, PALETTE, textColor } from './colors';
+import { baseExtensions, COMMENT_MARKS, COMMENT_NODES, commentExtensions, dropAutoTrailing, isSafeHref, sanitizeDoc } from './extensions';
+import { COMMENT_SLASH_ITEMS, SlashCommand, slashImage, SlashMenu, type SlashItem } from './slash';
+import { TableMenu } from './TableMenu';
+
+/**
+ * 노션처럼 쓰는 에디터.
+ * - '/' 블록 메뉴 · 마크다운 단축키(#, -, 1., [], >, ```, ---) · 블록 왼쪽 손잡이(끌기 · 누르면 메뉴) · + 로 아래에 블록
+ * - 글자를 고르면 서식 도구 (굵게 · 기울임 · 밑줄 · 취소선 · 코드 · 글자 색 · 배경 색 · 링크)
+ * - 사진: '/' 사진, 붙여넣기, 끌어 놓기 (올리는 동안 표시)
+ */
+export function PostEditor({
+  stackId,
+  uid,
+  initial,
+  onChange,
+  onReady,
+  extensions,
+  slashItems,
+  variant = 'post',
+  placeholder,
+  onSubmit,
+  autoFocus = false,
+}: {
+  stackId: string;
+  uid: string;
+  initial: JSONContent;
+  onChange: (doc: JSONContent) => void;
+  onReady?: (editor: Editor) => void;
+  /** 더 넣을 블록 (홈 블록 등) · 그 블록까지 든 '/' 메뉴 */
+  extensions?: Extensions;
+  slashItems?: SlashItem[];
+  /** comment: 댓글용으로 단출하게 (손잡이 · 표 · 색 없음, '/' 메뉴도 몇 개만) */
+  variant?: 'post' | 'comment';
+  placeholder?: string;
+  /** Ctrl(⌘) + Enter */
+  onSubmit?: () => void;
+  autoFocus?: boolean;
+}) {
+  const comment = variant === 'comment';
+  const submitRef = useRef(onSubmit);
+  submitRef.current = onSubmit;
+  const fileRef = useRef<HTMLInputElement>(null);
+  // 블록(배너 사진 올리기 등)이 쓰는 정보. 홈처럼 위에서 주소(slug)를 주면 그대로
+  const parent = useBlockCtx();
+  const ctx = { stackId, uid, slug: parent?.slug ?? '' };
+  const [uploading, setUploading] = useState(0);
+  const changeRef = useRef(onChange);
+  changeRef.current = onChange;
+
+  const upload = async (editor: Editor, files: File[], at?: number) => {
+    const images = files.filter((f) => f.type.startsWith('image/'));
+    if (!images.length) return false;
+    setUploading((n) => n + images.length);
+    for (const f of images) {
+      try {
+        const { src } = await uploadPostImage(stackId, uid, f);
+        const chain = editor.chain().focus();
+        (at !== undefined ? chain.insertContentAt(at, { type: 'image', attrs: { src } }) : chain.setImage({ src })).run();
+      } catch (e) {
+        toast((e as Error).message, 'danger');
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+    return true;
+  };
+
+  const editor = useEditor({
+    extensions: comment
+      ? [...commentExtensions({ editable: true, placeholder }), SlashCommand.configure({ items: slashItems ?? COMMENT_SLASH_ITEMS })]
+      : [...baseExtensions({ editable: true, extra: extensions }), slashItems ? SlashCommand.configure({ items: slashItems }) : SlashCommand],
+    // 저장된 내용도 정해진 모양만 (색 · 정렬 · 주소, 댓글은 댓글에서 쓰는 것만)
+    content: sanitizeDoc(initial, comment ? { nodes: COMMENT_NODES, marks: COMMENT_MARKS } : undefined),
+    immediatelyRender: true,
+    autofocus: autoFocus ? 'end' : false,
+    editorProps: {
+      attributes: comment
+        ? { class: 'post-content comment-content outline-none', 'aria-label': '댓글 내용' }
+        : // 왼쪽 손잡이 자리까지 에디터 영역으로 (거기에 마우스를 올려도 손잡이가 뜨게)
+          { class: 'post-content outline-none -ml-16 pl-16', 'aria-label': '글 내용' },
+      handleKeyDown: (_view, event) => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && submitRef.current) {
+          event.preventDefault();
+          submitRef.current();
+          return true;
+        }
+        return false;
+      },
+      handlePaste: (_view, event) => {
+        const files = [...(event.clipboardData?.files ?? [])];
+        if (!files.some((f) => f.type.startsWith('image/')) || !editorRef.current) return false;
+        void upload(editorRef.current, files);
+        return true;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved) return false;
+        const files = [...(event.dataTransfer?.files ?? [])];
+        if (!files.some((f) => f.type.startsWith('image/')) || !editorRef.current) return false;
+        const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+        event.preventDefault();
+        void upload(editorRef.current, files, pos);
+        return true;
+      },
+    },
+    // 저장할 내용에는 에디터가 스스로 붙인 끝 빈 줄을 넣지 않음
+    onUpdate: ({ editor }) => changeRef.current(dropAutoTrailing(editor.getJSON())),
+  });
+  const editorRef = useRef<Editor | null>(null);
+  editorRef.current = editor;
+
+  useEffect(() => {
+    if (!editor) return;
+    onReady?.(editor);
+    // '/' 사진 → 파일 고르기
+    slashImage.set(editor, () => fileRef.current?.click());
+    return () => {
+      slashImage.delete(editor);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor]);
+
+  if (!editor) return null;
+  return (
+    <BlockContext.Provider value={ctx}>
+      <div className="relative">
+        {!comment && <BlockHandle editor={editor} />}
+
+        <Toolbar editor={editor} colors={!comment} />
+        {!comment && <TableMenu editor={editor} />}
+        <EditorContent editor={editor} />
+        <SlashMenu editor={editor} />
+
+        <input
+          ref={fileRef}
+          type="file"
+          accept={IMAGE_ACCEPT}
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])];
+            e.target.value = '';
+            if (files.length) void upload(editor, files);
+          }}
+        />
+
+        {/* 사진 올리는 중 */}
+        <AnimatePresence>
+          {uploading > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 6 }}
+              transition={spring.snappy}
+              className="mt-3 inline-flex items-center gap-2 rounded-full bg-surface-2 px-3 py-1.5 text-[12px] text-text-muted"
+            >
+              <span className="size-3 animate-spin rounded-full border-2 border-text-subtle border-t-transparent" />
+              사진 {uploading}장 올리는 중
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </BlockContext.Provider>
+  );
+}
+
+const BUBBLE_OPTIONS = { placement: 'top', offset: 8 } as const;
+/** 글자를 골랐을 때만 (블록 하나를 통째로 고른 때 · 여러 칸 고른 때 · 코드 블록 안에서는 안 뜸). 매번 새로 만들지 않게 밖에 둠 */
+const showToolbar: NonNullable<BubbleMenuProps['shouldShow']> = ({ editor: e, state }) =>
+  !state.selection.empty &&
+  !(state.selection instanceof NodeSelection) &&
+  !(state.selection instanceof CellSelection) &&
+  e.isEditable &&
+  !e.isActive('codeBlock');
+
+/** 글자를 고르면 뜨는 서식 도구 */
+function Toolbar({ editor, colors = true }: { editor: Editor; colors?: boolean }) {
+  const [linking, setLinking] = useState(false);
+  const [picking, setPicking] = useState(false);
+  // 고른 글자의 서식(굵게 · 색 등)이 바뀌면 버튼 상태도 바로
+  const [, bump] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => {
+    // 'transaction' 이 아니라 내용 · 선택이 바뀔 때만 (서식 도구가 자리 맞추며 보내는 것까지 받으면 끝없이 다시 그림)
+    editor.on('update', bump);
+    editor.on('selectionUpdate', bump);
+    return () => {
+      editor.off('update', bump);
+      editor.off('selectionUpdate', bump);
+    };
+  }, [editor]);
+  // 서식 도구가 닫히면(글자 선택 해제) 색 고르기도 처음으로
+  useEffect(() => {
+    const off = () => editor.state.selection.empty && setPicking(false);
+    editor.on('selectionUpdate', off);
+    return () => {
+      editor.off('selectionUpdate', off);
+    };
+  }, [editor]);
+  const [href, setHref] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+
+  const openLink = () => {
+    setHref(editor.getAttributes('link').href ?? '');
+    setLinking(true);
+    requestAnimationFrame(() => input.current?.focus());
+  };
+  const applyLink = () => {
+    const v = href.trim();
+    const url = v && !/^[a-z][a-z0-9+.-]*:/i.test(v) ? `https://${v}` : v;
+    if (!url) editor.chain().focus().extendMarkRange('link').unsetLink().run();
+    else if (isSafeHref(url)) editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+    else return toast('http:// 또는 https:// 주소만 넣을 수 있어요.', 'danger');
+    setLinking(false);
+  };
+
+  return (
+    <BubbleMenu
+      editor={editor}
+      options={BUBBLE_OPTIONS}
+      shouldShow={showToolbar}
+      className="z-[110] flex items-center gap-0.5 rounded-xl border border-border-strong bg-surface p-1 shadow-[0_12px_32px_rgb(0_0_0/0.3)]"
+    >
+      {picking ? (
+        <ColorPanel editor={editor} onClose={() => setPicking(false)} />
+      ) : linking ? (
+        <form
+          className="flex items-center gap-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            applyLink();
+          }}
+        >
+          <input
+            ref={input}
+            value={href}
+            onChange={(e) => setHref(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setLinking(false)}
+            placeholder="https://"
+            aria-label="링크 주소"
+            className="h-8 w-56 rounded-lg bg-bg px-2.5 text-[13px] outline-none"
+          />
+          <button type="submit" className="h-8 rounded-lg bg-accent px-2.5 text-[12px] font-medium text-on-accent hover:bg-accent-hover">
+            적용
+          </button>
+          <button
+            type="button"
+            aria-label="닫기"
+            onClick={() => setLinking(false)}
+            className="grid size-8 place-items-center rounded-lg text-text-subtle hover:bg-surface-2"
+          >
+            <X className="size-3.5" />
+          </button>
+        </form>
+      ) : (
+        <>
+          <Mark on={editor.isActive('bold')} label="굵게" keys="Ctrl B" onClick={() => editor.chain().focus().toggleBold().run()}>
+            <Bold className="size-4" />
+          </Mark>
+          <Mark on={editor.isActive('italic')} label="기울임" keys="Ctrl I" onClick={() => editor.chain().focus().toggleItalic().run()}>
+            <Italic className="size-4" />
+          </Mark>
+          <Mark on={editor.isActive('underline')} label="밑줄" keys="Ctrl U" onClick={() => editor.chain().focus().toggleUnderline().run()}>
+            <Underline className="size-4" />
+          </Mark>
+          <Mark on={editor.isActive('strike')} label="취소선" onClick={() => editor.chain().focus().toggleStrike().run()}>
+            <Strikethrough className="size-4" />
+          </Mark>
+          <Mark on={editor.isActive('code')} label="코드" keys="Ctrl E" onClick={() => editor.chain().focus().toggleCode().run()}>
+            <Code className="size-4" />
+          </Mark>
+          {colors && <ColorButton editor={editor} onOpen={() => setPicking(true)} />}
+          <span className="mx-0.5 h-5 w-px bg-border" />
+          <Mark on={editor.isActive('link')} label="링크" keys="Ctrl K" onClick={openLink}>
+            <Link2 className="size-4" />
+          </Mark>
+        </>
+      )}
+    </BubbleMenu>
+  );
+}
+
+function Mark({ on, label, keys, onClick, children }: { on: boolean; label: string; keys?: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <Tooltip label={label} shortcut={keys} side="top">
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={on}
+        onClick={onClick}
+        className={cn(
+          'grid size-8 place-items-center rounded-lg transition-colors',
+          on ? 'bg-surface-2 text-accent' : 'text-text-muted hover:bg-surface-2 hover:text-text',
+        )}
+      >
+        {children}
+      </button>
+    </Tooltip>
+  );
+}
+
+/** 색 버튼: 지금 글자 색 · 배경 색을 '가' 로 보여 줌 */
+function ColorButton({ editor, onOpen }: { editor: Editor; onOpen: () => void }) {
+  const { color, backgroundColor } = editor.getAttributes('textStyle') as { color?: string; backgroundColor?: string };
+  const on = isTextColor(color) || isBgColor(backgroundColor);
+  return (
+    <Tooltip label="글자 · 배경 색" side="top">
+      <button
+        type="button"
+        aria-label="글자 · 배경 색"
+        aria-haspopup="true"
+        onClick={onOpen}
+        className={cn('grid size-8 place-items-center rounded-lg transition-colors hover:bg-surface-2', on ? 'text-text' : 'text-text-muted hover:text-text')}
+      >
+        <span
+          className="grid size-5 place-items-center rounded text-[13px] leading-none font-semibold"
+          style={{ color: isTextColor(color) ? color : undefined, background: isBgColor(backgroundColor) ? backgroundColor : undefined }}
+        >
+          가
+        </span>
+      </button>
+    </Tooltip>
+  );
+}
+
+/** 색 고르기 (서식 도구 안에서 바뀜): 글자 색 · 배경 색 */
+function ColorPanel({ editor, onClose }: { editor: Editor; onClose: () => void }) {
+  const { color, backgroundColor } = editor.getAttributes('textStyle') as { color?: string; backgroundColor?: string };
+  const swatch = 'grid size-7 place-items-center rounded-md border transition-[border-color,transform] duration-150 hover:scale-105';
+  return (
+    <motion.div className="w-[336px] p-1" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={spring.snappy}>
+      <div className="mb-1 flex items-center gap-1">
+        <button
+          type="button"
+          aria-label="서식 도구로"
+          onClick={onClose}
+          className="grid size-7 place-items-center rounded-md text-text-subtle transition-colors hover:bg-surface-2 hover:text-text"
+        >
+          <ArrowLeft className="size-3.5" />
+        </button>
+        <span className="text-[12px] font-medium text-text-muted">글자 색</span>
+      </div>
+      <div className="flex flex-wrap gap-1 px-1">
+        <Tooltip label="기본" side="top">
+          <button
+            type="button"
+            aria-label="글자 색: 기본"
+            aria-pressed={!isTextColor(color)}
+            onClick={() => editor.chain().focus().unsetColor().run()}
+            className={cn(swatch, 'text-[13px] font-semibold text-text', !isTextColor(color) ? 'border-accent' : 'border-border')}
+          >
+            가
+          </button>
+        </Tooltip>
+        {PALETTE.map((c) => (
+          <Tooltip key={c} label={COLOR_NAME[c]} side="top">
+            <button
+              type="button"
+              aria-label={`글자 색: ${COLOR_NAME[c]}`}
+              aria-pressed={color === textColor(c)}
+              onClick={() => editor.chain().focus().setColor(textColor(c)).run()}
+              className={cn(swatch, 'text-[13px] font-semibold', color === textColor(c) ? 'border-accent' : 'border-border')}
+              style={{ color: textColor(c) }}
+            >
+              가
+            </button>
+          </Tooltip>
+        ))}
+      </div>
+      <p className="mt-2.5 mb-1 px-1 text-[12px] font-medium text-text-muted">배경 색</p>
+      <div className="flex flex-wrap gap-1 px-1 pb-0.5">
+        <Tooltip label="없음" side="top">
+          <button
+            type="button"
+            aria-label="배경 색: 없음"
+            aria-pressed={!isBgColor(backgroundColor)}
+            onClick={() => editor.chain().focus().unsetBackgroundColor().run()}
+            className={cn(swatch, 'text-text-subtle', !isBgColor(backgroundColor) ? 'border-accent' : 'border-border')}
+          >
+            <Ban className="size-3.5" />
+          </button>
+        </Tooltip>
+        {PALETTE.map((c) => (
+          <Tooltip key={c} label={COLOR_NAME[c]} side="top">
+            <button
+              type="button"
+              aria-label={`배경 색: ${COLOR_NAME[c]}`}
+              aria-pressed={backgroundColor === bgColor(c)}
+              onClick={() => editor.chain().focus().setBackgroundColor(bgColor(c)).run()}
+              className={cn(swatch, backgroundColor === bgColor(c) ? 'border-accent' : 'border-border')}
+              style={{ background: bgColor(c) }}
+            />
+          </Tooltip>
+        ))}
+      </div>
+    </motion.div>
+  );
+}

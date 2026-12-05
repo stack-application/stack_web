@@ -1,8 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
+import { Layer } from './Layer';
 
 type Side = 'right' | 'bottom' | 'top';
 
@@ -68,13 +68,19 @@ export function Tooltip({
       onBlur={hide}
     >
       {children}
-      {createPortal(
+      <Layer>
         <AnimatePresence>
           {pos && (
             <motion.div
               role="tooltip"
               className="pointer-events-none fixed z-[100] flex items-center gap-2 rounded-lg border border-border-strong bg-surface-2 px-2.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-text shadow-[0_6px_20px_rgb(0_0_0/0.18)]"
-              style={{ left: pos.left, top: 'top' in pos ? pos.top : undefined, bottom: 'bottom' in pos ? pos.bottom : undefined, x: pos.x, y: 'y' in pos ? pos.y : undefined }}
+              style={{
+                left: pos.left,
+                top: 'top' in pos ? pos.top : undefined,
+                bottom: 'bottom' in pos ? pos.bottom : undefined,
+                x: pos.x,
+                y: 'y' in pos ? pos.y : undefined,
+              }}
               initial={{ opacity: 0, scale: 0.96, ...pos.from }}
               animate={{ opacity: 1, scale: 1, x: pos.x ?? 0, y: 'y' in pos ? pos.y : 0 }}
               exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.1 } }}
@@ -84,9 +90,8 @@ export function Tooltip({
               {shortcut && <kbd className="font-sans text-xs text-text-subtle">{shortcut}</kbd>}
             </motion.div>
           )}
-        </AnimatePresence>,
-        document.body,
-      )}
+        </AnimatePresence>
+      </Layer>
     </span>
   );
 }

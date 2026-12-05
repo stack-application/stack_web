@@ -121,9 +121,7 @@ export function AuthCallbackPage() {
               {state === 'failed' && (
                 <div className="max-w-sm">
                   <h1 className="text-xl font-semibold">로그인하지 못했어요</h1>
-                  <p className="mt-2 text-sm text-text-muted">
-                    Google 로그인이 취소되었거나 문제가 생겼어요. Stack 은 Google 계정으로만 가입할 수 있어요.
-                  </p>
+                  <p className="mt-2 text-sm text-text-muted">Google 로그인이 취소되었거나 문제가 생겼어요. Stack 은 Google 계정으로만 가입할 수 있어요.</p>
                   <Link
                     to="/login"
                     replace

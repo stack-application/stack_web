@@ -3,11 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <!--csp-->
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- 휴대폰: 노치·홈 바 영역까지 쓰고(안전 영역은 화면에서 env() 로 비움), 키보드가 뜨면 화면 높이가 줄어듦 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#4169FF" />
+    <!-- 브라우저 주소창 색: theme-init.js 가 첫 페인트 전에, 앱이 테마를 바꿀 때마다 배경색으로 맞춤 -->
+    <meta name="theme-color" content="#101214" />
+    <meta name="description" content="함께 쌓아 가는 커뮤니티, Stack" />
+    <meta name="format-detection" content="telephone=no, email=no, address=no" />
+    <!-- 홈 화면에 추가했을 때 앱처럼 -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Stack" />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <title>Stack</title>
     <!-- 첫 페인트 전에 저장된 테마를 적용해 깜빡임 방지 (외부 파일이라 CSP script-src 'self' 로 허용됨) -->
     <script src="%BASE_URL%theme-init.js"></script>

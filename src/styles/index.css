@@ -43,6 +43,43 @@
   --c-danger: #e88381;
 }
 
+/* 글자 색 · 배경 색 (글 내용용). 테마와 상관없이 같은 이름, 밝기만 테마에 맞춤 */
+:root {
+  --pc-gray: #787c86;
+  --pc-brown: #8f6a52;
+  --pc-orange: #c8691e;
+  --pc-yellow: #b08714;
+  --pc-green: #2f8a5a;
+  --pc-blue: #2f6fd0;
+  --pc-purple: #7b55c2;
+  --pc-pink: #c04a8a;
+  --pc-red: #cf3f3f;
+  --pb-alpha: 16%;
+}
+:root[data-scheme='dark'] {
+  --pc-gray: #a3a7b0;
+  --pc-brown: #c3a089;
+  --pc-orange: #e0a575;
+  --pc-yellow: #dcc37a;
+  --pc-green: #86c9a2;
+  --pc-blue: #8fb0ec;
+  --pc-purple: #b9a0e6;
+  --pc-pink: #e29cc2;
+  --pc-red: #e99592;
+  --pb-alpha: 22%;
+}
+:root {
+  --pb-gray: color-mix(in srgb, var(--pc-gray) var(--pb-alpha), transparent);
+  --pb-brown: color-mix(in srgb, var(--pc-brown) var(--pb-alpha), transparent);
+  --pb-orange: color-mix(in srgb, var(--pc-orange) var(--pb-alpha), transparent);
+  --pb-yellow: color-mix(in srgb, var(--pc-yellow) var(--pb-alpha), transparent);
+  --pb-green: color-mix(in srgb, var(--pc-green) var(--pb-alpha), transparent);
+  --pb-blue: color-mix(in srgb, var(--pc-blue) var(--pb-alpha), transparent);
+  --pb-purple: color-mix(in srgb, var(--pc-purple) var(--pb-alpha), transparent);
+  --pb-pink: color-mix(in srgb, var(--pc-pink) var(--pb-alpha), transparent);
+  --pb-red: color-mix(in srgb, var(--pc-red) var(--pb-alpha), transparent);
+}
+
 @theme inline {
   --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', sans-serif;
 
@@ -70,6 +107,10 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* 휴대폰: 탭할 때 파란 상자 없이, 두 번 탭 확대 지연 없이 (두 손가락 확대는 그대로) */
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -103,6 +144,35 @@
 @utility scroll-thin {
   scrollbar-width: thin;
   scrollbar-color: var(--c-border-strong) transparent;
+  /* 스크롤바 자리를 미리 비워 두지 않음 (넘치지 않을 때 오른쪽 여백만 넓어 보이지 않게).
+     본문(#main)은 따로 양쪽에 비워 둠, 사이드바 목록은 ScrollArea */
+}
+
+/* 본문 스크롤 영역: 스크롤바 자리를 양쪽에 똑같이 → 가운데 정렬·좌우 여백이 어긋나지 않음 (좁은 화면에서 특히) */
+#main {
+  scrollbar-gutter: stable both-edges;
+  /* 끝까지 스크롤해도 바깥(페이지 새로고침 당김 등)으로 번지지 않게 */
+  overscroll-behavior-y: contain;
+}
+
+/* 휴대폰(터치): 16px 보다 작은 입력칸은 iOS 가 누를 때 화면을 확대해 버림 → 최소 16px */
+@media (pointer: coarse) {
+  input:not([type='range'], [type='checkbox'], [type='radio'], [type='color']),
+  textarea,
+  select,
+  [contenteditable='true'] {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* 체크무늬 (투명한 색을 보여 줄 때) */
+@utility checker {
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, #d4d4d8 25%, transparent 25%), linear-gradient(-45deg, #d4d4d8 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #d4d4d8 75%), linear-gradient(-45deg, transparent 75%, #d4d4d8 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 0 4px, 4px -4px, -4px 0;
 }
 
 /* 슬라이더 */
@@ -178,5 +248,457 @@
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ── Stack 첫 화면 위젯 배치 ─────────────────────────────────────────────
+   12칸 격자. 간격·행 높이를 모두 "위젯 영역 너비"(cqw)에 비례시켜 화면 폭이 달라도 배치·비율이 그대로.
+   src/features/widgets/layout.ts 의 GAP(0.02) · ROW(칸 너비의 절반) 와 같은 값.
+   어느 기기 배치를 쓸지와 칸 위치는 JS 가 정한다 (위젯 영역 너비 기준) */
+@layer components {
+  .w-grid-wrap {
+    container: wgrid / inline-size;
+  }
+  .w-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 2cqw;
+    grid-auto-rows: 3.25cqw;
+  }
+  .w-cell {
+    min-width: 0;
+    min-height: 0;
+  }
+}
+
+/* ── 글 내용 (쓰기 · 읽기 같은 모양) ─────────────────────────────────────── */
+@layer components {
+  .post-content {
+    font-size: 16px;
+    line-height: 1.75;
+    color: var(--c-text);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .post-content > * + * {
+    margin-top: 0.5em;
+  }
+  .post-content p {
+    min-height: 1.75em;
+  }
+  .post-content h1,
+  .post-content h2,
+  .post-content h3 {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+  }
+  .post-content h1 {
+    font-size: 1.75em;
+    margin-top: 1.1em;
+  }
+  .post-content h2 {
+    font-size: 1.4em;
+    margin-top: 1em;
+  }
+  .post-content h3 {
+    font-size: 1.17em;
+    margin-top: 0.9em;
+  }
+  .post-content > :first-child {
+    margin-top: 0;
+  }
+  /* 마지막 블록(표 · 사진 등)의 아래 여백이 글 밖으로 새지 않게 */
+  .post-content > :last-child {
+    margin-bottom: 0;
+  }
+  .post-content strong {
+    font-weight: 700;
+  }
+  .post-content a {
+    color: var(--c-accent);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--c-accent) 40%, transparent);
+    text-underline-offset: 3px;
+    transition: text-decoration-color 150ms;
+  }
+  .post-content a:hover {
+    text-decoration-color: var(--c-accent);
+  }
+  .post-content mark {
+    background: color-mix(in srgb, var(--c-warning) 30%, transparent);
+    color: inherit;
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+  .post-content code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.88em;
+    background: var(--c-surface-2);
+    border-radius: 5px;
+    padding: 0.15em 0.35em;
+  }
+  .post-content pre {
+    background: var(--c-surface);
+    border: 1px solid var(--c-border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    line-height: 1.6;
+  }
+  .post-content pre code {
+    background: none;
+    padding: 0;
+    font-size: 13.5px;
+  }
+  .post-content blockquote {
+    border-left: 3px solid var(--c-border-strong);
+    padding-left: 14px;
+    color: var(--c-text-muted);
+  }
+  .post-content ul,
+  .post-content ol {
+    padding-left: 1.5em;
+  }
+  .post-content ul {
+    list-style: disc;
+  }
+  .post-content ol {
+    list-style: decimal;
+  }
+  .post-content li > * + * {
+    margin-top: 0.25em;
+  }
+  .post-content li::marker {
+    color: var(--c-text-subtle);
+  }
+  .post-content ul[data-type='taskList'] {
+    list-style: none;
+    padding-left: 0.15em;
+  }
+  .post-content ul[data-type='taskList'] li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55em;
+  }
+  .post-content ul[data-type='taskList'] li > label {
+    flex-shrink: 0;
+    height: 1.75em;
+    display: flex;
+    align-items: center;
+    user-select: none;
+  }
+  .post-content ul[data-type='taskList'] li > div {
+    flex: 1;
+    min-width: 0;
+    /* 목록 줄 사이 간격(li > * + *)이 글자 칸에 붙어 체크 상자와 어긋나지 않게 */
+    margin-top: 0;
+  }
+  .post-content ul[data-type='taskList'] input[type='checkbox'] {
+    appearance: none;
+    width: 17px;
+    height: 17px;
+    border: 1.5px solid var(--c-border-strong);
+    border-radius: 5px;
+    background: var(--c-bg);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition:
+      background-color 150ms,
+      border-color 150ms;
+  }
+  .post-content ul[data-type='taskList'] input[type='checkbox']:checked {
+    background: var(--c-accent);
+    border-color: var(--c-accent);
+  }
+  .post-content ul[data-type='taskList'] input[type='checkbox']:checked::after {
+    content: '';
+    width: 9px;
+    height: 5px;
+    border-left: 2px solid var(--c-on-accent);
+    border-bottom: 2px solid var(--c-on-accent);
+    transform: translateY(-1px) rotate(-45deg);
+  }
+  .post-content ul[data-type='taskList'] li[data-checked='true'] > div {
+    color: var(--c-text-subtle);
+    text-decoration: line-through;
+  }
+  .post-content hr {
+    border: 0;
+    border-top: 1px solid var(--c-border);
+    margin: 1.4em 0;
+  }
+  .post-content img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: 10px;
+    margin: 0.75em 0;
+  }
+  /* 배경 색은 글자 줄에 살짝 여유를 두고 */
+  .post-content span[style*='background-color'] {
+    border-radius: 3px;
+    padding: 0.05em 0.15em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  /* 사진 정렬 (사진은 블록이라 여백으로) */
+  .post-content img[style*='text-align: center'] {
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .post-content img[style*='text-align: right'] {
+    margin-left: auto;
+  }
+  /* 표 */
+  .post-content .tableWrapper {
+    overflow-x: auto;
+    margin: 0.75em 0;
+  }
+  .post-content table {
+    border-collapse: collapse;
+    table-layout: fixed;
+    width: 100%;
+    margin: 0;
+    font-size: 0.94em;
+  }
+  .post-content td,
+  .post-content th {
+    position: relative;
+    min-width: 64px;
+    border: 1px solid var(--c-border-strong);
+    padding: 6px 10px;
+    vertical-align: top;
+    text-align: left;
+    transition: background-color 150ms;
+  }
+  .post-content th {
+    background: var(--c-surface);
+    font-weight: 600;
+  }
+  .post-content td p,
+  .post-content th p {
+    min-height: 1.6em;
+    line-height: 1.6;
+  }
+  .post-content td > * + *,
+  .post-content th > * + * {
+    margin-top: 0.25em;
+  }
+  /* 칸 정렬 */
+  .post-content :is(td, th)[data-align='center'] {
+    text-align: center;
+  }
+  .post-content :is(td, th)[data-align='right'] {
+    text-align: right;
+  }
+  .post-content :is(td, th)[data-valign='middle'] {
+    vertical-align: middle;
+  }
+  .post-content :is(td, th)[data-valign='bottom'] {
+    vertical-align: bottom;
+  }
+  /* 여러 칸을 끌어 고른 것 */
+  .post-content .selectedCell::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--c-accent) 16%, transparent);
+    pointer-events: none;
+  }
+  /* 열 폭 조절 손잡이 */
+  .post-content .column-resize-handle {
+    position: absolute;
+    top: 0;
+    right: -2px;
+    bottom: -1px;
+    width: 3px;
+    background: var(--c-accent);
+    pointer-events: none;
+  }
+  .post-content.resize-cursor {
+    cursor: col-resize;
+  }
+
+  /* 콜아웃: 아이콘 + 색 상자 (색 · 아이콘은 아이콘을 눌러서 — blocks/Callout.tsx) */
+  .post-content div[data-callout] {
+    position: relative;
+    border-radius: 10px;
+    padding: 12px 16px 12px 48px;
+    background: color-mix(in srgb, var(--tone) 14%, var(--c-bg));
+    border: 1px solid color-mix(in srgb, var(--tone) 32%, transparent);
+    transition:
+      background-color 200ms,
+      border-color 200ms;
+  }
+  .post-content div[data-callout].no-icon {
+    padding-left: 16px;
+  }
+  .post-content div[data-callout] .callout-icon {
+    position: absolute;
+    left: 12px;
+    top: calc(12px + (1.75em - 28px) / 2);
+    color: var(--tone);
+  }
+  .post-content div[data-callout] :is([data-node-view-content-react], [data-node-view-content]) > * + * {
+    margin-top: 0.4em;
+  }
+  /* 콜아웃 색 (상자 · 색 고르기 공통). 예전 이름(info · note · success · warning · danger)도 */
+  [data-tone] {
+    --tone: var(--c-accent);
+  }
+  [data-tone='gray'] {
+    --tone: var(--pc-gray);
+  }
+  [data-tone='brown'] {
+    --tone: var(--pc-brown);
+  }
+  [data-tone='orange'] {
+    --tone: var(--pc-orange);
+  }
+  [data-tone='yellow'] {
+    --tone: var(--pc-yellow);
+  }
+  [data-tone='green'] {
+    --tone: var(--pc-green);
+  }
+  [data-tone='blue'] {
+    --tone: var(--pc-blue);
+  }
+  [data-tone='purple'] {
+    --tone: var(--pc-purple);
+  }
+  [data-tone='pink'] {
+    --tone: var(--pc-pink);
+  }
+  [data-tone='red'] {
+    --tone: var(--pc-red);
+  }
+  [data-tone='note'] {
+    --tone: var(--pc-gray);
+  }
+  [data-tone='success'] {
+    --tone: var(--pc-green);
+  }
+  [data-tone='warning'] {
+    --tone: var(--pc-yellow);
+  }
+  [data-tone='danger'] {
+    --tone: var(--pc-red);
+  }
+  /* 블록 메뉴의 콜아웃 색 고르기 (상자와 같은 색) */
+  .callout-swatch {
+    background: color-mix(in srgb, var(--tone) 30%, var(--c-surface));
+    border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent);
+  }
+  /* 토글: 꺾쇠를 누르면 내용이 펼쳐짐 (높이가 부드럽게) */
+  .post-content div.post-toggle {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .post-content div.post-toggle > button {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 1.75em;
+    margin-left: -4px;
+    border-radius: 6px;
+    color: var(--c-text-subtle);
+    cursor: pointer;
+    transition:
+      background-color 150ms,
+      color 150ms;
+  }
+  .post-content div.post-toggle > button:hover {
+    background: var(--c-surface-2);
+    color: var(--c-text);
+  }
+  .post-content div.post-toggle > button svg {
+    transition: transform 220ms var(--ease-out);
+  }
+  .post-content div.post-toggle.is-open > button svg {
+    transform: rotate(90deg);
+  }
+  .post-content div.post-toggle > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .post-content div.post-toggle summary,
+  .post-content div.post-toggle [data-type='detailsSummary'] {
+    font-weight: 600;
+    list-style: none;
+  }
+  /* 펼치고 접는 움직임은 blocks/index.ts 의 toggleDetailsContent 처리에서 (높이를 재서) */
+  .post-content div.post-toggle [data-type='detailsContent'] {
+    overflow: hidden;
+  }
+  .post-content div.post-toggle [data-type='detailsContent'] > :first-child {
+    margin-top: 0.25em;
+  }
+  /* 접힌 내용도 자리는 0 으로 남겨 둠 (접히는 동안 움직일 수 있게) */
+  .post-content div.post-toggle [data-type='detailsContent'][hidden] {
+    height: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .post-content div.post-toggle [data-type='detailsContent'] > * + * {
+    margin-top: 0.5em;
+  }
+
+  /* 댓글: 글보다 작고 촘촘하게 */
+  .post-content.comment-content {
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  .post-content.comment-content > * + * {
+    margin-top: 0.35em;
+  }
+  .post-content.comment-content p {
+    min-height: 1.6em;
+  }
+  .post-content.comment-content img {
+    max-height: 360px;
+    width: auto;
+    margin: 0.5em 0;
+  }
+  .post-content.comment-content pre {
+    padding: 10px 12px;
+  }
+
+  /* 쓰는 중 */
+  .post-content.ProseMirror img.ProseMirror-selectednode {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 2px;
+  }
+  .post-content.ProseMirror hr.ProseMirror-selectednode {
+    border-top-color: var(--c-accent);
+  }
+  .post-content .is-empty::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+    color: var(--c-text-subtle);
+  }
+  /* 블록 손잡이 */
+  .drag-handle {
+    transition:
+      top 120ms var(--ease-out),
+      opacity 150ms;
+  }
+  .ProseMirror-hideselection *::selection {
+    background: transparent;
+  }
+}
+
+/* 토글 내용은 접혀도 자리를 남겨야 접히는 움직임이 보임.
+   기본 스타일(base)의 [hidden] { display: none !important } 를 이기려면 !important 를 base 보다 앞 층(theme)에 둬야 함
+   (!important 는 앞 층이 이김) */
+@layer theme {
+  .post-content div.post-toggle [data-type='detailsContent'][hidden] {
+    display: block !important;
   }
 }

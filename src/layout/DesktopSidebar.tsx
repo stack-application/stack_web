@@ -6,6 +6,7 @@ import { SIDEBAR, usePeek, useSidebar } from '@/stores/ui';
 import { ResizeHandle } from './sidebar/ResizeHandle';
 import { Sidebar } from './sidebar/Sidebar';
 import { SlimSidebar } from './sidebar/SlimSidebar';
+import { StackIconShare } from './sidebar/stackIconShare';
 
 /**
  * 고정 사이드바 (데스크톱 · 태블릿).
@@ -23,6 +24,15 @@ export function DockedSidebar({ hidden, forceSlim = false }: { hidden: boolean; 
 
   const slim = drag ? drag.slim : forceSlim || storedSlim;
   const closed = hidden || collapsed;
+
+  // Stack 으로 들어갈 때 아이콘이 헤더로 날아가는 동안만 layoutId 공유, 끝나면 끊음 (나올 때는 바로 다시 공유)
+  const [shareAfterHide, setShareAfterHide] = useState(false);
+  useEffect(() => {
+    if (!hidden) return setShareAfterHide(true);
+    const t = window.setTimeout(() => setShareAfterHide(false), 1500);
+    return () => window.clearTimeout(t);
+  }, [hidden]);
+  const shareIcons = !hidden || shareAfterHide;
 
   const width = useMotionValue(slim ? SIDEBAR.slim : storedWidth); // 현재 보이는 너비
   const fullWidth = useMotionValue(storedWidth); // 기본 사이드바 내용의 너비 (드래그 중에만 실시간 변경)
@@ -63,31 +73,33 @@ export function DockedSidebar({ hidden, forceSlim = false }: { hidden: boolean; 
           기본/얇은 내용은 각자 고정 너비로 왼쪽에 붙여 겹쳐 두고 교차 페이드.
           줄어드는 동안 내용이 찌그러지지 않고, Stack 아이콘·선택 배경은 layoutId 로 새 위치까지 이어서 움직인다.
         */}
-        <AnimatePresence initial={false}>
-          {slim ? (
-            <motion.div
-              key="slim"
-              className="absolute inset-y-0 left-0"
-              style={{ width: SIDEBAR.slim }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: { duration: 0.22, delay: 0.06 } }}
-              exit={{ opacity: 0, transition: { duration: 0.12 } }}
-            >
-              <SlimSidebar canExpand={!forceSlim} />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="full"
-              className="absolute inset-y-0 left-0"
-              style={{ width: fullWidth }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: { duration: 0.22, delay: 0.06 } }}
-              exit={{ opacity: 0, transition: { duration: 0.12 } }}
-            >
-              <Sidebar mode="docked" />
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <StackIconShare.Provider value={shareIcons}>
+          <AnimatePresence initial={false}>
+            {slim ? (
+              <motion.div
+                key="slim"
+                className="absolute inset-y-0 left-0"
+                style={{ width: SIDEBAR.slim }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, transition: { duration: 0.22, delay: 0.06 } }}
+                exit={{ opacity: 0, transition: { duration: 0.12 } }}
+              >
+                <SlimSidebar canExpand={!forceSlim} />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="full"
+                className="absolute inset-y-0 left-0"
+                style={{ width: fullWidth }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, transition: { duration: 0.22, delay: 0.06 } }}
+                exit={{ opacity: 0, transition: { duration: 0.12 } }}
+              >
+                <Sidebar mode="docked" />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </StackIconShare.Provider>
       </motion.div>
       {!closed && !forceSlim && (
         <ResizeHandle
@@ -129,12 +141,7 @@ export function PeekSidebar() {
 
   return (
     <>
-      <div
-        aria-hidden
-        className="fixed inset-y-0 left-0 z-40 w-3"
-        onPointerEnter={(e) => e.pointerType === 'mouse' && show()}
-        onPointerLeave={hideSoon}
-      />
+      <div aria-hidden className="fixed inset-y-0 left-0 z-40 w-3" onPointerEnter={(e) => e.pointerType === 'mouse' && show()} onPointerLeave={hideSoon} />
       <AnimatePresence>
         {open && (
           // 상단 바 아래에서 시작 → 펼치기 버튼을 가리지 않음

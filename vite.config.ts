@@ -33,8 +33,7 @@ function securityMeta(supabaseUrl: string): Plugin {
     name: 'stack:security-meta',
     apply: 'build',
     // charset 바로 뒤, 어떤 스크립트보다도 앞에 위치시킨다
-    transformIndexHtml: (html) =>
-      html.replace('<!--csp-->', `<meta http-equiv="Content-Security-Policy" content="${csp.replaceAll('"', '&quot;')}" />`),
+    transformIndexHtml: (html) => html.replace('<!--csp-->', `<meta http-equiv="Content-Security-Policy" content="${csp.replaceAll('"', '&quot;')}" />`),
   };
 }
 
@@ -70,6 +69,8 @@ export default defineConfig(({ mode }) => {
               { name: 'react', test: /node_modules[\/](react|react-dom|scheduler|react-router)[\/]/ },
               { name: 'supabase', test: /node_modules[\/]@supabase[\/]/ },
               { name: 'motion', test: /node_modules[\/](motion|motion-dom|motion-utils|framer-motion)[\/]/ },
+              // 글 에디터 (글쓰기 · 글 보기 · 홈에서만 불러옴 → 첫 접속에는 안 받음)
+              { name: 'editor', test: /node_modules[\/](@tiptap|prosemirror-[^\/]+|@floating-ui|linkifyjs|orderedmap|rope-sequence|w3c-keyname)[\/]/ },
               { name: 'vendor', test: /node_modules[\/]/ },
             ],
           },

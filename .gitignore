@@ -22,3 +22,11 @@ supabase/backups/
 
 # 기획 문서 (DB 접속 정보 포함 — 로컬에만 둠)
 PROJECT.md
+
+# 아이콘 (npm run icons:list 가 dev · build 전에 만듦)
+public/icons/lucide/
+public/icons/emoji-ko.json
+src/features/icons/lucideNames.json
+
+# Supabase CLI 임시 파일
+supabase/.temp/

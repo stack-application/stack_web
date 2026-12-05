@@ -53,7 +53,7 @@ export function PageTransition({ pathname, axis, children }: { pathname: string;
         initial="initial"
         animate="animate"
         exit="exit"
-        className="min-h-full"
+        className="flex min-h-full flex-1 flex-col"
       >
         {children}
       </motion.div>

@@ -1,15 +1,23 @@
+import { useState } from 'react';
 import type { StackIcon } from '@/features/stacks/types';
 import { cn } from '@/lib/cn';
+import { luminance } from '@/theme/color';
 
-/** Stack 아이콘 (이모지 또는 이름 첫 글자) — 크기/모양은 바깥에서 지정 */
+/** Stack 로고: 사진이 있으면 사진, 없으면 이름 첫 글자 + 색 (글자색은 배경 밝기에 맞춤). 크기·모양은 바깥에서 */
 export function StackAvatar({ name, icon, className }: { name: string; icon: StackIcon; className?: string }) {
+  const [failed, setFailed] = useState(false);
+  const light = /^#[0-9a-f]{6}$/i.test(icon.color) && luminance(icon.color) > 0.45;
   return (
     <span
       aria-hidden
-      className={cn('grid size-full place-items-center overflow-hidden font-semibold text-white select-none', className)}
+      className={cn('grid size-full place-items-center overflow-hidden font-semibold select-none', light ? 'text-[#101214]' : 'text-white', className)}
       style={{ backgroundColor: icon.color }}
     >
-      {icon.emoji ? <span className="text-[1.15em] leading-none">{icon.emoji}</span> : [...name][0]}
+      {icon.url && !failed ? (
+        <img src={icon.url} alt="" draggable={false} onError={() => setFailed(true)} className="size-full object-cover" />
+      ) : (
+        [...name.trim()][0]?.toUpperCase() ?? 'S'
+      )}
     </span>
   );
 }

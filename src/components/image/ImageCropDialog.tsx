@@ -1,16 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import {
-  CircleAlert,
-  FlipHorizontal2,
-  FlipVertical2,
-  Grid3x3,
-  ImagePlus,
-  RotateCcw,
-  RotateCw,
-  Undo2,
-  ZoomIn,
-  ZoomOut,
-} from 'lucide-react';
+import { CircleAlert, FlipHorizontal2, FlipVertical2, Grid3x3, ImagePlus, RotateCcw, RotateCw, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { Button } from '@/components/ui/Button';
@@ -23,17 +12,20 @@ import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
 import { clamp, clampOffset, fit, minScale, rotate, zoomAround, type Size, type Vec } from './cropMath';
 import { IMAGE_ACCEPT, loadImageFile } from './loadImage';
+import { Collapse } from '@/components/ui/Collapse';
 
 export interface CropOptions {
   title?: string;
   /** 틀 모양 (circle 이어도 결과는 정사각형 이미지) */
-  shape?: 'circle' | 'rect';
+  shape?: 'circle' | 'rect' | 'rounded';
   /** 고정 비율(가로/세로). null 이면 자유 비율 — 틀 모서리를 끌어 조절 */
   aspect: number | null;
   /** 비율 선택지. 주면 사용자가 고를 수 있음 */
   aspectPresets?: { label: string; value: number | null }[];
   /** 결과 이미지 가로 크기(px). 세로는 비율로 */
   outputWidth: number;
+  /** 주면: 틀 안 원본 픽셀만큼(확대 없이) 내보내되 이 너비까지 — outputWidth 대신 (고화질 사진용) */
+  outputMaxWidth?: number;
   quality?: number;
 }
 
@@ -64,10 +56,7 @@ const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
  * reserve: 편집 영역 아래 추가로 들어가는 줄(비율 선택 등)의 높이 → 창이 화면을 넘지 않게
  */
 function useAvailableArea(reserve = 0): Size {
-  const get = () => ({
-    w: Math.min(window.innerWidth - 24 - 48, 920),
-    h: clamp(window.innerHeight - 380 - reserve, 200, 640),
-  });
+  const get = () => ({ w: Math.min(window.innerWidth - 24 - 48, 920), h: clamp(window.innerHeight - 380 - reserve, 200, 640) });
   const [a, setA] = useState(get);
   useEffect(() => {
     const on = () => setA(get());
@@ -222,6 +211,8 @@ function Editor({
   const [dragOver, setDragOver] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const circle = options.shape === 'circle';
+  /** 잘리는 영역 모양: 원 / 둥근 사각형(Stack 로고) / 사각형 */
+  const radius = circle ? '9999px' : options.shape === 'rounded' ? '22%' : 0;
 
   // ── 배치 계산 ────────────────────────────────────────────────
   const rotation = t.quarter * 90 + t.fine;
@@ -317,10 +308,7 @@ function Editor({
       const z = clamp(cur.zoom * (dist / pinch.current.dist), 1, MAX_ZOOM);
       const p = toFrame(mid.x, mid.y);
       const zoomed = zoomAround(o, m * cur.zoom, m * z, p);
-      commit({
-        zoom: z,
-        offsetPx: { x: zoomed.x + mid.x - pinch.current.mid.x, y: zoomed.y + mid.y - pinch.current.mid.y },
-      });
+      commit({ zoom: z, offsetPx: { x: zoomed.x + mid.x - pinch.current.mid.x, y: zoomed.y + mid.y - pinch.current.mid.y } });
       pinch.current = { dist, mid };
     }
   };
@@ -380,14 +368,22 @@ function Editor({
   };
 
   // ── 도구 ────────────────────────────────────────────────────
-  const rotateQuarter = (dir: 1 | -1) =>
-    commit({ quarter: t.quarter + dir, offsetPx: rotate(offset, dir * 90) });
+  const rotateQuarter = (dir: 1 | -1) => commit({ quarter: t.quarter + dir, offsetPx: rotate(offset, dir * 90) });
   const reset = () => {
     setT({ ...INITIAL });
     setUserFrame(null);
     setAspect(options.aspect);
   };
-  const changed = t.quarter !== 0 || t.fine !== 0 || t.fx !== 1 || t.fy !== 1 || t.zoom !== 1 || t.pan.x !== 0 || t.pan.y !== 0 || userFrame !== null || aspect !== options.aspect;
+  const changed =
+    t.quarter !== 0 ||
+    t.fine !== 0 ||
+    t.fx !== 1 ||
+    t.fy !== 1 ||
+    t.zoom !== 1 ||
+    t.pan.x !== 0 ||
+    t.pan.y !== 0 ||
+    userFrame !== null ||
+    aspect !== options.aspect;
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const step = e.shiftKey ? 40 : 10;
@@ -412,9 +408,9 @@ function Editor({
   };
 
   // ── 결과 정보 ───────────────────────────────────────────────
-  const outW = options.outputWidth;
-  const outH = Math.round((outW * frame.h) / frame.w);
   const sourcePx = frame.w / scale; // 틀에 들어오는 원본 가로 픽셀 수
+  const outW = options.outputMaxWidth ? Math.max(1, Math.min(options.outputMaxWidth, Math.round(sourcePx))) : options.outputWidth;
+  const outH = Math.round((outW * frame.h) / frame.w);
   const lowRes = useLowResWarning(sourcePx / outW);
 
   const exportCrop = async () => {
@@ -496,14 +492,11 @@ function Editor({
           }}
         >
           {/* 잘리는 영역 바깥은 어둡게 (원형이면 원 바깥 전부) */}
-          <div
-            className="absolute inset-0"
-            style={{ borderRadius: circle ? '9999px' : 0, boxShadow: '0 0 0 9999px rgb(0 0 0 / 0.58)' }}
-          />
+          <div className="absolute inset-0" style={{ borderRadius: radius, boxShadow: '0 0 0 9999px rgb(0 0 0 / 0.58)' }} />
           {/* 3분할 격자 */}
           <motion.div
             className="absolute inset-0 overflow-hidden"
-            style={{ borderRadius: circle ? '9999px' : 0 }}
+            style={{ borderRadius: radius }}
             initial={false}
             animate={{ opacity: showGrid || interacting || resizing ? 1 : 0 }}
             transition={{ duration: 0.2 }}
@@ -567,8 +560,15 @@ function Editor({
                   on ? 'text-on-accent' : 'text-text-muted hover:text-text',
                 )}
               >
-                {on && <motion.span layoutId="crop-aspect" className="absolute inset-0 rounded-full bg-accent" transition={spring.snappy} />}
-                <span className="relative">{p.label}</span>
+                {on && (
+                  <motion.span
+                    layoutId="crop-aspect"
+                    layoutDependency={aspect}
+                    className="absolute inset-0 z-0 rounded-full bg-accent"
+                    transition={spring.snappy}
+                  />
+                )}
+                <span className="relative z-[1]">{p.label}</span>
               </button>
             );
           })}
@@ -577,7 +577,14 @@ function Editor({
 
       {/* 확대 · 회전 */}
       <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-5">
-        <Control label="확대" value={<><AnimatedNumber value={Math.round(t.zoom * 100)} />%</>}>
+        <Control
+          label="확대"
+          value={
+            <>
+              <AnimatedNumber value={Math.round(t.zoom * 100)} />%
+            </>
+          }
+        >
           <IconTool label="축소" onClick={() => zoomTo(t.zoom / 1.25)}>
             <ZoomOut className="size-4" />
           </IconTool>
@@ -596,7 +603,14 @@ function Editor({
             <ZoomIn className="size-4" />
           </IconTool>
         </Control>
-        <Control label="기울기" value={<><AnimatedNumber value={Math.round(t.fine)} format={(n) => (n > 0 ? `+${n}` : String(n))} />°</>}>
+        <Control
+          label="기울기"
+          value={
+            <>
+              <AnimatedNumber value={Math.round(t.fine)} format={(n) => (n > 0 ? `+${n}` : String(n))} />°
+            </>
+          }
+        >
           <Slider
             label="기울기"
             min={-45}
@@ -640,33 +654,44 @@ function Editor({
       </div>
 
       {/* 미리보기 · 결과 정보 · 버튼 */}
-      <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <Preview img={img} imgSize={imgSize} frame={frame} circle={circle} smooth={smooth} offset={offset} scale={scale} rotation={rotation} fx={t.fx} fy={t.fy} />
+      {/* 자리가 모자라면 버튼이 다음 줄(오른쪽)로 — 옆으로 넘쳐 창이 밀리지 않게 */}
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+        <div className="flex min-w-0 flex-1 basis-52 items-center gap-3">
+          <Preview
+            img={img}
+            imgSize={imgSize}
+            frame={frame}
+            radius={radius}
+            smooth={smooth}
+            offset={offset}
+            scale={scale}
+            rotation={rotation}
+            fx={t.fx}
+            fy={t.fy}
+          />
           <div className="min-w-0 text-xs">
-            <p className="text-text-muted">
+            <p className="whitespace-nowrap text-text-muted tabular-nums">
               결과 {outW} × {outH}
             </p>
             <AnimatePresence initial={false}>
               {lowRes && (
-                <motion.div
+                <Collapse
                   key="lowres"
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
                   transition={spring.smooth}
-                  className="overflow-hidden"
                 >
                   <p className="flex items-center gap-1 pt-0.5 text-warning">
                     <CircleAlert className="size-3.5 shrink-0" />
                     원본 해상도가 낮아 조금 흐릿할 수 있어요
                   </p>
-                </motion.div>
+                </Collapse>
               )}
             </AnimatePresence>
           </div>
         </div>
-        <div className="flex justify-end gap-2">
+        <div className="ml-auto flex shrink-0 gap-2">
           <Button variant="ghost" onClick={onCancel} disabled={applying}>
             취소
           </Button>
@@ -803,7 +828,7 @@ function Preview({
   img,
   imgSize,
   frame,
-  circle,
+  radius,
   smooth,
   offset,
   scale,
@@ -814,7 +839,7 @@ function Preview({
   img: HTMLImageElement;
   imgSize: Size;
   frame: Size;
-  circle: boolean;
+  radius: string | number;
   smooth: boolean;
   offset: Vec;
   scale: number;
@@ -824,24 +849,27 @@ function Preview({
 }) {
   const box = fit(frame.w / frame.h, { w: 72, h: 56 });
   const k = box.w / frame.w;
+  // 바깥 칸은 크기 고정 (틀 비율이 바뀌어도 창 높이가 변하지 않게 → 창이 흔들리지 않음), 안쪽만 비율대로
   return (
-    <div
-      aria-label="미리보기"
-      className="relative shrink-0 overflow-hidden border border-border bg-bg"
-      style={{ width: box.w, height: box.h, borderRadius: circle ? 9999 : 6 }}
-    >
-      <img
-        src={img.src}
-        alt=""
-        draggable={false}
-        className="absolute top-1/2 left-1/2 max-w-none"
-        style={{
-          width: imgSize.w,
-          height: imgSize.h,
-          transform: `translate(-50%, -50%) translate(${offset.x * k}px, ${offset.y * k}px) rotate(${rotation}deg) scale(${scale * k * fx}, ${scale * k * fy})`,
-          transition: smooth ? `transform 380ms ${EASE}` : 'none',
-        }}
-      />
+    <div className="grid h-14 w-[72px] shrink-0 place-items-center">
+      <div
+        aria-label="미리보기"
+        className="relative overflow-hidden border border-border bg-bg"
+        style={{ width: box.w, height: box.h, borderRadius: radius || 6 }}
+      >
+        <img
+          src={img.src}
+          alt=""
+          draggable={false}
+          className="absolute top-1/2 left-1/2 max-w-none"
+          style={{
+            width: imgSize.w,
+            height: imgSize.h,
+            transform: `translate(-50%, -50%) translate(${offset.x * k}px, ${offset.y * k}px) rotate(${rotation}deg) scale(${scale * k * fx}, ${scale * k * fy})`,
+            transition: smooth ? `transform 380ms ${EASE}` : 'none',
+          }}
+        />
+      </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
-import { LogIn, LogOut, Monitor, Moon, PanelLeft, PanelLeftDashed, RefreshCw, Sun } from 'lucide-react';
+import { LogIn, LogOut, PanelLeft, PanelLeftDashed, RefreshCw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { GoogleLogo } from '@/components/GoogleLogo';
@@ -12,6 +12,7 @@ import { DeleteAccountDialog } from '@/features/auth/DeleteAccountDialog';
 import { useAuth, useSession } from '@/features/auth/session';
 import { useMe, type MyProfile } from '@/features/auth/useMe';
 import { ProfileEditor } from '@/features/profile/ProfileEditor';
+import { ThemeManager } from '@/features/theme/ThemeManager';
 import { useIsDesktop } from '@/hooks/useMediaQuery';
 import { useSidebar } from '@/stores/ui';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
@@ -19,8 +20,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { pingSupabase } from '@/lib/supabase';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
-import { useThemeStore } from '@/theme/store';
-import { useActiveTheme } from '@/theme/useThemeSync';
+import { Collapse } from '@/components/ui/Collapse';
 
 export function SettingsPage() {
   return (
@@ -31,9 +31,7 @@ export function SettingsPage() {
       <div className="mt-8 flex flex-col gap-3">
         <AccountSection />
         <ProfileSlot />
-        <Section title="테마" description="기본 테마 또는 시스템 설정을 따라가요.">
-          <ThemePicker />
-        </Section>
+        <ThemeManager />
         <SidebarStyleSection />
         <Section title="Stack 연결 상태" description="Stack 서버와 잘 연결되어 있는지 확인해요.">
           <ConnectionStatus />
@@ -118,16 +116,15 @@ function DangerZone() {
   return (
     <AnimatePresence initial={false}>
       {me.data && (
-        <motion.div
+        <Collapse
           key="danger"
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
           transition={spring.smooth}
-          className="overflow-hidden"
         >
           <DangerZoneContent me={me.data} />
-        </motion.div>
+        </Collapse>
       )}
     </AnimatePresence>
   );
@@ -155,16 +152,15 @@ function ProfileSlot() {
   return (
     <AnimatePresence initial={false}>
       {me.data && (
-        <motion.div
+        <Collapse
           key="profile"
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
           transition={spring.smooth}
-          className="overflow-hidden"
         >
           <ProfileEditor me={me.data} />
-        </motion.div>
+        </Collapse>
       )}
     </AnimatePresence>
   );
@@ -199,31 +195,6 @@ function Section({ title, description, children }: { title: string; description:
       </div>
       {children}
     </section>
-  );
-}
-
-function ThemePicker() {
-  const choice = useThemeStore((s) => s.choice);
-  const setChoice = useThemeStore((s) => s.setChoice);
-  const theme = useActiveTheme();
-  return (
-    <div className="flex items-center gap-3">
-      <div className="hidden items-center gap-1 sm:flex" aria-label={`현재 테마: ${theme.name}`}>
-        {(['bg', 'text', 'accent'] as const).map((k) => (
-          <span key={k} className="size-4 rounded-full border border-border-strong" style={{ backgroundColor: `var(--c-${k})` }} />
-        ))}
-      </div>
-      <SegmentedControl
-        label="테마 선택"
-        value={choice === 'system' || choice === 'light' || choice === 'dark' ? choice : 'system'}
-        onChange={setChoice}
-        segments={[
-          { value: 'system', label: '시스템', icon: <Monitor className="size-3.5" /> },
-          { value: 'light', label: '라이트', icon: <Sun className="size-3.5" /> },
-          { value: 'dark', label: '다크', icon: <Moon className="size-3.5" /> },
-        ]}
-      />
-    </div>
   );
 }
 

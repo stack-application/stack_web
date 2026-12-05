@@ -1,0 +1,167 @@
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useUserId } from '@/features/auth/session';
+import { avatarOf } from '@/features/stacks/members/api';
+import { stackLogoUrl } from '@/features/stacks/queries';
+import type { StackIcon } from '@/features/stacks/types';
+import { supabase } from '@/lib/supabase';
+
+export type NotificationKind = 'comment' | 'reply' | 'mention' | 'join_request' | 'join_approved';
+
+export interface Notification {
+  id: string;
+  kind: NotificationKind;
+  excerpt: string;
+  createdAt: string;
+  read: boolean;
+  postId: string | null;
+  commentId: string | null;
+  /** 글을 더는 읽을 수 없으면 null */
+  postTitle: string | null;
+  actor: { name: string; avatarUrl: string | null } | null;
+  stack: { slug: string; name: string; icon: StackIcon } | null;
+}
+
+type Row = {
+  id: string;
+  kind: NotificationKind;
+  excerpt: string;
+  created_at: string;
+  read_at: string | null;
+  post_id: string | null;
+  comment_id: string | null;
+  actor: { display_name: string; avatar_url: string | null; avatar_path: string | null } | null;
+  stack: { slug: string; name: string; logo_path: string | null; logo_color: string } | null;
+  post: { title: string } | null;
+};
+
+const COLUMNS =
+  'id, kind, excerpt, created_at, read_at, post_id, comment_id, actor:profiles!actor_id(display_name, avatar_url, avatar_path), stack:stacks!stack_id(slug, name, logo_path, logo_color), post:stack_posts!post_id(title)';
+const PAGE = 30;
+
+const toItem = (r: Row): Notification => ({
+  id: r.id,
+  kind: r.kind,
+  excerpt: r.excerpt,
+  createdAt: r.created_at,
+  read: !!r.read_at,
+  postId: r.post_id,
+  commentId: r.comment_id,
+  postTitle: r.post?.title ?? null,
+  actor: r.actor ? { name: r.actor.display_name, avatarUrl: avatarOf(r.actor) } : null,
+  stack: r.stack
+    ? { slug: r.stack.slug, name: r.stack.name, icon: { url: r.stack.logo_path ? stackLogoUrl(r.stack.logo_path) : undefined, color: r.stack.logo_color } }
+    : null,
+});
+
+export const notificationsKey = ['notifications'] as const;
+
+/** 알림 문구 (기기 알림과 같은 말) */
+export function notificationText(n: Pick<Notification, 'kind' | 'actor'>) {
+  const who = n.actor?.name ?? '누군가';
+  switch (n.kind) {
+    case 'comment':
+      return `${who}님이 내 글에 댓글을 남겼어요`;
+    case 'reply':
+      return `${who}님이 내 댓글에 답글을 남겼어요`;
+    case 'mention':
+      return `${who}님이 나에게 답글을 남겼어요`;
+    case 'join_request':
+      return `${who}님이 가입을 신청했어요`;
+    case 'join_approved':
+      return '가입이 승인됐어요';
+  }
+}
+
+/** 누르면 갈 곳 */
+export function notificationHref(n: Notification) {
+  if (!n.stack) return null;
+  if (n.kind === 'join_request') return `/s/${n.stack.slug}/settings/members`;
+  if (n.kind === 'join_approved') return `/s/${n.stack.slug}`;
+  return n.postId ? `/s/${n.stack.slug}/p/${n.postId}` : `/s/${n.stack.slug}`;
+}
+
+export function useNotifications() {
+  const uid = useUserId();
+  return useInfiniteQuery({
+    queryKey: [...notificationsKey, 'list', uid],
+    enabled: !!uid,
+    staleTime: 15_000,
+    initialPageParam: 0,
+    getNextPageParam: (last: Notification[], pages) => (last.length < PAGE ? undefined : pages.length * PAGE),
+    queryFn: async ({ pageParam, signal }) => {
+      const { data, error } = await supabase
+        .from('notifications')
+        .select(COLUMNS)
+        .order('created_at', { ascending: false })
+        .range(pageParam, pageParam + PAGE - 1)
+        .abortSignal(signal)
+        .returns<Row[]>();
+      if (error) throw new Error('알림을 불러오지 못했어요.');
+      return data.map(toItem);
+    },
+  });
+}
+
+/** 안 읽은 알림 수 (사이드바 · 바텀 내비 배지) */
+export function useUnreadCount() {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: [...notificationsKey, 'unread', uid],
+    enabled: !!uid,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { count, error } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null);
+      if (error) throw new Error('알림을 불러오지 못했어요.');
+      return count ?? 0;
+    },
+    select: (n) => (uid ? n : 0),
+  });
+}
+
+/** 앱에서 한 번만: 새 알림 · 읽음 · 지움을 바로 */
+export function useNotificationsRealtime() {
+  const uid = useUserId();
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!uid) return;
+    const channel = supabase
+      .channel(`notifications:${uid}:${crypto.randomUUID().slice(0, 8)}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` }, () => {
+        void qc.invalidateQueries({ queryKey: notificationsKey });
+      })
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [uid, qc]);
+}
+
+const MESSAGES: Record<string, string> = {
+  forbidden: '지금은 알림을 바꿀 수 없어요.',
+};
+const friendly = (e: { message: string }) => new Error(MESSAGES[e.message] ?? '처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+
+/** 읽음 (ids 가 없으면 전부). 화면은 먼저 바꾸고 서버에 */
+export async function markRead(qc: ReturnType<typeof useQueryClient>, uid: string, ids?: string[]) {
+  const listKey = [...notificationsKey, 'list', uid];
+  const unreadKey = [...notificationsKey, 'unread', uid];
+  const prevList = qc.getQueryData<InfiniteData<Notification[]>>(listKey);
+  const prevUnread = qc.getQueryData<number>(unreadKey);
+  const hit = (n: Notification) => !n.read && (!ids || ids.includes(n.id));
+  const changed = prevList?.pages.flat().filter(hit).length ?? 0;
+  qc.setQueryData<InfiniteData<Notification[]>>(listKey, (d) => d && { ...d, pages: d.pages.map((p) => p.map((n) => (hit(n) ? { ...n, read: true } : n))) });
+  qc.setQueryData<number>(unreadKey, (c) => (ids ? Math.max((c ?? 0) - changed, 0) : 0));
+  const { error } = await supabase.rpc('mark_notifications_read', { p_ids: ids ?? null });
+  if (error) {
+    qc.setQueryData(listKey, prevList);
+    qc.setQueryData(unreadKey, prevUnread);
+    throw friendly(error);
+  }
+}
+
+export async function clearNotifications(qc: ReturnType<typeof useQueryClient>) {
+  const { error } = await supabase.rpc('clear_notifications');
+  if (error) throw friendly(error);
+  await qc.invalidateQueries({ queryKey: notificationsKey });
+}

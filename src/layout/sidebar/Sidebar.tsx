@@ -1,25 +1,37 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { Bell, Compass, Newspaper, Plus, Search } from 'lucide-react';
+import { Bell, ChevronRight, Clock3, Compass, Newspaper, Plus, Search } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { CountBadge } from '@/components/ui/CountBadge';
-import { Swap } from '@/components/ui/Swap';
+import { Pop, Swap } from '@/components/ui/Swap';
 import { StackAvatar } from '@/components/StackAvatar';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { useMyStacks } from '@/features/stacks/queries';
+import { useAuth } from '@/features/auth/session';
+import { openSearch } from '@/features/search/SearchPalette';
+import { groupStacks, useMyStacks } from '@/features/stacks/queries';
+import type { StackSummary } from '@/features/stacks/types';
 import { modLabel } from '@/hooks/useHotkey';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
 import { SidebarModeContext, type SidebarMode } from './context';
 import { NavItem, NavSectionLabel } from './NavItem';
+import { ScrollArea } from '@/components/ui/ScrollArea';
 import { PanelHeader } from './PanelHeader';
 import { SidebarFooter } from './SidebarFooter';
+import { StackPanel, useCurrentStack } from './StackPanel';
+import { FadeIn, PanelSwap } from './PanelSwap';
+import { useStackIconLayoutId } from './stackIconShare';
+import { prefetchBoards } from '@/features/stacks/boards/api';
+import { useUnreadCount } from '@/features/notifications/api';
 
 /**
- * 일반 사이드바. 데스크톱 고정 / 잠깐 보기 / 모바일 서랍이 모두 이 컴포넌트를 쓴다.
- * (Stack 안에 들어가면 사이드바는 통째로 숨겨진다 — AppShell 참고)
+ * 사이드바. 데스크톱 고정 / 잠깐 보기 / 태블릿 띄워 보기 / 휴대폰 서랍이 모두 이 컴포넌트를 쓴다.
+ * Stack 안에서는 내용이 Stack 메뉴로 바뀐다 (StackPanel).
  */
 export function Sidebar({ mode }: { mode: SidebarMode }) {
   const { pathname } = useLocation();
+  const unreadNotes = useUnreadCount().data ?? 0;
+  const { slug: stackSlug, stack } = useCurrentStack();
 
   return (
     <SidebarModeContext.Provider value={mode}>
@@ -28,25 +40,46 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
         <div className="flex h-full flex-col bg-sidebar">
           <PanelHeader />
 
-          <motion.div className="px-2 pb-1">
-            <Link
-              to="/search"
-              className="flex h-8 items-center gap-2 rounded-lg border border-border bg-bg px-2.5 text-[13px] text-text-subtle transition-colors duration-150 hover:border-border-strong hover:text-text-muted"
-            >
-              <Search className="size-3.5 shrink-0" />
-              <span className="flex-1 truncate">검색</span>
-              <kbd className="hidden font-sans text-[11px] lg:inline">{modLabel} K</kbd>
-            </Link>
-          </motion.div>
+          {/* Stack 안에서는 Stack 메뉴 (나가기 · 글쓰기 · 게시판 / 설정 메뉴) */}
+          <PanelSwap id={stackSlug ? `stack:${stackSlug}` : 'app'} fill>
+            {stackSlug ? (
+              stack ? (
+                <StackPanel stack={stack} />
+              ) : (
+                <div className="flex-1" />
+              )
+            ) : (
+              <>
+                <FadeIn className="px-2 pb-1">
+                  <button
+                    type="button"
+                    onClick={openSearch}
+                    aria-haspopup="dialog"
+                    className="flex h-8 w-full items-center gap-2 rounded-lg border border-border bg-bg px-2.5 text-left text-[13px] text-text-subtle transition-colors duration-150 hover:border-border-strong hover:text-text-muted"
+                  >
+                    <Search className="size-3.5 shrink-0" />
+                    <span className="flex-1 truncate">검색</span>
+                    <kbd className="hidden font-sans text-[11px] lg:inline">{modLabel} K</kbd>
+                  </button>
+                </FadeIn>
 
-          <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-4">
-            <motion.nav aria-label="메뉴" className="flex flex-col gap-px">
-              <NavItem to="/" icon={<Newspaper className="size-4" />} label="피드" active={pathname === '/'} />
-              <NavItem to="/notifications" icon={<Bell className="size-4" />} label="알림" active={pathname === '/notifications'} />
-              <NavItem to="/explore" icon={<Compass className="size-4" />} label="Stack 탐색" active={pathname.startsWith('/explore')} />
-            </motion.nav>
-            <MyStacks />
-          </div>
+                <ScrollArea outerClassName="flex-1" className="px-2 pt-1 pb-4">
+                  <motion.nav
+                    aria-label="메뉴"
+                    className="flex flex-col gap-px"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ ...spring.smooth, delay: 0.03 }}
+                  >
+                    <NavItem to="/" icon={<Newspaper className="size-4" />} label="피드" active={pathname === '/'} />
+                    <NavItem to="/notifications" icon={<Bell className="size-4" />} label="알림" active={pathname === '/notifications'} unread={unreadNotes} badgeLabel="안 읽은 알림" />
+                    <NavItem to="/explore" icon={<Compass className="size-4" />} label="Stack 탐색" active={pathname.startsWith('/explore')} />
+                  </motion.nav>
+                  <MyStacks />
+                </ScrollArea>
+              </>
+            )}
+          </PanelSwap>
 
           <motion.div>
             <SidebarFooter />
@@ -59,69 +92,120 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
 
 function MyStacks() {
   const { data: stacks, isPending } = useMyStacks();
+  const signedIn = useAuth((s) => !!s.session);
+  const state = isPending ? 'loading' : stacks && stacks.length > 0 ? 'list' : signedIn ? 'empty' : 'guest';
+  const groups = groupStacks(stacks ?? []);
+
+  const createButton = (
+    <Tooltip label="Stack 만들기" side="right">
+      <Link
+        to="/new"
+        aria-label="Stack 만들기"
+        className="grid size-6 place-items-center rounded-md text-text-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-text"
+      >
+        <Plus className="size-3.5" />
+      </Link>
+    </Tooltip>
+  );
 
   return (
-    <motion.section aria-label="내 Stack" className="mt-3">
-      <NavSectionLabel
-        action={
-          <Tooltip label="Stack 만들기" side="right">
-            <Link
-              to="/new"
-              aria-label="Stack 만들기"
-              className="grid size-6 place-items-center rounded-md text-text-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-text"
-            >
-              <Plus className="size-3.5" />
-            </Link>
-          </Tooltip>
-        }
-      >
-        내 Stack
-      </NavSectionLabel>
-
-      <Swap id={isPending ? 'loading' : 'list'}>
-      {isPending ? (
-        <div className="flex flex-col gap-1.5 px-2 pt-1">
-          {[70, 55, 80].map((w) => (
-            <div key={w} className="h-6 animate-pulse rounded-md bg-surface-2" style={{ width: `${w}%` }} />
-          ))}
-        </div>
-      ) : (
-        <ul className="flex flex-col gap-px">
-          <AnimatePresence initial={false}>
-            {stacks?.map((s) => (
-              <motion.li
-                key={s.id}
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={spring.smooth}
-              >
-                <Link
-                  to={`/s/${s.slug}`}
-                  className={cn(
-                    'group flex h-9 items-center gap-2.5 rounded-lg px-2 text-[14px] transition-colors duration-150 hover:bg-surface-2/70',
-                    s.unread > 0 ? 'font-medium text-text' : 'text-text-muted hover:text-text',
-                  )}
+    <section aria-label="Stack" className="mt-3">
+      <Swap id={state}>
+        {state === 'list' ? (
+          <div className="flex flex-col gap-2">
+            <AnimatePresence initial={false}>
+              {groups.map((g, gi) => (
+                <motion.section
+                  key={g.role}
+                  aria-label={g.label}
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={spring.smooth}
                 >
-                  {/* Stack 헤더의 아이콘과 layoutId 공유 → 들어가고 나올 때 아이콘이 날아가 붙는다 */}
-                  <motion.span
-                    layoutId={`stack-avatar-${s.id}`}
-                    className="size-6 shrink-0 overflow-hidden text-[13px]"
-                    style={{ borderRadius: 6 }}
-                    transition={spring.smooth}
-                  >
-                    <StackAvatar name={s.name} icon={s.icon} />
-                  </motion.span>
-                  <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                  <CountBadge count={s.mentions} tone="danger" label="나를 언급" />
-                  <CountBadge count={s.unread} tone="muted" label="새 글" />
+                  {/* Stack 만들기(+)는 맨 위 묶음 제목 옆에 */}
+                  <NavSectionLabel action={gi === 0 ? createButton : undefined}>{g.label}</NavSectionLabel>
+                  <ul className="flex flex-col gap-px">
+                    <AnimatePresence initial={false}>
+                      {g.stacks.map((s) => (
+                        <motion.li
+                          key={s.id}
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={spring.smooth}
+                        >
+                          <StackLink stack={s} />
+                        </motion.li>
+                      ))}
+                    </AnimatePresence>
+                  </ul>
+                </motion.section>
+              ))}
+            </AnimatePresence>
+          </div>
+        ) : (
+          <div>
+            <NavSectionLabel action={createButton}>Stack</NavSectionLabel>
+            {state === 'loading' ? (
+              <div className="flex flex-col gap-1.5 px-2 pt-1">
+                {[70, 55, 80].map((w) => (
+                  <div key={w} className="h-6 animate-pulse rounded-md bg-surface-2" style={{ width: `${w}%` }} />
+                ))}
+              </div>
+            ) : (
+              <div className="mx-1 mt-1 rounded-lg border border-dashed border-border-strong px-3 py-3 text-[13px] text-text-muted">
+                {state === 'guest' ? '로그인하고 Stack 에 참여해 보세요.' : '아직 만들거나 가입한 Stack 이 없어요.'}
+                <Link
+                  to={state === 'guest' ? '/login' : '/new'}
+                  className="mt-1.5 flex items-center gap-1 font-medium text-accent transition-colors hover:text-accent-hover"
+                >
+                  {state === 'guest' ? '로그인' : '첫 Stack 만들기'}
+                  <ChevronRight className="size-3.5" />
                 </Link>
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </ul>
-      )}
+              </div>
+            )}
+          </div>
+        )}
       </Swap>
-    </motion.section>
+    </section>
+  );
+}
+
+function StackLink({ stack: s }: { stack: StackSummary }) {
+  const layoutId = useStackIconLayoutId(s.id);
+  const qc = useQueryClient();
+  const prefetch = () => prefetchBoards(qc, s.id);
+  return (
+    <Link
+      to={`/s/${s.slug}`}
+      onPointerEnter={prefetch}
+      onPointerDown={prefetch}
+      onFocus={prefetch}
+      className={cn(
+        'group flex h-9 items-center gap-2.5 rounded-lg px-2 text-[14px] transition-colors duration-150 hover:bg-surface-2/70',
+        s.unread > 0 ? 'font-medium text-text' : 'text-text-muted hover:text-text',
+      )}
+    >
+      {/* Stack 헤더의 아이콘과 layoutId 공유 → 들어가고 나올 때 아이콘이 날아가 붙는다 */}
+      <motion.span
+        layoutId={layoutId}
+        layoutCrossfade={false}
+        className="size-6 shrink-0 overflow-hidden text-[13px]"
+        style={{ borderRadius: 6 }}
+        transition={spring.smooth}
+      >
+        <StackAvatar name={s.name} icon={s.icon} />
+      </motion.span>
+      {/* 이름은 나타나고, 아이콘은 Stack 메뉴에서 날아와 앉음 */}
+      <motion.span className="min-w-0 flex-1 truncate" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: 0.05 }}>
+        {s.name}
+      </motion.span>
+      <Pop show={!!s.deletionScheduledFor} className="grid shrink-0 place-items-center text-danger">
+        <Clock3 className="size-3.5" aria-label="삭제 예정" />
+      </Pop>
+      <CountBadge count={s.mentions} tone="danger" label="나를 언급" />
+      <CountBadge count={s.unread} tone="muted" label="새 글" />
+    </Link>
   );
 }

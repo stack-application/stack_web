@@ -29,9 +29,36 @@ export function CropPlayground() {
   return (
     <div className="flex flex-col gap-3 p-8">
       <div className="flex gap-2">
-        <button data-test="land" className="rounded border px-3 py-1" onClick={() => { setMode('avatar'); void make(1600, 900); }}>가로 (원형)</button>
-        <button data-test="port" className="rounded border px-3 py-1" onClick={() => { setMode('avatar'); void make(800, 1400); }}>세로 (원형)</button>
-        <button data-test="free" className="rounded border px-3 py-1" onClick={() => { setMode('free'); void make(1200, 800); }}>자유 비율</button>
+        <button
+          data-test="land"
+          className="rounded border px-3 py-1"
+          onClick={() => {
+            setMode('avatar');
+            void make(1600, 900);
+          }}
+        >
+          가로 (원형)
+        </button>
+        <button
+          data-test="port"
+          className="rounded border px-3 py-1"
+          onClick={() => {
+            setMode('avatar');
+            void make(800, 1400);
+          }}
+        >
+          세로 (원형)
+        </button>
+        <button
+          data-test="free"
+          className="rounded border px-3 py-1"
+          onClick={() => {
+            setMode('free');
+            void make(1200, 800);
+          }}
+        >
+          자유 비율
+        </button>
       </div>
       {result && <img data-test="result" src={result} className="size-40 rounded border" />}
       <ImageCropDialog
@@ -47,15 +74,20 @@ export function CropPlayground() {
           mode === 'avatar'
             ? { title: '프로필 사진', shape: 'circle', aspect: 1, outputWidth: 512 }
             : {
+                // 사진 올리기 설정 예시
                 title: '사진 자르기',
+                shape: 'rect',
                 aspect: null,
-                outputWidth: 1200,
+                outputWidth: 4096,
+                outputMaxWidth: 4096,
+                quality: 0.92,
                 aspectPresets: [
                   { label: '자유', value: null },
                   { label: '1:1', value: 1 },
                   { label: '4:3', value: 4 / 3 },
                   { label: '16:9', value: 16 / 9 },
-                  { label: '3:1', value: 3 },
+                  { label: '3:4', value: 3 / 4 },
+                  { label: '9:16', value: 9 / 16 },
                 ],
               }
         }

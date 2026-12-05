@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { spring } from '@/lib/motion';
 import { usePeek } from '@/stores/ui';
 import { cn } from '@/lib/cn';
+import { useAnchoredPosition, type AnchorPlacement } from './useAnchoredPosition';
+import { Layer } from './Layer';
 
-type Placement = 'bottom-start' | 'bottom-end' | 'top-start';
+type Placement = AnchorPlacement;
 
 /** 앵커 요소에 붙어 뜨는 메뉴 (바깥 클릭/Esc 로 닫힘, 방향키 이동) */
 export function Menu({
@@ -26,26 +27,7 @@ export function Menu({
   children: ReactNode;
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
-  const [style, setStyle] = useState<React.CSSProperties>({});
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const place = () => {
-      const r = anchor.current?.getBoundingClientRect();
-      if (!r) return;
-      const w = Math.min(width, window.innerWidth - 16);
-      let left = placement === 'bottom-end' ? r.right - w : r.left;
-      left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
-      setStyle(
-        placement === 'top-start'
-          ? { left, bottom: window.innerHeight - r.top + 6, width: w }
-          : { left, top: r.bottom + 6, width: w },
-      );
-    };
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
-  }, [open, anchor, placement, width]);
+  const { style, up, origin } = useAnchoredPosition({ open, anchor, popup: menuRef, placement, width });
 
   useEffect(() => {
     if (!open) return;
@@ -77,28 +59,29 @@ export function Menu({
     };
   }, [open, onClose, anchor]);
 
-  return createPortal(
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          ref={menuRef}
-          role="menu"
-          aria-label={label}
-          className="fixed z-[90] rounded-xl border border-border-strong bg-surface p-1.5 shadow-[0_12px_32px_rgb(0_0_0/0.22)]"
-          style={{ ...style, transformOrigin: placement === 'top-start' ? 'bottom left' : placement === 'bottom-end' ? 'top right' : 'top left' }}
-          initial={{ opacity: 0, scale: 0.96, y: placement === 'top-start' ? 4 : -4 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }}
-          transition={spring.snappy}
-          // 잠깐 보기 사이드바에서 연 메뉴 위로 마우스가 가도 사이드바가 닫히지 않게
-          onPointerEnter={() => usePeek.getState().open && usePeek.getState().show()}
-          onPointerLeave={() => usePeek.getState().open && usePeek.getState().hideSoon()}
-        >
-          {children}
-        </motion.div>
-      )}
-    </AnimatePresence>,
-    document.body,
+  return (
+    <Layer>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            ref={menuRef}
+            role="menu"
+            aria-label={label}
+            className="scroll-thin fixed z-[90] rounded-xl border border-border-strong bg-surface p-1.5 shadow-[0_12px_32px_rgb(0_0_0/0.22)]"
+            style={{ ...style, transformOrigin: origin }}
+            initial={{ opacity: 0, scale: 0.96, y: up ? 4 : -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }}
+            transition={spring.snappy}
+            // 잠깐 보기 사이드바에서 연 메뉴 위로 마우스가 가도 사이드바가 닫히지 않게
+            onPointerEnter={() => usePeek.getState().open && usePeek.getState().show()}
+            onPointerLeave={() => usePeek.getState().open && usePeek.getState().hideSoon()}
+          >
+            {children}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </Layer>
   );
 }
 
@@ -106,6 +89,7 @@ export function MenuItem({
   icon,
   children,
   hint,
+  description,
   danger,
   disabled,
   onSelect,
@@ -113,6 +97,8 @@ export function MenuItem({
   icon?: ReactNode;
   children: ReactNode;
   hint?: ReactNode;
+  /** 이름 아래 한 줄 설명 (있으면 두 줄 항목) */
+  description?: ReactNode;
   danger?: boolean;
   disabled?: boolean;
   onSelect: () => void;
@@ -124,13 +110,31 @@ export function MenuItem({
       disabled={disabled}
       onClick={onSelect}
       className={cn(
-        'flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm outline-none transition-colors duration-150',
+        'flex w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm outline-none transition-colors duration-150',
+        description ? 'py-2' : 'h-9',
         'focus-visible:bg-surface-2 enabled:hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45',
         danger ? 'text-danger' : 'text-text',
       )}
     >
-      {icon && <span className={cn('grid size-4 place-items-center', danger ? 'text-danger' : 'text-text-muted')}>{icon}</span>}
-      <span className="flex-1 truncate">{children}</span>
+      {icon && (
+        <span
+          className={cn(
+            'grid shrink-0 place-items-center',
+            description ? 'size-8 rounded-lg bg-surface-2' : 'size-4',
+            danger ? 'text-danger' : 'text-text-muted',
+          )}
+        >
+          {icon}
+        </span>
+      )}
+      {description ? (
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate">{children}</span>
+          <span className="truncate text-xs text-text-subtle">{description}</span>
+        </span>
+      ) : (
+        <span className="flex-1 truncate">{children}</span>
+      )}
       <AnimatePresence initial={false}>
         {hint && (
           <motion.span

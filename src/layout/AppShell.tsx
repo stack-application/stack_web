@@ -1,10 +1,14 @@
-import { AnimatePresence, LayoutGroup, motion, type Variants } from 'motion/react';
+import { AnimatePresence, motion, type Variants } from 'motion/react';
+import { ScrollArea } from '@/components/ui/ScrollArea';
 import { useEffect, useRef } from 'react';
-import { useLocation, useMatch, useNavigate, useOutlet } from 'react-router';
+import { useLocation, useMatch, useOutlet } from 'react-router';
 import { ConsentScreen, needsConsent } from '@/features/auth/ConsentScreen';
 import { DeletionPendingScreen } from '@/features/auth/DeletionPendingScreen';
 import { useAuth } from '@/features/auth/session';
 import { useMe, useMeRealtime } from '@/features/auth/useMe';
+import { SearchPalette, useSearchPalette } from '@/features/search/SearchPalette';
+import { useMyStacksRealtime } from '@/features/stacks/queries';
+import { useNotificationsRealtime, usePushOpen } from '@/features/notifications/hooks';
 import { useHotkey } from '@/hooks/useHotkey';
 import { useIsDesktop, useIsPhone } from '@/hooks/useMediaQuery';
 import { spring } from '@/lib/motion';
@@ -15,7 +19,8 @@ import { IntroReveal } from './IntroReveal';
 import { DockedSidebar, FlyoutSidebar, PeekSidebar } from './DesktopSidebar';
 import { MobileDrawer } from './MobileDrawer';
 import { PageTransition } from './PageTransition';
-import { StackHeader, TopBar } from './TopBar';
+import { StackPickNavigator } from './sidebar/StackPanel';
+import { FocusHeader, SidebarExpandButton, StackTopBar, TopBar } from './TopBar';
 
 /**
  * 일반 ↔ Stack 전환. custom = 방향 (1: Stack 으로 들어감, -1: 나옴, 0: Stack 끼리 이동)
@@ -35,40 +40,40 @@ const headerVariants: Variants = {
 
 /**
  * 앱 공통 틀.
- * - 일반 화면: 왼쪽 사이드바 + 상단 바 + 페이지
- * - Stack 안: 사이드바는 통째로 숨기고, 얇은 헤더 + Stack 화면만
+ * - 일반 화면: 왼쪽 사이드바 + 페이지 (상단 바는 휴대폰만)
+ * - Stack 안: 같은 사이드바(내용은 Stack 메뉴) + Stack 화면. 휴대폰은 Stack 상단 바(나가기 · 이름 · 글 검색)
+ * - Stack 만들기: 사이드바 없이 얇은 헤더만
  */
 export function AppShell() {
   const isDesktop = useIsDesktop();
   const isPhone = useIsPhone();
   const { pathname } = useLocation();
   const stackSlug = useMatch('/s/:stackSlug/*')?.params.stackSlug;
-  const inStack = !!stackSlug;
+  // 집중 화면: Stack 안 · Stack 만들기 → 사이드바·바텀 내비 없이 얇은 헤더만
+  const focusTitle = pathname === '/new' ? 'Stack 만들기' : null;
+  const inStack = !!stackSlug || !!focusTitle;
 
   const collapsed = useSidebar((s) => s.collapsed);
   const toggleCollapsed = useSidebar((s) => s.toggleCollapsed);
   const hidePeek = usePeek((s) => s.hide);
   const drawer = useDrawer();
   const setLastAppPath = useLastAppPath((s) => s.set);
-  const navigate = useNavigate();
   const outlet = useOutlet();
   const me = useMe();
 
   // 전환 방향: 화면 구역(일반 / 각 Stack)이 바뀔 때만 정하고, 전환이 끝날 때까지 유지
-  const area = stackSlug ? `stack:${stackSlug}` : 'app';
-  // 들어온 곳의 사이드바와 같은 layoutId 공간을 써야 Stack 아이콘이 이어서 날아간다.
-  // 떠 있던 사이드바는 이동하자마자 닫히므로, 구역이 바뀌는 순간의 값으로 고정한다.
-  const peekOpen = usePeek((s) => s.open);
-  const currentScope = isPhone ? 'drawer' : isDesktop ? (collapsed ? 'peek' : 'docked') : peekOpen ? 'flyout' : 'docked';
-  const transition = useRef({ area, inStack, direction: 0, scope: currentScope });
+  const area = stackSlug ? `stack:${stackSlug}` : focusTitle ? `focus:${pathname}` : 'app';
+  const transition = useRef({ area, inStack, direction: 0 });
   if (transition.current.area !== area) {
     const from = transition.current.inStack;
-    transition.current = { area, inStack, direction: from === inStack ? 0 : inStack ? 1 : -1, scope: currentScope };
+    transition.current = { area, inStack, direction: from === inStack ? 0 : inStack ? 1 : -1 };
   }
   const direction = transition.current.direction;
-  const layoutScope = transition.current.scope;
 
   useMeRealtime();
+  useMyStacksRealtime();
+  useNotificationsRealtime();
+  usePushOpen();
 
   // 로그인/첫 동의 직후 한 번: 실제 화면이 처음 그려질 때 펼침 연출
   const introPending = useIntro((s) => s.pending);
@@ -96,10 +101,11 @@ export function AppShell() {
         toggleCollapsed();
       } else if (isPhone) drawer.setOpen(!drawer.open);
     },
-    { enabled: !inStack },
+    { enabled: !focusTitle },
   );
   // Ctrl(⌘) + K : 검색
-  useHotkey('KeyK', () => navigate('/search'), { enabled: !inStack });
+  // Ctrl(⌘) + K : 검색 팝업 (어디서든)
+  useHotkey('KeyK', () => useSearchPalette.getState().setOpen(!useSearchPalette.getState().open));
 
   // 탈퇴 대기 중인 계정: 앱 대신 복구 화면만
   if (me.data?.deletionScheduledFor) return <DeletionPendingScreen me={me.data} />;
@@ -115,47 +121,44 @@ export function AppShell() {
       >
         본문으로 건너뛰기
       </a>
+      {/* Stack 안에서도 같은 사이드바 (내용만 Stack 메뉴로). Stack 만들기 같은 집중 화면에서만 숨김 */}
       {isPhone ? (
         // 휴대폰: 바텀 내비게이션 + (Stack 탭으로 여는) 서랍
-        !inStack && <MobileDrawer />
+        !focusTitle && <MobileDrawer />
       ) : isDesktop ? (
         <>
-          <DockedSidebar hidden={inStack} />
-          {collapsed && !inStack && <PeekSidebar />}
+          <DockedSidebar hidden={!!focusTitle} />
+          {collapsed && !focusTitle && <PeekSidebar />}
         </>
       ) : (
         // 태블릿: 얇은 사이드바 고정 + 옆에 띄워 보는 전체 사이드바
         <>
-          <DockedSidebar hidden={inStack} forceSlim />
-          {!inStack && <FlyoutSidebar />}
+          <DockedSidebar hidden={!!focusTitle} forceSlim />
+          {!focusTitle && <FlyoutSidebar />}
         </>
       )}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <motion.div
-          className="relative shrink-0"
-        >
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <motion.div className="relative shrink-0">
+          {/* 헤더는 휴대폰 · 집중 화면만 (데스크톱 · 태블릿은 사이드바가 이름 · 나가기 · 검색을 맡음) */}
           <AnimatePresence mode="popLayout" initial={false} custom={direction}>
-            <motion.div
-              key={stackSlug ? 'stack' : 'app'}
-              custom={direction}
-              variants={headerVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={spring.smooth}
-            >
-              {stackSlug ? (
-                <LayoutGroup id={layoutScope}>
-                  <StackHeader slug={stackSlug} />
-                </LayoutGroup>
-              ) : (
-                <TopBar />
-              )}
-            </motion.div>
+            {(isPhone || !!focusTitle) && (
+              <motion.div
+                key={focusTitle ? 'focus' : stackSlug ? `stack:${stackSlug}` : 'app'}
+                custom={direction}
+                variants={headerVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                transition={spring.smooth}
+              >
+                {focusTitle ? <FocusHeader title={focusTitle} /> : stackSlug ? <StackTopBar /> : <TopBar />}
+              </motion.div>
+            )}
           </AnimatePresence>
         </motion.div>
-        <motion.main
-          id="main" tabIndex={-1} className="scroll-thin relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto outline-none">
+        <SidebarExpandButton hidden={!!focusTitle} />
+        {/* 본문 스크롤: 막대가 자리를 차지하지 않음 (스크롤이 생기거나 없어져도 폭이 그대로) */}
+        <ScrollArea as="main" id="main" tabIndex={-1} contain={false} outerClassName="flex-1" className="relative outline-none">
           <AnimatePresence mode="popLayout" initial={false} custom={direction}>
             <motion.div
               key={area}
@@ -165,16 +168,16 @@ export function AppShell() {
               animate="animate"
               exit="exit"
               transition={spring.gentle}
-              className="relative min-h-full origin-top"
+              className="relative flex min-h-full origin-top flex-col"
             >
-              <PageTransition pathname={pathname} axis={isPhone ? 'x' : 'y'}>
+              <PageTransition pathname={pathname.replace(/^(\/s\/[^/]+\/settings)\/.*$/, '$1')} axis={isPhone ? 'x' : 'y'}>
                 {outlet}
               </PageTransition>
             </motion.div>
           </AnimatePresence>
-        </motion.main>
+        </ScrollArea>
         <AnimatePresence initial={false}>
-          {isPhone && !inStack && (
+          {isPhone && !focusTitle && (
             <motion.div
               key="bottom-nav"
               initial={{ y: '100%', opacity: 0 }}
@@ -187,6 +190,8 @@ export function AppShell() {
           )}
         </AnimatePresence>
       </div>
+      <SearchPalette />
+      {stackSlug && <StackPickNavigator />}
     </IntroReveal>
   );
 }
