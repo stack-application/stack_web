@@ -3,7 +3,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/react';
 import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Copy, GripVertical, Plus, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { NodeSelection } from '@tiptap/pm/state';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -30,6 +30,24 @@ function topBlocks(editor: Editor) {
   return list;
 }
 
+/**
+ * 블록 첫 줄의 가운데 (블록 위에서부터의 거리). 글자가 없는 블록(빈 줄 · 사진 · 표 · 상자)은 null → 맨 위에 그대로.
+ * 첫 줄 = 맨 처음 글자 조각과 같은 높이에 걸친 조각들 (이름표처럼 줄을 높이는 것까지)
+ */
+function firstLineCenter(dom: HTMLElement): number | null {
+  const range = document.createRange();
+  range.selectNodeContents(dom);
+  const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+  const first = rects[0];
+  if (!first) return null;
+  const line = rects.filter((r) => r.top < first.bottom - 1);
+  const top = Math.min(...line.map((r) => r.top));
+  const bottom = Math.max(...line.map((r) => r.bottom));
+  // 한 줄이라기엔 너무 큼 (사진 · 표 · 상자) → 맨 위
+  if (bottom - top > 72) return null;
+  return (top + bottom) / 2 - dom.getBoundingClientRect().top;
+}
+
 const lock = (editor: Editor, v: boolean) => editor.view.dispatch(editor.state.tr.setMeta('lockDragHandle', v).setMeta('addToHistory', false));
 
 /**
@@ -43,6 +61,26 @@ export function BlockHandle({ editor }: { editor: Editor }) {
   // 손가락이 기본인 기기(휴대폰 · 태블릿): 마우스 올림이 없으므로 쓰고 있는 블록 옆에 손잡이
   const coarse = useMediaQuery('(pointer: coarse)');
   const hovered = useRef<{ pos: number; node: PMNode } | null>(null);
+  // 손잡이를 블록 맨 위가 아니라 첫 줄 가운데에 (제목 · 이름표처럼 줄이 높아도 글자와 나란히)
+  const position = useMemo(
+    () => ({
+      placement: 'left-start' as const,
+      strategy: 'absolute' as const,
+      middleware: [
+        {
+          name: 'firstLine',
+          fn: ({ x, y, rects }: { x: number; y: number; rects: { floating: { height: number } } }) => {
+            const h = hovered.current;
+            const dom = h ? editor.view.nodeDOM(h.pos) : null;
+            const center = dom instanceof HTMLElement ? firstLineCenter(dom) : null;
+            if (center === null) return { x, y };
+            return { x, y: y + center - rects.floating.height / 2 };
+          },
+        },
+      ],
+    }),
+    [editor],
+  );
   const grip = useRef<HTMLSpanElement>(null);
   const [menu, setMenu] = useState<{ pos: number; node: PMNode } | null>(null);
   const highlight = useRef<Animation | null>(null);
@@ -164,7 +202,7 @@ export function BlockHandle({ editor }: { editor: Editor }) {
       {coarse ? (
         <TouchGrip editor={editor} gripRef={grip} current={hovered} keep={!!menu} onPointerDown={onPointerDown} />
       ) : (
-        <DragHandle editor={editor} onNodeChange={({ node, pos }) => (hovered.current = node && pos >= 0 ? { pos, node } : null)}>
+        <DragHandle editor={editor} computePositionConfig={position} onNodeChange={({ node, pos }) => (hovered.current = node && pos >= 0 ? { pos, node } : null)}>
           <div className="flex items-center gap-0.5 pr-1.5" onDragStart={(e) => e.preventDefault()}>
             <Tooltip label="아래에 블록 넣기" side="top">
               <button
