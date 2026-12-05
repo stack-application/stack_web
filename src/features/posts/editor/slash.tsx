@@ -11,6 +11,7 @@ import {
   Link2,
   MessageSquareWarning,
   MousePointerClick,
+  Paperclip,
   Heading1,
   Heading2,
   Heading3,
@@ -50,6 +51,8 @@ export const insertBlock =
 /** 사진 넣기는 파일 고르기가 필요해서 에디터 쪽에서 연결 */
 /** 에디터마다 따로 (한 화면에 에디터가 여럿일 수 있음 — 댓글 등) */
 export const slashImage = new WeakMap<Editor, () => void>();
+/** 파일 넣기 (고르면 사진은 사진 블록, 나머지는 파일 블록) */
+export const slashFile = new WeakMap<Editor, () => void>();
 
 export const SLASH_ITEMS: SlashItem[] = [
   {
@@ -202,10 +205,23 @@ export const SLASH_ITEMS: SlashItem[] = [
       slashImage.get(e)?.();
     },
   },
+  {
+    id: 'file',
+    label: '파일',
+    desc: '문서 · 압축 · 소리 · 영상, 25MB 까지',
+    icon: Paperclip,
+    keys: 'file attach upload pdf zip 파일 첨부 문서',
+    run: (e, r) => {
+      e.chain().focus().deleteRange(r).run();
+      slashFile.get(e)?.();
+    },
+  },
 ];
 
 /** 댓글 '/' 메뉴: 글 · 목록 · 인용 · 코드 · 사진만 */
 export const COMMENT_SLASH_ITEMS = SLASH_ITEMS.filter((i) => ['p', 'ul', 'ol', 'quote', 'code', 'image'].includes(i.id));
+/** 메시지 '/' 메뉴: 댓글 것 + 파일 */
+export const MESSAGE_SLASH_ITEMS = SLASH_ITEMS.filter((i) => ['p', 'ul', 'ol', 'quote', 'code', 'image', 'file'].includes(i.id));
 
 const matches = (items: SlashItem[], q: string) => {
   const s = q.trim().toLowerCase();

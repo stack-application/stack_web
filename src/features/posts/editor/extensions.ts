@@ -7,7 +7,9 @@ import { Placeholder } from '@tiptap/extensions';
 import type { Extensions, JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { isPostMediaUrl } from '../api';
+import { cleanFileName, isFileUrl } from '../files';
 import { BLOCK_EXTENSIONS } from './blocks';
+import { FileBlock } from './blocks/FileBlock';
 import { calloutIcon, calloutTone } from './blocks/Callout';
 import { isAlign, isBgColor, isTextColor } from './colors';
 import { isSafeHref } from './safe';
@@ -27,9 +29,11 @@ const imageExt = () => Image.configure({ inline: false, allowBase64: false, HTML
 
 /** 댓글에서 쓰는 것만 (블록 · 글자 모양). 보기 전에 이 밖의 것은 뺌 */
 export const COMMENT_NODES = new Set(['doc', 'paragraph', 'text', 'hardBreak', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'codeBlock', 'image']);
+/** 메시지: 댓글 틀 + 파일 (댓글에는 파일 없음) */
+export const MESSAGE_NODES = new Set([...COMMENT_NODES, 'file']);
 export const COMMENT_MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'link']);
 
-/** 댓글 에디터 · 보기: 글보다 단출하게 (글 · 목록 · 인용 · 코드 · 사진 · 기본 서식 · 링크) */
+/** 댓글 · 메시지 에디터 · 보기: 글보다 단출하게 (글 · 목록 · 인용 · 코드 · 사진 · 기본 서식 · 링크, 메시지는 파일도 — 어느 것을 남길지는 sanitizeDoc 이 거름) */
 export function commentExtensions({ editable, placeholder = '' }: { editable: boolean; placeholder?: string }): Extensions {
   return [
     StarterKit.configure({
@@ -42,6 +46,7 @@ export function commentExtensions({ editable, placeholder = '' }: { editable: bo
       trailingNode: editable ? {} : false,
     }),
     imageExt(),
+    FileBlock,
     ...(editable ? [Placeholder.configure({ placeholder, showOnlyWhenEditable: true, includeChildren: false })] : []),
   ];
 }
@@ -105,6 +110,19 @@ export function sanitizeDoc(doc: JSONContent, only?: { nodes: Set<string>; marks
     if (only && n.type && !only.nodes.has(n.type)) return null;
     if (only && n.marks) n = { ...n, marks: n.marks.filter((m) => only.marks.has(m.type)) };
     if (n.type === 'image' && !isPostMediaUrl(n.attrs?.src)) return null;
+    // 파일: 우리 저장소 주소만, 이름 · 크기는 알맞은 값만
+    if (n.type === 'file') {
+      if (!isFileUrl(n.attrs?.src)) return null;
+      const size = n.attrs?.size;
+      return {
+        type: 'file',
+        attrs: {
+          src: n.attrs!.src,
+          name: cleanFileName(typeof n.attrs?.name === 'string' ? n.attrs.name : ''),
+          size: typeof size === 'number' && Number.isInteger(size) && size >= 0 && size <= 1e10 ? size : 0,
+        },
+      };
+    }
     // 사진 크기: 자리를 미리 잡는 데만 씀 (속성으로 들어가므로 알맞은 숫자만)
     if (n.type === 'image' && n.attrs) {
       const size = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= 10000 ? v : null);
@@ -182,6 +200,8 @@ export function summarize(doc: JSONContent) {
   let hasImage = false;
   const walk = (n: JSONContent) => {
     if (n.type === 'image') hasImage = true;
+    // 파일만 올려도 비지 않게 · 목록 미리보기 · 기기 알림에서 무슨 파일인지 보이게
+    if (n.type === 'file' && typeof n.attrs?.name === 'string') text += ` [파일] ${n.attrs.name} `;
     if (n.type === 'text' && n.text) text += n.text;
     n.content?.forEach(walk);
     if (n.type && n.type !== 'text' && n.type !== 'doc') text += ' ';

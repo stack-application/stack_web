@@ -1,11 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowUpDown, Ban, Check, Flag, LogIn, MessageCircle, MoreVertical, Search, SendHorizontal, Trash2, UserRound, X } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowUpDown, Ban, Check, Flag, LogIn, MessageCircle, MoreVertical, Paperclip, Search, Trash2, UserRound, X } from 'lucide-react';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { ReportDialog } from '@/features/reports/ReportDialog';
 import type { ReportTarget } from '@/features/reports/api';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { JSONContent } from '@tiptap/react';
+import type { Editor, JSONContent } from '@tiptap/react';
+import { slashFile } from '@/features/posts/editor/slash';
+import { uploadMessageFile } from '@/features/posts/files';
 import { PostEditor } from '@/features/posts/editor/PostEditor';
 import { PostContent } from '@/features/posts/PostContent';
 import { dropAutoTrailing, summarize } from '@/features/posts/editor/extensions';
@@ -500,6 +502,7 @@ function Composer({ disabled, me, onSend }: { disabled: boolean; me: string; onS
   const [empty, setEmpty] = useState(true);
   const [busy, setBusy] = useState(false);
   const [round, setRound] = useState(0);
+  const editor = useRef<Editor | null>(null);
   const send = async () => {
     if (busy || disabled || isEmptyDoc(doc.current)) return;
     const content = trimTrailing(dropAutoTrailing(doc.current));
@@ -526,42 +529,61 @@ function Composer({ disabled, me, onSend }: { disabled: boolean; me: string; onS
   // 실패했을 때 다시 넣을 내용
   const [restore, setRestore] = useState<JSONContent | null>(null);
   return (
-    <div className="shrink-0 border-t border-border px-3 py-3 lg:px-5">
-      {disabled ? (
-        <p className="py-2 text-center text-[13px] text-text-subtle">차단한 사람이에요. 차단을 풀면 메시지를 보낼 수 있어요.</p>
-      ) : (
-        <div data-editor-box className="flex cursor-text items-end gap-2 rounded-2xl border border-border-strong bg-bg py-1.5 pr-1.5 pl-3.5 transition-colors focus-within:border-accent">
-          <ScrollArea outerClassName="min-w-0 flex-1 max-h-[180px]" className="py-1.5 [&_.post-content]:text-[14.5px]">
-            <PostEditor
-              key={round}
-              variant="comment"
-              stackId=""
-              uid={me}
-              initial={restore ?? EMPTY}
-              placeholder="메시지 쓰기 ('/' 로 사진 · 목록)"
-              autoFocus={round > 0}
-              enterSubmits
-              upload={(f) => uploadMessageImage(me, f)}
-              onSubmit={() => void send()}
-              onChange={(d) => {
-                doc.current = d;
-                setEmpty(isEmptyDoc(d));
-              }}
-            />
-          </ScrollArea>
-          <motion.button
-            type="button"
-            aria-label="보내기"
-            disabled={empty || busy}
-            onClick={() => void send()}
-            whileTap={{ scale: 0.92 }}
-            transition={spring.snappy}
-            className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-on-accent transition-opacity disabled:opacity-40"
+    // 구분선 없이 아래에 떠 있는 한 줄 칸: [사진] 글 [보내기]. 칸 높이 44 = 버튼 32 + 위아래 6
+    <div className="shrink-0 px-3 pt-1 pb-3 lg:px-5 lg:pb-4">
+      <Swap id={disabled ? 'off' : 'on'}>
+        {disabled ? (
+          <p className="rounded-[22px] bg-surface py-3 text-center text-[13px] text-text-subtle">차단한 사람이에요. 차단을 풀면 메시지를 보낼 수 있어요.</p>
+        ) : (
+          <div
+            data-editor-box
+            className="flex cursor-text items-end gap-1 rounded-[22px] border border-border bg-surface p-1.5 transition-colors duration-150 focus-within:border-border-strong"
           >
-            <SendHorizontal className="size-4" />
-          </motion.button>
-        </div>
-      )}
+            {/* 첨부: 사진은 사진으로, 문서 · 압축 · 소리 · 영상은 파일로 */}
+            <Tooltip label="사진 · 파일 첨부" side="top">
+              <IconButton aria-label="사진 · 파일 첨부" onClick={() => editor.current && slashFile.get(editor.current)?.()} className="size-8 shrink-0 rounded-full text-text-subtle hover:text-text">
+                <Paperclip className="size-[18px]" />
+              </IconButton>
+            </Tooltip>
+            <ScrollArea outerClassName="min-w-0 flex-1 max-h-[180px]" className="px-1 py-1 [&_.post-content]:text-[14.5px] [&_.post-content]:leading-6">
+              <PostEditor
+                key={round}
+                variant="comment"
+                stackId=""
+                uid={me}
+                initial={restore ?? EMPTY}
+                placeholder="메시지 보내기"
+                autoFocus={round > 0}
+                enterSubmits
+                upload={(f) => uploadMessageImage(me, f)}
+                uploadFile={(f) => uploadMessageFile(me, f)}
+                files
+                onReady={(e) => (editor.current = e)}
+                onSubmit={() => void send()}
+                onChange={(d) => {
+                  doc.current = d;
+                  setEmpty(isEmptyDoc(d));
+                }}
+              />
+            </ScrollArea>
+            {/* 쓸 게 있으면 포인트 색, 비었으면 옅게 (흐리게 비치는 포인트 색 대신) */}
+            <motion.button
+              type="button"
+              aria-label="보내기"
+              disabled={empty || busy}
+              onClick={() => void send()}
+              whileTap={{ scale: 0.9 }}
+              transition={spring.snappy}
+              className={cn(
+                'grid size-8 shrink-0 place-items-center rounded-full transition-colors duration-150',
+                empty ? 'bg-surface-2 text-text-subtle' : 'bg-accent text-on-accent hover:bg-accent-hover',
+              )}
+            >
+              <ArrowUp className="size-4" strokeWidth={2.4} />
+            </motion.button>
+          </div>
+        )}
+      </Swap>
     </div>
   );
 }
@@ -570,7 +592,7 @@ function Composer({ disabled, me, onSend }: { disabled: boolean; me: string; onS
 function MessageContent({ doc }: { doc: JSONContent }) {
   return (
     <div className="message-content">
-      <PostContent doc={doc} variant="comment" />
+      <PostContent doc={doc} variant="comment" files />
     </div>
   );
 }

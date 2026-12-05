@@ -12,11 +12,12 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 import { uploadPostImage } from '../api';
+import { FILE_ACCEPT, isImageFile, uploadPostFile, type FileAttrs } from '../files';
 import { BlockHandle } from './BlockHandle';
 import { BlockContext, useBlockCtx } from './blocks/context';
 import { bgColor, COLOR_NAME, isBgColor, isTextColor, PALETTE, textColor } from './colors';
-import { baseExtensions, COMMENT_MARKS, COMMENT_NODES, commentExtensions, dropAutoTrailing, isSafeHref, sanitizeDoc } from './extensions';
-import { COMMENT_SLASH_ITEMS, SlashCommand, slashImage, SlashMenu, type SlashItem } from './slash';
+import { baseExtensions, COMMENT_MARKS, COMMENT_NODES, commentExtensions, MESSAGE_NODES, dropAutoTrailing, isSafeHref, sanitizeDoc } from './extensions';
+import { COMMENT_SLASH_ITEMS, MESSAGE_SLASH_ITEMS, SlashCommand, slashFile, slashImage, SlashMenu, type SlashItem } from './slash';
 import { TableMenu } from './TableMenu';
 
 /**
@@ -38,6 +39,8 @@ export function PostEditor({
   onSubmit,
   autoFocus = false,
   upload: uploadImage,
+  uploadFile,
+  files,
   enterSubmits = false,
 }: {
   stackId: string;
@@ -56,15 +59,21 @@ export function PostEditor({
   autoFocus?: boolean;
   /** 사진 올리는 방법 (기본: 이 Stack 의 글 사진). 메시지처럼 Stack 이 없는 곳에서 바꿔 끼움 */
   upload?: (file: File) => Promise<{ src: string; width: number; height: number }>;
+  /** 파일 올리는 방법 (기본: 이 Stack 의 글 파일). 메시지에서 바꿔 끼움 */
+  uploadFile?: (file: File) => Promise<FileAttrs>;
+  /** 파일 블록 (기본: 글 · 홈은 켬, 댓글은 끔. 메시지는 켬) */
+  files?: boolean;
   /** 채팅처럼 Enter 로 보내기 (Shift+Enter 줄바꿈, 목록 · 코드 블록 안에서는 원래대로) */
   enterSubmits?: boolean;
 }) {
   const comment = variant === 'comment';
+  const allowFiles = files ?? !comment;
   const submitRef = useRef(onSubmit);
   submitRef.current = onSubmit;
   const enterSubmitsRef = useRef(enterSubmits);
   enterSubmitsRef.current = enterSubmits;
   const fileRef = useRef<HTMLInputElement>(null);
+  const attachRef = useRef<HTMLInputElement>(null);
   // 블록(배너 사진 올리기 등)이 쓰는 정보. 홈처럼 위에서 주소(slug)를 주면 그대로
   const parent = useBlockCtx();
   const ctx = { stackId, uid, slug: parent?.slug ?? '' };
@@ -72,16 +81,20 @@ export function PostEditor({
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
 
+  /** 올리기: 사진은 사진 블록, 나머지(문서 · 압축 · 소리 · 영상)는 파일 블록 */
   const upload = async (editor: Editor, files: File[], at?: number) => {
-    const images = files.filter((f) => f.type.startsWith('image/'));
-    if (!images.length) return false;
-    setUploading((n) => n + images.length);
-    for (const f of images) {
+    if (!files.length) return false;
+    setUploading((n) => n + files.length);
+    for (const f of files) {
       try {
-        // 크기도 같이 저장: 보는 쪽에서 사진을 받기 전에 자리를 비율대로 잡아 둠 (불러오며 아래 글이 밀리지 않게)
-        const { src, width, height } = await (uploadImage ? uploadImage(f) : uploadPostImage(stackId, uid, f));
+        // 파일 블록이 없는 곳(댓글)은 사진만
+        if (!isImageFile(f) && !allowFiles) throw new Error('여기에는 사진만 올릴 수 있어요.');
+        const block = isImageFile(f)
+          ? // 크기도 같이 저장: 보는 쪽에서 사진을 받기 전에 자리를 비율대로 잡아 둠 (불러오며 아래 글이 밀리지 않게)
+            { type: 'image', attrs: await (uploadImage ? uploadImage(f) : uploadPostImage(stackId, uid, f)) }
+          : { type: 'file', attrs: await (uploadFile ? uploadFile(f) : uploadPostFile(stackId, uid, f)) };
         const chain = editor.chain().focus();
-        (at !== undefined ? chain.insertContentAt(at, { type: 'image', attrs: { src, width, height } }) : chain.setImage({ src, width, height })).run();
+        (at !== undefined ? chain.insertContentAt(at, block) : chain.insertContent(block)).run();
       } catch (e) {
         toast((e as Error).message, 'danger');
       } finally {
@@ -93,10 +106,10 @@ export function PostEditor({
 
   const editor = useEditor({
     extensions: comment
-      ? [...commentExtensions({ editable: true, placeholder }), SlashCommand.configure({ items: slashItems ?? COMMENT_SLASH_ITEMS })]
+      ? [...commentExtensions({ editable: true, placeholder }), SlashCommand.configure({ items: slashItems ?? (allowFiles ? MESSAGE_SLASH_ITEMS : COMMENT_SLASH_ITEMS) })]
       : [...baseExtensions({ editable: true, extra: extensions }), slashItems ? SlashCommand.configure({ items: slashItems }) : SlashCommand],
     // 저장된 내용도 정해진 모양만 (색 · 정렬 · 주소, 댓글은 댓글에서 쓰는 것만)
-    content: sanitizeDoc(initial, comment ? { nodes: COMMENT_NODES, marks: COMMENT_MARKS } : undefined),
+    content: sanitizeDoc(initial, comment ? { nodes: allowFiles ? MESSAGE_NODES : COMMENT_NODES, marks: COMMENT_MARKS } : undefined),
     immediatelyRender: true,
     autofocus: autoFocus ? 'end' : false,
     editorProps: {
@@ -134,14 +147,14 @@ export function PostEditor({
       },
       handlePaste: (_view, event) => {
         const files = [...(event.clipboardData?.files ?? [])];
-        if (!files.some((f) => f.type.startsWith('image/')) || !editorRef.current) return false;
+        if (!files.length || !editorRef.current) return false;
         void upload(editorRef.current, files);
         return true;
       },
       handleDrop: (view, event, _slice, moved) => {
         if (moved) return false;
         const files = [...(event.dataTransfer?.files ?? [])];
-        if (!files.some((f) => f.type.startsWith('image/')) || !editorRef.current) return false;
+        if (!files.length || !editorRef.current) return false;
         const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
         event.preventDefault();
         void upload(editorRef.current, files, pos);
@@ -174,8 +187,11 @@ export function PostEditor({
     onReady?.(editor);
     // '/' 사진 → 파일 고르기
     slashImage.set(editor, () => fileRef.current?.click());
+    // '/' 파일 · 바깥의 첨부 버튼(메시지) → 아무 파일 고르기
+    if (allowFiles) slashFile.set(editor, () => attachRef.current?.click());
     return () => {
       slashImage.delete(editor);
+      slashFile.delete(editor);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
@@ -204,7 +220,20 @@ export function PostEditor({
           }}
         />
 
-        {/* 사진 올리는 중 */}
+        <input
+          ref={attachRef}
+          type="file"
+          accept={`${FILE_ACCEPT},${IMAGE_ACCEPT}`}
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])];
+            e.target.value = '';
+            if (files.length) void upload(editor, files);
+          }}
+        />
+
+        {/* 사진 · 파일 올리는 중 */}
         <AnimatePresence>
           {uploading > 0 && (
             <motion.div
@@ -215,7 +244,7 @@ export function PostEditor({
               className="mt-3 inline-flex items-center gap-2 rounded-full bg-surface-2 px-3 py-1.5 text-[12px] text-text-muted"
             >
               <span className="size-3 animate-spin rounded-full border-2 border-text-subtle border-t-transparent" />
-              사진 {uploading}장 올리는 중
+              {uploading}개 올리는 중
             </motion.div>
           )}
         </AnimatePresence>

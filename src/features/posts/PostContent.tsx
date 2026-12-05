@@ -2,15 +2,29 @@ import type { Extensions, JSONContent } from '@tiptap/react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Lightbox, type LightboxImage } from '@/components/image/Lightbox';
-import { baseExtensions, COMMENT_MARKS, COMMENT_NODES, commentExtensions, dropAutoTrailing, sanitizeDoc } from './editor/extensions';
+import { baseExtensions, COMMENT_MARKS, COMMENT_NODES, commentExtensions, dropAutoTrailing, MESSAGE_NODES, sanitizeDoc } from './editor/extensions';
 
 /**
  * 글 내용 보기 (쓰기와 같은 틀 · 우리 저장소 사진 · 허용한 링크만 · 쓴 그대로, 에디터가 스스로 붙인 끝 빈 줄만 빼고).
  * 사진을 누르면 크게 보기 (이 글의 사진끼리 넘겨 봄)
  */
-export function PostContent({ doc, extensions, variant = 'post' }: { doc: JSONContent; extensions?: Extensions; variant?: 'post' | 'comment' }) {
+export function PostContent({
+  doc,
+  extensions,
+  variant = 'post',
+  files = false,
+}: {
+  doc: JSONContent;
+  extensions?: Extensions;
+  variant?: 'post' | 'comment';
+  /** comment 틀에서 파일 블록도 보여 줌 (메시지) */
+  files?: boolean;
+}) {
   const comment = variant === 'comment';
-  const safe = useMemo(() => dropAutoTrailing(sanitizeDoc(doc, comment ? { nodes: COMMENT_NODES, marks: COMMENT_MARKS } : undefined)), [doc, comment]);
+  const safe = useMemo(
+    () => dropAutoTrailing(sanitizeDoc(doc, comment ? { nodes: files ? MESSAGE_NODES : COMMENT_NODES, marks: COMMENT_MARKS } : undefined)),
+    [doc, comment, files],
+  );
   const editor = useEditor({
     extensions: comment ? commentExtensions({ editable: false }) : baseExtensions({ editable: false, extra: extensions }),
     content: safe,

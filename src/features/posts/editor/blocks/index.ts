@@ -2,6 +2,7 @@ import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-detai
 import type { Extensions } from '@tiptap/react';
 import { Banner } from './Banner';
 import { Callout } from './Callout';
+import { FileBlock } from './FileBlock';
 import { LinkButton } from './LinkButton';
 import { LinkCard } from './LinkCard';
 import { TABLE_EXTENSIONS } from './Table';
@@ -36,10 +37,11 @@ function animateToggle(e: Event) {
 }
 if (typeof document !== 'undefined') document.addEventListener('toggleDetailsContent', animateToggle, true);
 
-/** 글 · 홈 어디서나 쓰는 블록: 표 · 링크 · 콜아웃 · 토글 · 배너 · 버튼 */
+/** 글 · 홈 어디서나 쓰는 블록: 표 · 링크 · 파일 · 콜아웃 · 토글 · 배너 · 버튼 */
 export const BLOCK_EXTENSIONS: Extensions = [
   ...TABLE_EXTENSIONS,
   LinkCard,
+  FileBlock,
   Callout,
   Banner,
   LinkButton,
