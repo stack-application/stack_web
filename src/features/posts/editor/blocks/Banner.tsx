@@ -103,6 +103,8 @@ const mod = (a: number, n: number) => ((a % n) + n) % n;
 function Carousel({ slides, ratio, linked }: { slides: Slide[]; ratio: Ratio; linked: boolean }) {
   const n = slides.length;
   const [pos, setPos] = useState(0);
+  const posRef = useRef(pos);
+  posRef.current = pos;
   const [paused, setPaused] = useState(false);
   const x = useMotionValue(0);
   const trackX = useTransform(x, (v) => `${-v * 100}%`);
@@ -113,7 +115,10 @@ function Carousel({ slides, ratio, linked }: { slides: Slide[]; ratio: Ratio; li
     setRange((r) => (r[0] === lo && r[1] === hi ? r : [lo, hi]));
   });
   const anim = useRef<ReturnType<typeof animate> | null>(null);
+  // 손이 닿아 있는 동안은 넘기기를 시작하지 않음 (끄는 위치와 다투지 않게, 떼면 정한 자리로)
+  const held = useRef(false);
   const go = (to: number) => {
+    if (held.current) return;
     anim.current?.stop();
     anim.current = animate(x, to, spring.smooth);
   };
@@ -129,6 +134,8 @@ function Carousel({ slides, ratio, linked }: { slides: Slide[]; ratio: Ratio; li
   const dragged = useRef(false);
   const [dragging, setDragging] = useState(false);
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    // 새로 누르면 '방금 끌었음' 은 지움 (손가락으로 끈 뒤에는 누르기가 오지 않아 남아 있다가 다음 누르기를 막던 것)
+    dragged.current = false;
     if (n < 2 || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if ((e.target as HTMLElement).closest('button')) return;
     const el = box.current;
@@ -136,13 +143,15 @@ function Carousel({ slides, ratio, linked }: { slides: Slide[]; ratio: Ratio; li
     const width = el.getBoundingClientRect().width || 1;
     const sx = e.clientX;
     const sy = e.clientY;
+    // 넘어가는 중에 잡으면 그 자리에서 멈춰 잡음 (손을 대는 순간의 위치에서 이어서 끔 → 튀지 않음)
+    const wasMoving = !!anim.current && x.isAnimating();
+    anim.current?.stop();
+    held.current = true;
     const start = x.get();
-    const base = Math.round(start);
     let moving = false;
     let lastX = sx;
     let lastT = performance.now();
     let vx = 0;
-    dragged.current = false;
     const move = (ev: PointerEvent) => {
       const dx = ev.clientX - sx;
       if (!moving) {
@@ -151,7 +160,6 @@ function Carousel({ slides, ratio, linked }: { slides: Slide[]; ratio: Ratio; li
         moving = true;
         dragged.current = true;
         setDragging(true);
-        anim.current?.stop();
         el.setPointerCapture?.(ev.pointerId);
       }
       const now = performance.now();
@@ -164,13 +172,21 @@ function Carousel({ slides, ratio, linked }: { slides: Slide[]; ratio: Ratio; li
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
-      if (!moving) return;
+      held.current = false;
+      // 끌지 않고 뗌(누르기 · 세로 스크롤): 멈췄던(또는 그 사이 바뀐) 자리로 이어서
+      if (!moving) {
+        if (wasMoving || Math.abs(x.get() - posRef.current) > 0.001) go(posRef.current);
+        return;
+      }
       setDragging(false);
-      const dx = lastX - sx;
+      // 마우스로 끈 뒤 바로 따라오는 누르기만 막고 지움
+      window.setTimeout(() => (dragged.current = false), 0);
+      // 놓은 자리에서 정함: 빠르게 튕겼거나 많이 밀었으면 그 방향의 다음 사진, 아니면 가장 가까운 사진
+      const p = x.get();
       const flick = Math.abs(vx) > 0.45;
-      const far = Math.abs(dx) > width * 0.2;
-      const to = flick || far ? base + (dx < 0 ? 1 : -1) : base;
-      if (to === pos) go(to);
+      const dir = flick ? (vx < 0 ? 1 : -1) : p - start > 0.2 ? 1 : p - start < -0.2 ? -1 : 0;
+      const to = dir > 0 ? Math.floor(p) + 1 : dir < 0 ? Math.ceil(p) - 1 : Math.round(p);
+      if (to === posRef.current) go(to);
       setPos(to);
     };
     window.addEventListener('pointermove', move);
