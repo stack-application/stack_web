@@ -4,6 +4,7 @@ import { useUserId } from '@/features/auth/session';
 import { LIST_COLUMNS, togglePostLike, toItem, type PostListItem, type Row } from '@/features/posts/api';
 import type { Prefix } from '@/features/stacks/boards/api';
 import { supabase } from '@/lib/supabase';
+import { bookmarksKey } from '@/features/bookmarks/api';
 
 export interface FeedItem extends PostListItem {
   stackId: string;
@@ -68,10 +69,15 @@ export function useFeed(stackIds: string[], only: string | null, sort: FeedSort)
 
 /** 피드 카드의 좋아요: 바로 바꿔 보여 주고 서버 값으로 맞춤 (실패하면 되돌림) */
 export async function toggleFeedLike(qc: ReturnType<typeof useQueryClient>, p: FeedItem) {
-  const patch = (liked: boolean, likes: number) =>
+  const patch = (liked: boolean, likes: number) => {
     qc.setQueriesData<InfiniteData<FeedItem[]>>({ queryKey: feedKey }, (d) =>
       d ? { ...d, pages: d.pages.map((page) => page.map((x) => (x.id === p.id ? { ...x, liked, likes } : x))) } : d,
     );
+    // 저장한 글 목록의 같은 카드도
+    qc.setQueriesData<InfiniteData<{ items: FeedItem[]; size: number }>>({ queryKey: [...bookmarksKey, 'list'] }, (d) =>
+      d ? { ...d, pages: d.pages.map((page) => ({ ...page, items: page.items.map((x) => (x.id === p.id ? { ...x, liked, likes } : x)) })) } : d,
+    );
+  };
   patch(!p.liked, Math.max(0, p.likes + (p.liked ? -1 : 1)));
   try {
     const r = await togglePostLike(p.id);

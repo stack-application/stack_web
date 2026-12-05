@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { Bell, ChevronsRight, Clock3, Compass, MessageCircle, Newspaper, Plus, Search, ShieldCheck } from 'lucide-react';
+import { Bell, Bookmark, ChevronsRight, Clock3, Compass, MessageCircle, Newspaper, Plus, Search, ShieldCheck } from 'lucide-react';
+import { useAuth } from '@/features/auth/session';
 import { useContext, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { StackAvatar } from '@/components/StackAvatar';
@@ -32,6 +33,7 @@ export function SlimSidebar({ canExpand }: { canExpand: boolean }) {
   const unreadNotes = useUnreadCount().data ?? 0;
   const unreadMessages = useUnreadMessages().data ?? 0;
   const isAdmin = !!useIsSiteAdmin().data;
+  const uid = useAuth((s) => s.session?.user.id);
   const { slug: stackSlug, stack } = useCurrentStack();
   const { data: stacks } = useMyStacks();
   const shareIcons = useContext(StackIconShare);
@@ -87,6 +89,11 @@ export function SlimSidebar({ canExpand }: { canExpand: boolean }) {
                   <SlimItem to="/explore" label="Stack 탐색" active={pathname.startsWith('/explore')}>
                     <Compass className="size-[18px]" />
                   </SlimItem>
+                  {uid && (
+                    <SlimItem to="/saved" label="저장한 글" active={pathname === '/saved'}>
+                      <Bookmark className="size-[18px]" />
+                    </SlimItem>
+                  )}
                   {isAdmin && (
                     <SlimItem to="/admin" label="운영" active={pathname.startsWith('/admin')}>
                       <ShieldCheck className="size-[18px]" />

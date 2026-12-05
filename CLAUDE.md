@@ -95,6 +95,13 @@
 - 투표 블록 `poll` (`blocks/Poll.tsx`): 질문 · 선택지는 글 내용 attrs, 고른 것 `stack_poll_votes`(나만 보임) · 개수 `stack_poll_counts`('*' = 참여 인원, 실시간). 투표는 `vote_poll` 로만. 글쓰기 '/' 메뉴에만 (`POST_SLASH_ITEMS`), 글 화면이 `PollPostContext` 로 글 id · 투표 가능 여부를 줌. 노드 뷰 안에서는 글의 목록 · 문단 꾸밈이 붙지 않게 `ul/li/p` 대신 `div/span`.
 - 글 올리기 버튼 `PublishButton`(준비되면 포인트 색 · 올리는 중 · 올렸어요), 올리면 쓴 글이 위로 떠나가고 글 화면으로.
 
+## 글 저장 · 운영 기록 · 댓글 반응 · 환영 메시지
+- 글 저장: `post_bookmarks`(나만) · `toggle_post_bookmark` · `/saved` (`src/features/bookmarks`, 카드는 피드의 `FeedCard`). 저장 버튼 `SaveButton` (글 머리 아이콘 · 좋아요 옆 알약).
+- 투표 마감 시간: poll attrs `endsAt` (ISO) — 지나면 `vote_poll` 이 막고 화면은 `useDeadline` 으로 저절로 '마감됨'.
+- 운영 기록 `stack_audit_log`: **함수가 아니라 표 트리거가 남김** (`private.audit` · `audit_*`). 새 운영 기능(표)을 만들면 트리거도 같이. 본인 일 · 로그인 없는 일 · Stack 을 만드는 순간의 기본 설정은 안 남김. 내보내기 · 거절은 커밋 때(deferred) 판단. 보기는 운영 권한이 하나라도 있으면(`can_view_stack_audit`), 1년 뒤 지움. 화면 문장은 `settings/AuditLog.tsx` 의 `sentence` (새 action 을 넣으면 여기도).
+- 댓글 반응: `stack_comment_reactions`(나만) + `stack_comments.reaction_counts`(트리거) · `toggle_comment_reaction` (메시지와 같은 6개).
+- 환영 메시지: `stack_welcomes` · `save_stack_welcome`(manage_info, 블록 에디터 내용 · 사진은 그 Stack 저장소만) · `dismiss_stack_welcome`. 새 멤버에게 알림 `welcome`(보낸 사람 없음 = Stack) + 첫 화면 `WelcomeCard`(가입 14일 · 닫으면 끝). 사진 정리 함수가 `stack_welcomes` 도 찾음.
+
 ## 메시지 반응 · 답장 · 입력 중
 - 반응: `messages.reactions` (이모지 → 누른 사람, 정해진 6개 `REACTIONS`) · `toggle_message_reaction`. 실시간은 메시지 UPDATE.
 - 답장: `messages.reply_to` · `send_message(..., p_reply_to)`. 말풍선을 누르면 반응 · 답장 · (상대 것) 신고.

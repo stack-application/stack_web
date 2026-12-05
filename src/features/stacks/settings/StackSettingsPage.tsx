@@ -35,6 +35,8 @@ import { SettingsNav } from './SettingsNav';
 import { DESC_MAX, NAME_MAX, useBasicDraft, type BasicDraft } from './useBasicDraft';
 import { BannerField } from './BannerField';
 import { ReportsPanel } from '@/features/reports/ReportsPanel';
+import { AuditLogPanel } from './AuditLog';
+import { WelcomeSettings } from './WelcomeSettings';
 import { Collapse } from '@/components/ui/Collapse';
 
 const stackUrl = (slug: string) => `${window.location.host}${import.meta.env.BASE_URL}s/${slug}`;
@@ -172,6 +174,10 @@ function SettingsBody({ stack, status, sections, current }: { stack: StackSummar
               <JoinSettings stack={stack} draft={join} locked={scheduled} />
             ) : current.id === 'reports' ? (
               <ReportsPanel stackId={stack.id} siteAdmin={false} />
+            ) : current.id === 'welcome' ? (
+              <WelcomeSettings stack={stack} locked={scheduled} />
+            ) : current.id === 'audit' ? (
+              <AuditLogPanel stackId={stack.id} slug={stack.slug} />
             ) : (
               <Swap id={scheduled ? 'requested' : 'zone'}>
                 {scheduled ? (

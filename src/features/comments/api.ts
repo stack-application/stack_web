@@ -28,6 +28,10 @@ export interface Comment {
   likeCount: number;
   /** 내가 좋아요를 눌렀는지 */
   liked: boolean;
+  /** 이모지 반응 개수 (이모지 → 수) */
+  reactions: Record<string, number>;
+  /** 내가 누른 반응 */
+  myReactions: string[];
   createdAt: string;
   editedAt: string | null;
 }
@@ -52,10 +56,12 @@ type Row = {
   author: { id: string; handle: string; display_name: string; avatar_url: string | null; avatar_path: string | null } | null;
   reply_user: { id: string; display_name: string } | null;
   my_like?: { user_id: string }[];
+  reaction_counts: Record<string, number> | null;
+  my_reactions?: { emoji: string }[];
 };
 
 const COLUMNS =
-  'id, post_id, parent_id, content, has_image, deleted, hidden, reply_count, like_count, created_at, edited_at, author:profiles!author_id(id, handle, display_name, avatar_url, avatar_path), reply_user:profiles!reply_to_user(id, display_name)';
+  'id, post_id, parent_id, content, has_image, deleted, hidden, reply_count, like_count, reaction_counts, created_at, edited_at, author:profiles!author_id(id, handle, display_name, avatar_url, avatar_path), reply_user:profiles!reply_to_user(id, display_name)';
 
 const toComment = (r: Row): Comment => ({
   id: r.id,
@@ -70,6 +76,8 @@ const toComment = (r: Row): Comment => ({
   replyCount: r.reply_count,
   likeCount: r.like_count,
   liked: !!r.my_like?.length,
+  reactions: r.reaction_counts ?? {},
+  myReactions: (r.my_reactions ?? []).map((x) => x.emoji),
   createdAt: r.created_at,
   editedAt: r.edited_at,
 });
@@ -93,7 +101,7 @@ export type CommentsData = InfiniteData<CommentPage, number>;
 export function useComments(postId: string | undefined, order: CommentOrder) {
   const uid = useUserId();
   // 내 좋아요 (보이는 건 내 것만이라 나만 걸림). 로그인 전에는 볼 수 없으니 빼고
-  const cols = uid ? `${COLUMNS}, my_like:stack_comment_likes(user_id)` : COLUMNS;
+  const cols = uid ? `${COLUMNS}, my_like:stack_comment_likes(user_id), my_reactions:stack_comment_reactions(emoji)` : COLUMNS;
   return useInfiniteQuery({
     queryKey: [...commentsKey(postId ?? ''), uid, order],
     enabled: !!postId,
@@ -196,4 +204,15 @@ export async function toggleCommentLike(id: string) {
   const { data, error } = await supabase.rpc('toggle_comment_like', { p_comment: id });
   if (error) throw friendly(error);
   return data as { liked: boolean; count: number };
+}
+
+/** 댓글에 쓸 수 있는 반응 (서버와 같은 목록) */
+export const COMMENT_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
+
+/** 반응 누르기 · 빼기 → 바뀐 개수 · 내가 누른 것 */
+export async function toggleCommentReaction(id: string, emoji: string) {
+  const { data, error } = await supabase.rpc('toggle_comment_reaction', { p_comment: id, p_emoji: emoji });
+  if (error) throw friendly(error);
+  const r = data as { counts: Record<string, number>; mine: string[] };
+  return { reactions: r.counts ?? {}, myReactions: r.mine ?? [] };
 }

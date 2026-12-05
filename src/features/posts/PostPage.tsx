@@ -28,6 +28,7 @@ import { deletePost, dropFromLists, postKey, postsKey, setPostNotice, togglePost
 import { PageNotice } from './PageNotice';
 import { PostContent } from './PostContent';
 import { PollPostContext } from './editor/blocks/Poll';
+import { SaveButton } from '@/features/bookmarks/SaveButton';
 import { findPrefix, PrefixChip } from '@/features/stacks/boards/PrefixChip';
 import { CommentsSection } from '@/features/comments/CommentsSection';
 import { profileHref } from '@/features/profile/publicProfile';
@@ -234,6 +235,7 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
             </button>
           </Tooltip>
         )}
+        <SaveButton postId={post.id} />
         {mine && (
           <Tooltip label="고치기" side="bottom">
             <Link
@@ -281,8 +283,9 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
       </motion.div>
 
       {/* 좋아요 */}
-      <motion.div {...rise(4)} className="mt-10 flex justify-center">
+      <motion.div {...rise(4)} className="mt-10 flex justify-center gap-2">
         <LikeButton stack={stack} post={post} onPatch={patch} />
+        <SaveButton postId={post.id} variant="pill" />
       </motion.div>
 
       {/* 댓글 */}

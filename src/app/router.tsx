@@ -39,6 +39,7 @@ export const router = createBrowserRouter(
         // 메시지 · 친구
         { path: 'messages', lazy: async () => ({ Component: (await import('@/features/messages/MessagesPage')).MessagesPage }) },
         { path: 'messages/:handle', lazy: async () => ({ Component: (await import('@/features/messages/MessagesPage')).MessagesPage }) },
+        { path: 'saved', lazy: async () => ({ Component: (await import('@/features/bookmarks/SavedPage')).SavedPage }) },
         { path: 'friends', lazy: async () => ({ Component: (await import('@/features/friends/FriendsPage')).FriendsPage }) },
         // 프로필 (이름 · 사진을 누르면)
         { path: 'u/:handle', lazy: async () => ({ Component: (await import('@/features/profile/ProfilePage')).ProfilePage }) },

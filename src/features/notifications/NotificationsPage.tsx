@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { AtSign, Bell, BellRing, CheckCheck, FileText, Flag, Heart, LogIn, Megaphone, MessageSquare, MoreHorizontal, Settings, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { AtSign, Bell, HandHeart, BellRing, CheckCheck, FileText, Flag, Heart, LogIn, Megaphone, MessageSquare, MoreHorizontal, Settings, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -360,6 +360,7 @@ const KIND_BADGE: Record<NotificationKind, { icon: ReactNode; className: string 
   notice: { icon: <Megaphone className="size-2.5" />, className: 'bg-warning text-bg' },
   join_request: { icon: <UserPlus className="size-2.5" />, className: 'bg-success text-bg' },
   join_approved: { icon: <UserPlus className="size-2.5" />, className: 'bg-success text-bg' },
+  welcome: { icon: <HandHeart className="size-2.5" />, className: 'bg-success text-bg' },
   report: { icon: <Flag className="size-2.5" />, className: 'bg-danger text-bg' },
   friend_request: { icon: <Users className="size-2.5" />, className: 'bg-accent text-on-accent' },
   friend_accepted: { icon: <Users className="size-2.5" />, className: 'bg-success text-bg' },

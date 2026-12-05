@@ -1,7 +1,7 @@
-import { DoorOpen, Flag, Info, LayoutList, Tags, Trash2, Users, type LucideIcon } from 'lucide-react';
+import { DoorOpen, Flag, HandHeart, History, Info, LayoutList, Tags, Trash2, Users, type LucideIcon } from 'lucide-react';
 import type { Permission } from '../members/api';
 
-export type SectionId = 'general' | 'boards' | 'members' | 'classes' | 'join' | 'reports' | 'delete';
+export type SectionId = 'general' | 'boards' | 'members' | 'classes' | 'join' | 'welcome' | 'reports' | 'audit' | 'delete';
 
 export interface SettingsSection {
   id: SectionId;
@@ -45,12 +45,28 @@ export const SECTIONS: SettingsSection[] = [
   },
   { id: 'join', label: '참여', icon: DoorOpen, group: '사람', desc: '누가 어떻게 Stack 에 들어올 수 있는지 정해요.', need: ['manage_joins'] },
   {
+    id: 'welcome',
+    label: '환영 메시지',
+    icon: HandHeart,
+    group: '사람',
+    desc: '새 멤버에게 보낼 안내를 블록으로 써요. 가입하면 알림이 가고 첫 화면 맨 위에 보여요.',
+    need: ['manage_info'],
+  },
+  {
     id: 'reports',
     label: '신고',
     icon: Flag,
     group: '관리',
     desc: '이 Stack 의 글 · 댓글에 들어온 신고를 확인하고 처리해요.',
     need: ['manage_boards'],
+  },
+  {
+    id: 'audit',
+    label: '운영 기록',
+    icon: History,
+    group: '관리',
+    desc: '운영진이 한 일(멤버 관리 · 글 가리기 · 설정 바꾸기)을 누가 언제 했는지 봐요. 1년 동안 남아요.',
+    need: ['manage_info', 'manage_joins', 'manage_members', 'manage_classes', 'manage_boards', 'manage_home'],
   },
   {
     id: 'delete',

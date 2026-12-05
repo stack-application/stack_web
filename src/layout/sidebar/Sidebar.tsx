@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { Bell, ChevronRight, Clock3, Compass, MessageCircle, Newspaper, Plus, Search, ShieldCheck, UserPlus } from 'lucide-react';
+import { Bell, Bookmark, ChevronRight, Clock3, Compass, MessageCircle, Newspaper, Plus, Search, ShieldCheck, UserPlus } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { CountBadge } from '@/components/ui/CountBadge';
 import { Pop, Swap } from '@/components/ui/Swap';
@@ -38,6 +38,7 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
   const unreadNotes = useUnreadCount().data ?? 0;
   const unreadMessages = useUnreadMessages().data ?? 0;
   const isAdmin = !!useIsSiteAdmin().data;
+  const uid = useAuth((s) => s.session?.user.id);
   const { slug: stackSlug, stack } = useCurrentStack();
 
   return (
@@ -82,6 +83,7 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
                     <NavItem to="/notifications" icon={<Bell className="size-4" />} label="알림" active={pathname === '/notifications'} unread={unreadNotes} badgeLabel="안 읽은 알림" />
                     <NavItem to="/messages" icon={<MessageCircle className="size-4" />} label="메시지" active={pathname.startsWith('/messages')} unread={unreadMessages} badgeLabel="안 읽은 메시지" />
                     <NavItem to="/explore" icon={<Compass className="size-4" />} label="Stack 탐색" active={pathname.startsWith('/explore')} />
+                    {uid && <NavItem to="/saved" icon={<Bookmark className="size-4" />} label="저장한 글" active={pathname === '/saved'} />}
                     {isAdmin && <NavItem to="/admin" icon={<ShieldCheck className="size-4" />} label="운영" active={pathname.startsWith('/admin')} />}
                   </motion.nav>
                   <MyStacks />

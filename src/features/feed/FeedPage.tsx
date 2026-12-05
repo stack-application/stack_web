@@ -21,6 +21,7 @@ import type { StackSummary } from '@/features/stacks/types';
 import { compact, formatPostDate } from '@/features/widgets/posts/postsConfig';
 import { NoticeBadge } from '@/features/widgets/posts/PostsWidget';
 import { cn } from '@/lib/cn';
+import { SaveButton } from '@/features/bookmarks/SaveButton';
 import { spring } from '@/lib/motion';
 import { toggleFeedLike, useFeed, useFeedRealtime, type FeedItem, type FeedSort } from './api';
 
@@ -231,7 +232,18 @@ function SortTabs({ value, onChange }: { value: FeedSort; onChange: (v: FeedSort
   );
 }
 
-function FeedCard({ p, stack, rank }: { p: FeedItem; stack: StackSummary | undefined; rank: number | null }) {
+/** 글 카드 (피드 · 저장한 글). saved 를 주면 오른쪽 아래에 저장 버튼 */
+export function FeedCard({
+  p,
+  stack,
+  rank,
+  saved,
+}: {
+  p: FeedItem;
+  stack: Pick<StackSummary, 'slug' | 'name' | 'icon'> | undefined;
+  rank: number | null;
+  saved?: boolean;
+}) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const url = stack ? `/s/${stack.slug}/p/${p.id}` : '#';
@@ -302,6 +314,11 @@ function FeedCard({ p, stack, rank }: { p: FeedItem; stack: StackSummary | undef
             {compact(p.views)}
           </span>
           <LikeButton p={p} onToggle={() => toggleFeedLike(qc, p).catch((e: Error) => toast(e.message, 'danger'))} />
+          {saved !== undefined && (
+            <span className="-my-1.5 -mr-2">
+              <SaveButton postId={p.id} saved={saved} />
+            </span>
+          )}
         </div>
       </div>
       {p.thumbUrl && (

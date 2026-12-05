@@ -2,12 +2,14 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
-import { BarChart3, Check, Lock, Plus, X } from 'lucide-react';
+import { BarChart3, Check, Clock, Lock, Plus, X } from 'lucide-react';
 import { createContext, useContext, useEffect, useId, useMemo, useState } from 'react';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog } from '@/components/ui/Dialog';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { Swap } from '@/components/ui/Swap';
 import { IconButton } from '@/components/ui/IconButton';
 import { toast } from '@/components/ui/Toaster';
 import { useUserId } from '@/features/auth/session';
@@ -36,6 +38,7 @@ export const newPollAttrs = () => ({
   ],
   multiple: false,
   closed: false,
+  endsAt: null as string | null,
 });
 
 export const Poll = Node.create({
@@ -61,6 +64,8 @@ export const Poll = Node.create({
       options: json<PollOption[]>('options', []),
       multiple: json<boolean>('multiple', false),
       closed: json<boolean>('closed', false),
+      // 마감 시간 (ISO, 없으면 직접 마감할 때까지)
+      endsAt: { default: null, parseHTML: (el) => el.getAttribute('data-ends-at') || null, renderHTML: (a) => (a.endsAt ? { 'data-ends-at': a.endsAt } : {}) },
     };
   },
   parseHTML: () => [{ tag: 'div[data-poll]' }],
@@ -78,8 +83,40 @@ export function cleanPollAttrs(a: Record<string, unknown> | undefined) {
     .filter((o: { id?: unknown }) => typeof o?.id === 'string' && OPTION_ID_RE.test(o.id) && !seen.has(o.id) && !!seen.add(o.id))
     .slice(0, POLL_LIMITS.options)
     .map((o: { id: string; text?: unknown }) => ({ id: o.id, text: text(o.text, POLL_LIMITS.option) }));
-  return { id: a.id, question: text(a.question, POLL_LIMITS.question), options, multiple: a.multiple === true, closed: a.closed === true };
+  return { id: a.id, question: text(a.question, POLL_LIMITS.question), options, multiple: a.multiple === true, closed: a.closed === true, endsAt: cleanTime(a.endsAt) };
 }
+
+const cleanTime = (v: unknown) => {
+  if (typeof v !== 'string' || v.length > 40) return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+};
+
+/** 마감 시간이 지났는지 · 남은 시간 (1분마다 다시 셈) */
+function useDeadline(endsAt: string | null) {
+  const [now, setNow] = useState(() => Date.now());
+  const end = endsAt ? Date.parse(endsAt) : NaN;
+  useEffect(() => {
+    if (!Number.isFinite(end)) return;
+    const left = end - Date.now();
+    if (left <= 0) return;
+    // 1분마다, 마감 순간에는 바로
+    const t = window.setTimeout(() => setNow(Date.now()), Math.min(60_000, left + 50));
+    return () => window.clearTimeout(t);
+  }, [end, now]);
+  if (!Number.isFinite(end)) return { ended: false, left: null as string | null, at: null as string | null };
+  const ms = end - now;
+  const at = formatDeadline(end);
+  if (ms <= 0) return { ended: true, left: null, at };
+  const m = Math.ceil(ms / 60_000);
+  const left = m < 60 ? `${m}분 남음` : m < 60 * 24 ? `${Math.floor(m / 60)}시간 남음` : `${Math.floor(m / 60 / 24)}일 남음`;
+  return { ended: false, left, at };
+}
+const formatDeadline = (t: number) => {
+  const d = new Date(t);
+  const h = d.getHours();
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
 
 // ── 어느 글의 투표인지 (글 화면이 알려 줌 — 없으면 보기만) ──
 export interface PollPost {
@@ -148,7 +185,7 @@ const VOTE_ERRORS: Record<string, string> = {
 
 function PollView({ node, editor, updateAttributes, selected }: NodeViewProps) {
   const editing = editor.isEditable;
-  const attrs = node.attrs as { id: string; question: string; options: PollOption[]; multiple: boolean; closed: boolean };
+  const attrs = node.attrs as { id: string; question: string; options: PollOption[]; multiple: boolean; closed: boolean; endsAt: string | null };
   const [open, setOpen] = useState(false);
   // 막 넣은 빈 투표는 바로 고치기 창
   useEffect(() => {
@@ -170,7 +207,7 @@ function PollView({ node, editor, updateAttributes, selected }: NodeViewProps) {
   );
 }
 
-function LivePoll({ attrs }: { attrs: { id: string; question: string; options: PollOption[]; multiple: boolean; closed: boolean } }) {
+function LivePoll({ attrs }: { attrs: { id: string; question: string; options: PollOption[]; multiple: boolean; closed: boolean; endsAt: string | null } }) {
   const ctx = useContext(PollPostContext);
   const uid = useUserId();
   const qc = useQueryClient();
@@ -178,12 +215,13 @@ function LivePoll({ attrs }: { attrs: { id: string; question: string; options: P
   const [busy, setBusy] = useState(false);
   const counts = data.data?.counts.get(attrs.id);
   const mine = data.data?.mine.get(attrs.id);
+  const deadline = useDeadline(attrs.endsAt);
 
   const vote = async (optionId: string) => {
     if (!ctx || busy) return;
     if (!uid) return toast('로그인하고 투표해 보세요.');
     if (!ctx.canVote) return toast('가입한 멤버만 투표할 수 있어요.');
-    if (attrs.closed) return;
+    if (attrs.closed || deadline.ended) return toast('마감된 투표예요.');
     const cur = new Set(mine ?? []);
     const next = attrs.multiple ? (cur.has(optionId) ? [...cur].filter((x) => x !== optionId) : [...cur, optionId]) : cur.has(optionId) ? [] : [optionId];
     const key = [...pollKey(ctx.postId), uid];
@@ -221,17 +259,20 @@ function PollCard({
   onVote,
   preview = false,
 }: {
-  attrs: { question: string; options: PollOption[]; multiple: boolean; closed: boolean };
+  attrs: { question: string; options: PollOption[]; multiple: boolean; closed: boolean; endsAt: string | null };
   counts?: Map<string, number>;
   mine?: Set<string>;
   onVote?: (optionId: string) => void;
   preview?: boolean;
 }) {
+  const deadline = useDeadline(attrs.endsAt);
+  // 직접 마감했거나 마감 시간이 지남
+  const closed = attrs.closed || deadline.ended;
   const voters = counts?.get('*') ?? 0;
   const options = attrs.options.filter((o) => o.text.trim() || preview);
   const voted = !!mine?.size;
   // 결과(막대 · 비율)는 투표했거나 마감됐을 때
-  const showResults = !preview && (voted || attrs.closed);
+  const showResults = !preview && (voted || closed);
   const top = Math.max(0, ...options.map((o) => counts?.get(o.id) ?? 0));
   // 쓰기 미리보기는 상자 전체가 버튼이라 선택지는 버튼이 아닌 칸으로
   const Opt = preview ? 'div' : 'button';
@@ -259,12 +300,12 @@ function PollCard({
           return (
             <div role="listitem" key={o.id}>
               <Opt
-                {...(preview ? {} : { type: 'button' as const, disabled: !onVote || attrs.closed, onClick: () => onVote?.(o.id), 'aria-pressed': onVote ? picked : undefined })}
+                {...(preview ? {} : { type: 'button' as const, disabled: !onVote || closed, onClick: () => onVote?.(o.id), 'aria-pressed': onVote ? picked : undefined })}
                 className={cn(
                   'relative flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-xl border px-3.5 py-2.5 text-left transition-colors',
                   picked ? 'border-accent' : 'border-border',
-                  onVote && !attrs.closed && !picked && 'hover:border-border-strong',
-                  (!onVote || attrs.closed) && 'cursor-default',
+                  onVote && !closed && !picked && 'hover:border-border-strong',
+                  (!onVote || closed) && 'cursor-default',
                 )}
               >
                 {/* 결과 막대 */}
@@ -318,20 +359,23 @@ function PollCard({
             <span className="tabular-nums">
               <AnimatedNumber value={voters} />명 참여
             </span>
-            {attrs.closed && (
-              <span className="inline-flex items-center gap-1">
-                · <Lock className="size-3" /> 마감됨
-              </span>
-            )}
-            {!attrs.closed && !voted && onVote && <span>· 투표하면 결과가 보여요</span>}
-            {!attrs.closed && voted && <span>· 다시 누르면 바꾸거나 취소해요</span>}
+            {!closed && !voted && onVote && <span>· 투표하면 결과가 보여요</span>}
+            {!closed && voted && <span>· 다시 누르면 바꾸거나 취소해요</span>}
           </>
         )}
-        {preview && attrs.closed && (
-          <span className="inline-flex items-center gap-1">
-            · <Lock className="size-3" /> 마감됨
-          </span>
-        )}
+        <Swap id={closed ? 'closed' : (deadline.left ?? 'open')} inline>
+          {closed ? (
+            <span className="inline-flex items-center gap-1">
+              · <Lock className="size-3" /> 마감됨
+            </span>
+          ) : deadline.left ? (
+            <span className="inline-flex items-center gap-1" title={`${deadline.at} 마감`}>
+              · <Clock className="size-3" /> {deadline.left}
+            </span>
+          ) : (
+            <span />
+          )}
+        </Swap>
       </div>
     </div>
   );
@@ -346,7 +390,7 @@ function PollDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  attrs: { question: string; options: PollOption[]; multiple: boolean; closed: boolean };
+  attrs: { question: string; options: PollOption[]; multiple: boolean; closed: boolean; endsAt: string | null };
   onSave: (a: Partial<typeof attrs>) => void;
 }) {
   const [draft, setDraft] = useState(attrs);
@@ -371,6 +415,7 @@ function PollDialog({
             options: filled.map((o) => ({ id: o.id, text: o.text.trim().slice(0, POLL_LIMITS.option) })),
             multiple: draft.multiple,
             closed: draft.closed,
+            endsAt: draft.endsAt,
           });
           onClose();
         }}
@@ -448,9 +493,12 @@ function PollDialog({
             여러 개 고를 수 있게
           </Checkbox>
           <Checkbox checked={draft.closed} onChange={(v) => setDraft({ ...draft, closed: v })}>
-            투표 마감 (결과만 보여요)
+            지금 마감 (결과만 보여요)
           </Checkbox>
         </div>
+
+        {/* 마감 시간: 없음 · 1일 · 3일 · 7일 · 직접 */}
+        <DeadlineField value={draft.endsAt} onChange={(endsAt) => setDraft({ ...draft, endsAt })} />
 
         <div className="flex items-center justify-end gap-2">
           {!ok && <span className="mr-auto text-[12px] text-text-subtle">질문과 선택지 2개 이상을 써 주세요</span>}
@@ -463,5 +511,72 @@ function PollDialog({
         </div>
       </form>
     </Dialog>
+  );
+}
+
+type DeadlinePick = 'none' | '1' | '3' | '7' | 'custom';
+const DAY = 86_400_000;
+/** datetime-local 칸에 넣을 값 (이 기기 시간대) */
+const toLocalInput = (iso: string) => {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+/** 마감 시간 고르기: 정해진 길이(지금부터) 또는 직접 날짜 · 시각 */
+function DeadlineField({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+  const [pick, setPick] = useState<DeadlinePick>(value ? 'custom' : 'none');
+  const past = !!value && Date.parse(value) <= Date.now();
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-[13px] text-text-muted">마감 시간</span>
+      <SegmentedControl
+        label="마감 시간"
+        value={pick}
+        onChange={(v) => {
+          setPick(v);
+          if (v === 'none') onChange(null);
+          else if (v === 'custom') onChange(value ?? new Date(Date.now() + DAY).toISOString());
+          else onChange(new Date(Date.now() + Number(v) * DAY).toISOString());
+        }}
+        segments={[
+          { value: 'none', label: '없음' },
+          { value: '1', label: '1일' },
+          { value: '3', label: '3일' },
+          { value: '7', label: '7일' },
+          { value: 'custom', label: '직접' },
+        ]}
+      />
+      <AnimatePresence initial={false}>
+        {value && (
+          <motion.div
+            key="when"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={spring.smooth}
+            className="overflow-hidden"
+          >
+            {pick === 'custom' ? (
+              <input
+                type="datetime-local"
+                value={toLocalInput(value)}
+                onChange={(e) => {
+                  const t = Date.parse(e.target.value);
+                  if (Number.isFinite(t)) onChange(new Date(t).toISOString());
+                }}
+                className={cn(
+                  'h-10 w-full rounded-lg border bg-bg px-3 text-[14px] text-text outline-none focus:border-accent',
+                  past ? 'border-danger' : 'border-border',
+                )}
+              />
+            ) : null}
+            <p className={cn('pt-1.5 text-[12px]', past ? 'text-danger' : 'text-text-subtle')}>
+              {past ? '이미 지난 시각이에요. 저장하면 바로 마감돼요.' : `${formatDeadline(Date.parse(value))}에 마감돼요`}
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { JSONContent } from '@tiptap/react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronDown, CornerDownRight, Ellipsis, EyeOff, Flag, MessageSquare, Pencil, ThumbsUp, Trash2 } from 'lucide-react';
+import { ChevronDown, CornerDownRight, Ellipsis, EyeOff, Flag, MessageSquare, Pencil, SmilePlus, ThumbsUp, Trash2 } from 'lucide-react';
 import { moderate } from '@/features/reports/api';
 import { ReportDialog } from '@/features/reports/ReportDialog';
 import { useRef, useState, type ReactNode } from 'react';
@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/Button';
 import { Collapse } from '@/components/ui/Collapse';
 import { Dialog } from '@/components/ui/Dialog';
 import { Menu, MenuItem } from '@/components/ui/Menu';
+import { Popover } from '@/components/ui/Popover';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Swap } from '@/components/ui/Swap';
 import { toast } from '@/components/ui/Toaster';
@@ -25,7 +27,7 @@ import { useCan, useMyStatus } from '@/features/stacks/members/api';
 import { formatPostDate } from '@/features/widgets/posts/postsConfig';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
-import { addComment, commentsKey, deleteComment, editComment, toggleCommentLike, useComments, useCommentsRealtime, type Comment, type CommentOrder, type CommentsData, type Thread } from './api';
+import { addComment, COMMENT_REACTIONS, commentsKey, deleteComment, editComment, toggleCommentLike, toggleCommentReaction, useComments, useCommentsRealtime, type Comment, type CommentOrder, type CommentsData, type Thread } from './api';
 import { LoadMore } from '@/components/ui/LoadMore';
 import { profileHref } from '@/features/profile/publicProfile';
 
@@ -337,6 +339,7 @@ function CommentRow({
             {!editing && (
               <div className="-ml-2 flex items-center gap-0.5 pt-0.5">
                 <LikeButton ctx={ctx} c={c} />
+                <Reactions ctx={ctx} c={c} />
                 {ctx.canWrite && (
                   <button
                     type="button"
@@ -587,6 +590,124 @@ function EditBox({ ctx, c, onDone }: { ctx: Ctx; c: Comment; onDone: () => void 
         </Button>
       </div>
     </div>
+  );
+}
+
+/** 댓글 하나를 고침 (목록 캐시에서) */
+function patchComment(qc: ReturnType<typeof useQueryClient>, postId: string, id: string, patch: Partial<Comment>) {
+  qc.setQueriesData<CommentsData>({ queryKey: commentsKey(postId) }, (d) =>
+    d
+      ? {
+          ...d,
+          pages: d.pages.map((p) => ({
+            ...p,
+            threads: p.threads.map((t: Thread) => ({
+              root: t.root.id === id ? { ...t.root, ...patch } : t.root,
+              replies: t.replies.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+            })),
+          })),
+        }
+      : d,
+  );
+}
+
+/**
+ * 이모지 반응: 누른 반응은 작은 칩(이모지 · 수, 내가 누른 것은 포인트 색), 옆 버튼으로 반응 고르기.
+ * 멤버가 아니면 칩만 (누를 수 없음)
+ */
+function Reactions({ ctx, c }: { ctx: Ctx; c: Comment }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const list = COMMENT_REACTIONS.filter((e) => (c.reactions[e] ?? 0) > 0);
+  const toggle = async (emoji: string) => {
+    if (!ctx.canWrite) return;
+    const before = { reactions: c.reactions, myReactions: c.myReactions };
+    const mine = c.myReactions.includes(emoji);
+    const n = Math.max(0, (c.reactions[emoji] ?? 0) + (mine ? -1 : 1));
+    const reactions = { ...c.reactions, [emoji]: n };
+    if (!n) delete reactions[emoji];
+    patchComment(qc, ctx.postId, c.id, { reactions, myReactions: mine ? c.myReactions.filter((x) => x !== emoji) : [...c.myReactions, emoji] });
+    try {
+      patchComment(qc, ctx.postId, c.id, await toggleCommentReaction(c.id, emoji));
+    } catch (e) {
+      patchComment(qc, ctx.postId, c.id, before);
+      toast((e as Error).message, 'danger');
+    }
+  };
+  if (c.deleted || c.hidden) return null;
+  return (
+    <>
+      <AnimatePresence initial={false} mode="popLayout">
+        {list.map((emoji) => {
+          const on = c.myReactions.includes(emoji);
+          return (
+            <motion.button
+              key={emoji}
+              layout
+              type="button"
+              initial={{ opacity: 0, scale: 0.6 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.6 }}
+              transition={spring.snappy}
+              whileTap={ctx.canWrite ? { scale: 0.92 } : undefined}
+              disabled={!ctx.canWrite}
+              aria-pressed={on}
+              aria-label={`${emoji} ${c.reactions[emoji]}`}
+              onClick={() => void toggle(emoji)}
+              className={cn(
+                'inline-flex h-7 items-center gap-1 rounded-full border px-2 text-[12px] font-medium tabular-nums transition-colors disabled:cursor-default',
+                on ? 'border-accent/40 bg-accent-soft text-accent' : 'border-border text-text-muted enabled:hover:border-border-strong',
+              )}
+            >
+              <span className="text-[13px] leading-none">{emoji}</span>
+              <AnimatedNumber value={c.reactions[emoji] ?? 0} />
+            </motion.button>
+          );
+        })}
+      </AnimatePresence>
+      {ctx.canWrite && (
+        <>
+          <Tooltip label="반응 달기" side="top">
+            <button
+              ref={anchor}
+              type="button"
+              aria-label="반응 달기"
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              onClick={() => setOpen((v) => !v)}
+              className={cn(
+                'grid size-7 place-items-center rounded-full transition-colors hover:bg-surface-2 hover:text-text',
+                open ? 'bg-surface-2 text-text' : 'text-text-subtle',
+              )}
+            >
+              <SmilePlus className="size-3.5" />
+            </button>
+          </Tooltip>
+          <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label="반응 고르기" width={236} placement="top-start">
+            <div className="flex items-center gap-0.5 p-1">
+              {COMMENT_REACTIONS.map((e) => (
+                <motion.button
+                  key={e}
+                  type="button"
+                  whileTap={{ scale: 0.85 }}
+                  transition={spring.snappy}
+                  aria-label={`${e} 반응`}
+                  aria-pressed={c.myReactions.includes(e)}
+                  onClick={() => {
+                    setOpen(false);
+                    void toggle(e);
+                  }}
+                  className={cn('grid size-9 place-items-center rounded-lg text-[19px] transition-colors hover:bg-surface-2', c.myReactions.includes(e) && 'bg-accent-soft')}
+                >
+                  {e}
+                </motion.button>
+              ))}
+            </div>
+          </Popover>
+        </>
+      )}
+    </>
   );
 }
 

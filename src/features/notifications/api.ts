@@ -6,14 +6,14 @@ import { stackLogoUrl } from '@/features/stacks/queries';
 import type { StackIcon } from '@/features/stacks/types';
 import { supabase } from '@/lib/supabase';
 
-export type NotificationKind = 'comment' | 'reply' | 'mention' | 'tagged' | 'join_request' | 'join_approved' | 'report' | 'post_like' | 'notice' | 'friend_request' | 'friend_accepted' | 'message';
+export type NotificationKind = 'comment' | 'reply' | 'mention' | 'tagged' | 'join_request' | 'join_approved' | 'welcome' | 'report' | 'post_like' | 'notice' | 'friend_request' | 'friend_accepted' | 'message';
 
 /** 알림 화면의 거르기 */
 export type NotificationFilter = 'all' | 'unread' | 'comment' | 'like' | 'join' | 'notice' | 'friend' | 'report';
 const FILTER_KINDS: Partial<Record<NotificationFilter, NotificationKind[]>> = {
   comment: ['comment', 'reply', 'mention', 'tagged'],
   like: ['post_like'],
-  join: ['join_request', 'join_approved'],
+  join: ['join_request', 'join_approved', 'welcome'],
   notice: ['notice'],
   friend: ['friend_request', 'friend_accepted'],
   report: ['report'],
@@ -72,7 +72,7 @@ const toItem = (r: Row): Notification => ({
 export const notificationsKey = ['notifications'] as const;
 
 /** 알림 문구 (기기 알림과 같은 말) */
-export function notificationText(n: Pick<Notification, 'kind' | 'actor' | 'extra'> & { commentId?: string | null }) {
+export function notificationText(n: Pick<Notification, 'kind' | 'actor' | 'extra'> & { commentId?: string | null; stack?: Notification['stack'] }) {
   const who = n.actor?.name ?? '누군가';
   switch (n.kind) {
     case 'comment':
@@ -87,6 +87,8 @@ export function notificationText(n: Pick<Notification, 'kind' | 'actor' | 'extra
       return `${who}님이 가입을 신청했어요`;
     case 'join_approved':
       return '가입이 승인됐어요';
+    case 'welcome':
+      return `환영해요! ${n.stack?.name ?? 'Stack'} 의 새 멤버가 됐어요`;
     case 'report':
       return '새 신고가 들어왔어요';
     case 'post_like':
