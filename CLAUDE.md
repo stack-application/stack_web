@@ -78,6 +78,12 @@
 - 글 · 댓글 사진은 누르면 `Lightbox` (`src/components/image`) — 제자리에서 커지고 돌아감. 크게 볼 사진은 `img[data-zoomable]` (Image 확장 HTMLAttributes).
 - 블록 손잡이: 마우스는 `DragHandle`(올리면 보임), 손가락 기기(`pointer: coarse`)는 커서가 있는 블록 옆 `TouchGrip`. 에디터 왼쪽 여백은 손가락 기기에서 화면 여백만큼.
 
+## 신고 · 운영
+- 신고 `reports` (글 · 댓글 · Stack, 신고 때 내용 snapshot) → `report_content`. 처리: 글 · 댓글은 그 Stack 의 manage_boards (설정 → 신고), 전부는 사이트 운영자(`/admin`). `list_reports` · `moderate`(가리기 · 되돌리기 · 지우기) · `resolve_reports`.
+- 가린 글은 읽기 정책으로 작성자 · 운영진만 (`can_see_hidden_post`). 정책에서 쓰는 함수는 anon 도 부를 수 있어야 함 (아니면 비로그인 읽기가 오류). 가린 댓글은 내용을 `private.hidden_comments` 로 옮기고 비움.
+- 사이트 운영자: `private.site_admins` (DB 에서만 추가), `is_site_admin()`. 이용 제한: `private.user_suspensions` → `is_account_active()` 가 거짓 → 모든 쓰기 차단.
+- **호버해야만 보이는 기능 버튼은 쓰지 않는다** (휴대폰에서 못 씀). 꾸밈(배경)만 호버 OK.
+
 ## 피드 · 탐색 · 알림
 - 탐색 `/explore`: `explore_stacks` (인기 · 활발한 · 새로운, 삭제 예정 제외). 멤버 수 · 글 수는 `private.stack_stats` (트리거가 맞춤). Stack 소개는 `stacks.description` (`update_stack_description`, 기본 정보 설정).
 - 피드 `/`: 가입한 Stack 의 글 (`src/features/feed`). 읽기 권한은 글 정책이 거름.

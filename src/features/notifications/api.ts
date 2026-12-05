@@ -6,7 +6,7 @@ import { stackLogoUrl } from '@/features/stacks/queries';
 import type { StackIcon } from '@/features/stacks/types';
 import { supabase } from '@/lib/supabase';
 
-export type NotificationKind = 'comment' | 'reply' | 'mention' | 'join_request' | 'join_approved';
+export type NotificationKind = 'comment' | 'reply' | 'mention' | 'join_request' | 'join_approved' | 'report';
 
 export interface Notification {
   id: string;
@@ -70,11 +70,14 @@ export function notificationText(n: Pick<Notification, 'kind' | 'actor'>) {
       return `${who}님이 가입을 신청했어요`;
     case 'join_approved':
       return '가입이 승인됐어요';
+    case 'report':
+      return '새 신고가 들어왔어요';
   }
 }
 
-/** 누르면 갈 곳 */
-export function notificationHref(n: Notification) {
+/** 누르면 갈 곳 (신고 알림: 사이트 운영자는 운영 화면, Stack 운영진은 Stack 설정의 신고) */
+export function notificationHref(n: Notification, siteAdmin = false) {
+  if (n.kind === 'report') return siteAdmin ? '/admin' : n.stack ? `/s/${n.stack.slug}/settings/reports` : null;
   if (!n.stack) return null;
   if (n.kind === 'join_request') return `/s/${n.stack.slug}/settings/members`;
   if (n.kind === 'join_approved') return `/s/${n.stack.slug}`;
@@ -153,6 +156,22 @@ export async function markRead(qc: ReturnType<typeof useQueryClient>, uid: strin
   qc.setQueryData<InfiniteData<Notification[]>>(listKey, (d) => d && { ...d, pages: d.pages.map((p) => p.map((n) => (hit(n) ? { ...n, read: true } : n))) });
   qc.setQueryData<number>(unreadKey, (c) => (ids ? Math.max((c ?? 0) - changed, 0) : 0));
   const { error } = await supabase.rpc('mark_notifications_read', { p_ids: ids ?? null });
+  if (error) {
+    qc.setQueryData(listKey, prevList);
+    qc.setQueryData(unreadKey, prevUnread);
+    throw friendly(error);
+  }
+}
+
+/** 알림 하나 지우기 (화면에서 먼저 빼고 서버에) */
+export async function deleteNotification(qc: ReturnType<typeof useQueryClient>, uid: string, n: Notification) {
+  const listKey = [...notificationsKey, 'list', uid];
+  const unreadKey = [...notificationsKey, 'unread', uid];
+  const prevList = qc.getQueryData<InfiniteData<Notification[]>>(listKey);
+  const prevUnread = qc.getQueryData<number>(unreadKey);
+  qc.setQueryData<InfiniteData<Notification[]>>(listKey, (d) => d && { ...d, pages: d.pages.map((p) => p.filter((x) => x.id !== n.id)) });
+  if (!n.read) qc.setQueryData<number>(unreadKey, (c) => Math.max((c ?? 0) - 1, 0));
+  const { error } = await supabase.rpc('delete_notifications', { p_ids: [n.id] });
   if (error) {
     qc.setQueryData(listKey, prevList);
     qc.setQueryData(unreadKey, prevUnread);

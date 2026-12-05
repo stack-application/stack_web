@@ -36,6 +36,14 @@ export function SettingsPage() {
         <ThemeManager />
         <SidebarStyleSection />
         <InstallSection />
+        <Section title="문의 · 신고" description="이용 문의, 권리 침해(저작권 · 명예훼손 등) 신고, 개인정보 요청은 이메일로 보내 주세요.">
+          <a
+            href="mailto:kcomwe1022@gmail.com"
+            className="inline-flex h-9 shrink-0 items-center rounded-lg border border-border-strong px-3.5 text-sm transition-colors hover:bg-surface-2"
+          >
+            kcomwe1022@gmail.com
+          </a>
+        </Section>
         <Section title="Stack 연결 상태" description="Stack 서버와 잘 연결되어 있는지 확인해요.">
           <ConnectionStatus />
         </Section>

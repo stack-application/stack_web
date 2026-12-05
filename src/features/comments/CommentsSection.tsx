@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { JSONContent } from '@tiptap/react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronDown, CornerDownRight, Ellipsis, MessageSquare, Pencil, ThumbsUp, Trash2 } from 'lucide-react';
+import { ChevronDown, CornerDownRight, Ellipsis, EyeOff, Flag, MessageSquare, Pencil, ThumbsUp, Trash2 } from 'lucide-react';
+import { moderate } from '@/features/reports/api';
+import { ReportDialog } from '@/features/reports/ReportDialog';
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -246,6 +248,7 @@ function CommentRow({
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const mine = !!ctx.uid && c.author?.id === ctx.uid;
   const name = c.author?.displayName ?? '(탈퇴한 사용자)';
@@ -279,6 +282,24 @@ function CommentRow({
       <div className="min-w-0 flex-1">
         {c.deleted ? (
           <p className="pt-2 text-[14px] text-text-subtle">지워진 댓글이에요</p>
+        ) : c.hidden ? (
+          <div className="flex items-center gap-2 pt-2 text-[14px] text-text-subtle">
+            <EyeOff className="size-3.5" />
+            운영진이 가린 댓글이에요
+            {ctx.canManage && (
+              <button
+                type="button"
+                onClick={() =>
+                  moderate(qc, 'comment', c.id, 'unhide')
+                    .then(() => refresh(qc, ctx))
+                    .catch((e: Error) => toast(e.message, 'danger'))
+                }
+                className="h-6 rounded-md px-1.5 text-[12px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+              >
+                다시 보이게
+              </button>
+            )}
+          </div>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-5">
@@ -315,7 +336,7 @@ function CommentRow({
                     답글
                   </button>
                 )}
-                {(mine || ctx.canManage) && (
+                {!!ctx.uid && (
                   <>
                     <button
                       ref={moreRef}
@@ -338,16 +359,43 @@ function CommentRow({
                           고치기
                         </MenuItem>
                       )}
-                      <MenuItem
-                        icon={<Trash2 className="size-4" />}
-                        danger
-                        onSelect={() => {
-                          setMenuOpen(false);
-                          setConfirm(true);
-                        }}
-                      >
-                        지우기
-                      </MenuItem>
+                      {!mine && (
+                        <MenuItem
+                          icon={<Flag className="size-4" />}
+                          onSelect={() => {
+                            setMenuOpen(false);
+                            setReporting(true);
+                          }}
+                        >
+                          신고
+                        </MenuItem>
+                      )}
+                      {ctx.canManage && !mine && (
+                        <MenuItem
+                          icon={<EyeOff className="size-4" />}
+                          onSelect={() => {
+                            setMenuOpen(false);
+                            moderate(qc, 'comment', c.id, 'hide')
+                              .then(() => refresh(qc, ctx))
+                              .then(() => toast('댓글을 가렸어요. 되돌릴 수 있어요.', 'success'))
+                              .catch((e: Error) => toast(e.message, 'danger'));
+                          }}
+                        >
+                          가리기
+                        </MenuItem>
+                      )}
+                      {(mine || ctx.canManage) && (
+                        <MenuItem
+                          icon={<Trash2 className="size-4" />}
+                          danger
+                          onSelect={() => {
+                            setMenuOpen(false);
+                            setConfirm(true);
+                          }}
+                        >
+                          지우기
+                        </MenuItem>
+                      )}
                     </Menu>
                   </>
                 )}
@@ -356,6 +404,7 @@ function CommentRow({
           </>
         )}
       </div>
+      <ReportDialog open={reporting} onClose={() => setReporting(false)} type="comment" target={c.id} />
       <Dialog
         open={confirm}
         onClose={() => !busy && setConfirm(false)}

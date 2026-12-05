@@ -1,7 +1,7 @@
-import { DoorOpen, Info, LayoutList, Tags, Trash2, Users, type LucideIcon } from 'lucide-react';
+import { DoorOpen, Flag, Info, LayoutList, Tags, Trash2, Users, type LucideIcon } from 'lucide-react';
 import type { Permission } from '../members/api';
 
-export type SectionId = 'general' | 'boards' | 'members' | 'classes' | 'join' | 'delete';
+export type SectionId = 'general' | 'boards' | 'members' | 'classes' | 'join' | 'reports' | 'delete';
 
 export interface SettingsSection {
   id: SectionId;
@@ -44,6 +44,14 @@ export const SECTIONS: SettingsSection[] = [
     need: ['manage_classes'],
   },
   { id: 'join', label: '참여', icon: DoorOpen, group: '사람', desc: '누가 어떻게 Stack 에 들어올 수 있는지 정해요.', need: ['manage_joins'] },
+  {
+    id: 'reports',
+    label: '신고',
+    icon: Flag,
+    group: '관리',
+    desc: '이 Stack 의 글 · 댓글에 들어온 신고를 확인하고 처리해요.',
+    need: ['manage_boards'],
+  },
   {
     id: 'delete',
     label: 'Stack 삭제',

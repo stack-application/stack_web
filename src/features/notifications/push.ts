@@ -11,6 +11,7 @@ export const PUSH_KINDS: { kind: NotificationKind; label: string; desc: string }
   { kind: 'mention', label: '나에게 단 답글', desc: '누군가 나를 골라 답하면' },
   { kind: 'join_request', label: '가입 신청', desc: '내가 가입을 받는 Stack 에 신청이 오면' },
   { kind: 'join_approved', label: '가입 승인', desc: '내 가입 신청이 승인되면' },
+  { kind: 'report', label: '신고 (운영진)', desc: '내가 처리하는 곳에 신고가 들어오면' },
 ];
 const ALL_KINDS = PUSH_KINDS.map((k) => k.kind);
 

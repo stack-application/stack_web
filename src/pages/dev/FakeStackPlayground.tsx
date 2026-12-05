@@ -163,6 +163,32 @@ export function FakeStackPlayground() {
       qc.setQueryData(['writable-boards', fake.id, uid, boards.map((b) => b.id).join(',')], boards);
       qc.setQueryData(['board-can-write', 'b2', uid], true);
       useAuth.setState({ session: { user: { id: uid } } as Session, ready: true });
+      // 알림 · 신고 · 운영자 (화면 확인용)
+      const ago = (m: number) => new Date(Date.now() - m * 60e3).toISOString();
+      const stackRef = { slug: 'demo', name: fake.name, icon: fake.icon };
+      qc.setQueryData(['site-admin', uid], true);
+      qc.setQueryData(['notifications', 'unread', uid], 2);
+      qc.setQueryData(['notifications', 'list', uid], {
+        pages: [[
+          { id: 'n1', kind: 'comment', excerpt: '와 색감 진짜 예뻐요!', createdAt: ago(5), read: false, postId: 'p3', commentId: null, postTitle: '오늘 만든 마카롱 자랑해요', actor: { name: '현지', avatarUrl: null }, stack: stackRef },
+          { id: 'n2', kind: 'report', excerpt: '스팸 · 광고 · 글', createdAt: ago(30), read: false, postId: 'p3', commentId: null, postTitle: '오늘 만든 마카롱 자랑해요', actor: null, stack: stackRef },
+          { id: 'n3', kind: 'join_approved', excerpt: '', createdAt: ago(600), read: true, postId: null, commentId: null, postTitle: null, actor: null, stack: stackRef },
+        ]],
+        pageParams: [0],
+      });
+      const group = {
+        targetType: 'post', targetId: 'p3', stack: { id: fake.id, slug: 'demo', name: fake.name }, count: 2, last: ago(30),
+        reasons: ['spam', 'abuse'],
+        items: [
+          { id: 'r1', reason: 'spam', detail: '같은 광고를 계속 올려요', createdAt: ago(30), reporter: '현지' },
+          { id: 'r2', reason: 'abuse', detail: '', createdAt: ago(90), reporter: '빵순이' },
+        ],
+        snapshot: { title: '오늘 만든 마카롱 자랑해요', excerpt: '처음으로 마카롱을 구워 봤어요. 꼬끄가 갈라지지 않아서 너무 뿌듯해요!', author_id: 'u1', author_name: '마카롱', post_id: 'p3' },
+        action: null, handledAt: null, state: { exists: true, hidden: false },
+      };
+      qc.setQueryData(['reports', fake.id, 'open', uid], [group]);
+      qc.setQueryData(['reports', 'site', 'open', uid], [group, { ...group, targetType: 'stack', targetId: fake.id, count: 1, reasons: ['illegal'], items: [group.items[0]], snapshot: { title: fake.name, excerpt: '', author_id: 'u1', author_name: '마카롱' } }]);
+      qc.setQueryData(['suspensions'], [{ userId: 'u9', name: '광고봇', handle: 'adbot', until: new Date(Date.now() + 7 * 864e5).toISOString(), reason: '광고 도배' }]);
     }
     qc.setQueryData(['stacks', 'detail', 'demo'], fake);
     // 글 목록 (전체 글): 가짜 글 몇 개

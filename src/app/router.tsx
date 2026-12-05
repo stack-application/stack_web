@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 import { CreateStackPage } from '@/features/stacks/create/CreateStackPage';
 import { ExplorePage } from '@/features/explore/ExplorePage';
+import { AdminPage } from '@/features/admin/AdminPage';
 import { FeedPage } from '@/features/feed/FeedPage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { StackSettingsPage } from '@/features/stacks/settings/StackSettingsPage';
@@ -32,6 +33,7 @@ export const router = createBrowserRouter(
         { index: true, element: <FeedPage /> },
         { path: 'notifications', element: <NotificationsPage /> },
         { path: 'explore', element: <ExplorePage /> },
+        { path: 'admin', element: <AdminPage /> },
         { path: 'new', element: <CreateStackPage /> },
         { path: 'settings', element: <SettingsPage /> },
         // Stack 첫 화면 (정해진 배치). 하위 경로도 일단 같은 화면

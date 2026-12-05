@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, BellRing, CheckCheck, LogIn, MoreHorizontal, Settings, Trash2, X } from 'lucide-react';
+import { Bell, BellRing, CheckCheck, FileText, LogIn, MoreHorizontal, Settings, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -16,8 +16,9 @@ import { useAuth, useUserId } from '@/features/auth/session';
 import { formatPostDate } from '@/features/widgets/posts/postsConfig';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
-import { clearNotifications, markRead, notificationHref, notificationText, useNotifications, useUnreadCount, type Notification } from './api';
+import { clearNotifications, deleteNotification, markRead, notificationHref, notificationText, useNotifications, useUnreadCount, type Notification } from './api';
 import { NotificationSettingsDialog } from './NotificationSettings';
+import { useIsSiteAdmin } from '@/features/reports/api';
 import { pushSupport, usePushDevices } from './push';
 
 const HIDE_PROMPT = 'stack:push-prompt-hidden';
@@ -29,17 +30,18 @@ export function NotificationsPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const list = useNotifications();
+  const isAdmin = !!useIsSiteAdmin().data;
   const unread = useUnreadCount().data ?? 0;
   const items = list.data?.pages.flat() ?? [];
   const [settings, setSettings] = useState<'closed' | 'settings' | 'consent'>('closed');
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLButtonElement>(null);
 
-  const state = !ready ? 'loading' : !uid ? 'guest' : list.isPending ? 'loading' : list.isError ? 'error' : items.length ? 'list' : 'empty';
+  const state = !ready ? 'loading' : !uid ? 'guest' : list.data ? (items.length ? 'list' : 'empty') : list.isError ? 'error' : 'loading';
 
   const open = (n: Notification) => {
     if (!n.read) markRead(qc, uid!, [n.id]).catch(() => {});
-    const href = notificationHref(n);
+    const href = notificationHref(n, isAdmin);
     if (href) navigate(href);
   };
 
@@ -117,7 +119,8 @@ export function NotificationsPage() {
             <Empty icon={<Bell className="size-4" />} title="아직 알림이 없어요" desc="내 글에 댓글이 달리면 여기에 알려 드려요." />
           ) : (
             <>
-              <ul className="flex flex-col gap-1">
+              {/* 줄 안쪽 여백만큼 밖으로 → 사진 왼쪽 끝이 제목 · 위 안내와 같은 선 */}
+              <ul className="-mx-3 flex flex-col gap-1">
                 <AnimatePresence initial={false}>
                   {items.map((n) => (
                     <motion.li
@@ -125,10 +128,15 @@ export function NotificationsPage() {
                       layout="position"
                       initial={{ opacity: 0, y: -6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, height: 0 }}
+                      exit={{ opacity: 0, height: 0, marginTop: -4 }}
                       transition={spring.smooth}
+                      className="overflow-hidden"
                     >
-                      <Row n={n} onOpen={() => open(n)} />
+                      <Row
+                        n={n}
+                        onOpen={() => open(n)}
+                        onDelete={() => deleteNotification(qc, uid!, n).catch((e: Error) => toast(e.message, 'danger'))}
+                      />
                     </motion.li>
                   ))}
                 </AnimatePresence>
@@ -144,59 +152,85 @@ export function NotificationsPage() {
   );
 }
 
-function Row({ n, onOpen }: { n: Notification; onOpen: () => void }) {
-  const detail = n.excerpt || (n.postTitle ? `「${n.postTitle}」` : '');
+function Row({ n, onOpen, onDelete }: { n: Notification; onOpen: () => void; onDelete: () => void }) {
+  // 댓글 계열: 상대가 쓴 말과 어느 글인지(아래 작은 줄 · 글 아이콘)를 나눠서 → 글 제목을 상대의 말로 헷갈리지 않게
+  const said = n.kind === 'comment' || n.kind === 'reply' || n.kind === 'mention';
   return (
-    <button
-      type="button"
-      onClick={onOpen}
+    <div
       className={cn(
-        'group relative flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors',
+        'group relative flex items-start rounded-xl transition-colors',
         n.read ? 'hover:bg-surface-2/60' : 'bg-accent-soft/40 hover:bg-accent-soft/70',
       )}
     >
-      <span className="relative shrink-0">
-        {n.actor && n.kind !== 'join_approved' ? (
-          <UserAvatar name={n.actor.name} url={n.actor.avatarUrl} className="size-9 text-[13px]" />
-        ) : n.stack ? (
-          <span className="block size-9 overflow-hidden rounded-xl text-[14px]">
-            <StackAvatar name={n.stack.name} icon={n.stack.icon} />
-          </span>
-        ) : (
-          <span className="grid size-9 place-items-center rounded-full bg-surface-2 text-text-subtle">
-            <Bell className="size-4" />
-          </span>
-        )}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={cn('block text-[14px] leading-snug', n.read ? 'text-text-muted' : 'font-medium text-text')}>{notificationText(n)}</span>
-        {detail && <span className="mt-0.5 line-clamp-2 block text-[13px] text-text-muted">{detail}</span>}
-        <span className="mt-1 flex items-center gap-1.5 text-[11px] text-text-subtle">
-          {n.stack && (
-            <>
-              <span className="size-3.5 shrink-0 overflow-hidden rounded text-[8px]">
-                <StackAvatar name={n.stack.name} icon={n.stack.icon} />
-              </span>
-              <span className="truncate">{n.stack.name}</span>
-              <span aria-hidden>·</span>
-            </>
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-3 py-3 pl-3 text-left">
+        <span className="relative shrink-0">
+          {n.actor && n.kind !== 'join_approved' ? (
+            <UserAvatar name={n.actor.name} url={n.actor.avatarUrl} className="size-9 text-[13px]" />
+          ) : n.stack ? (
+            <span className="block size-9 overflow-hidden rounded-xl text-[14px]">
+              <StackAvatar name={n.stack.name} icon={n.stack.icon} />
+            </span>
+          ) : (
+            <span className="grid size-9 place-items-center rounded-full bg-surface-2 text-text-subtle">
+              <Bell className="size-4" />
+            </span>
           )}
-          <span className="shrink-0 tabular-nums">{formatPostDate(n.createdAt, 'relative')}</span>
         </span>
+        <span className="min-w-0 flex-1">
+          <span className={cn('block text-[14px] leading-snug', n.read ? 'text-text-muted' : 'font-medium text-text')}>{notificationText(n)}</span>
+          {said ? (
+            <span className="mt-0.5 line-clamp-2 block text-[13px] text-text-muted">{n.excerpt || <span className="text-text-subtle">(사진)</span>}</span>
+          ) : (
+            n.excerpt && <span className="mt-0.5 line-clamp-2 block text-[13px] text-text-muted">{n.excerpt}</span>
+          )}
+          <span className="mt-1 flex items-center gap-1.5 text-[11px] text-text-subtle">
+            {n.stack && (
+              <>
+                <span className="size-3.5 shrink-0 overflow-hidden rounded text-[8px]">
+                  <StackAvatar name={n.stack.name} icon={n.stack.icon} />
+                </span>
+                <span className="max-w-[40%] shrink-0 truncate">{n.stack.name}</span>
+                <span aria-hidden>·</span>
+              </>
+            )}
+            {/* 어느 글인지 */}
+            {n.postTitle && (
+              <>
+                <FileText className="size-3 shrink-0" aria-label="글" />
+                <span className="min-w-0 truncate">{n.postTitle}</span>
+                <span aria-hidden>·</span>
+              </>
+            )}
+            <span className="shrink-0 tabular-nums">{formatPostDate(n.createdAt, 'relative')}</span>
+          </span>
+        </span>
+      </button>
+      {/* 오른쪽: 안 읽음 점 · 지우기 (휴대폰에서도 쓰도록 늘 보임) */}
+      <span className="flex shrink-0 items-center gap-1 py-3 pr-2 pl-2">
+        <AnimatePresence initial={false}>
+          {!n.read && (
+            <motion.span
+              aria-label="안 읽음"
+              initial={{ opacity: 0, scale: 0.5 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.5 }}
+              transition={spring.snappy}
+              className="size-2 shrink-0 rounded-full bg-accent"
+            />
+          )}
+        </AnimatePresence>
+        <Tooltip label="알림 지우기" side="top">
+          <button
+            type="button"
+            aria-label="알림 지우기"
+            onClick={onDelete}
+            className="grid size-7 place-items-center rounded-md text-text-subtle transition-colors hover:bg-surface-2 hover:text-text"
+          >
+            <X className="size-3.5" />
+          </button>
+        </Tooltip>
       </span>
-      <AnimatePresence initial={false}>
-        {!n.read && (
-          <motion.span
-            aria-label="안 읽음"
-            initial={{ opacity: 0, scale: 0.5 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.5 }}
-            transition={spring.snappy}
-            className="mt-1.5 size-2 shrink-0 rounded-full bg-accent"
-          />
-        )}
-      </AnimatePresence>
-    </button>
+    </div>
   );
 }
 

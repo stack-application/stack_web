@@ -1,6 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { ArrowLeft, Eye, FileX, Heart, Megaphone, MessageSquare, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
+import { ArrowLeft, EyeOff, Eye, FileX, Flag, Heart, Megaphone, MessageSquare, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
+import { ReportDialog } from '@/features/reports/ReportDialog';
+import { moderate } from '@/features/reports/api';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -75,6 +77,18 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
   const canPin = can('manage_boards');
   const [confirm, setConfirm] = useState(false);
   const [pinning, setPinning] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  // 가린 글 되돌리기 (게시판 관리 권한)
+  const unhide = async () => {
+    try {
+      await moderate(qc, 'post', post.id, 'unhide');
+      patch({ hiddenAt: null });
+      void qc.invalidateQueries({ queryKey: postsKey(stack.id) });
+      toast('글을 다시 보이게 했어요.', 'success');
+    } catch (e) {
+      toast((e as Error).message, 'danger');
+    }
+  };
   // 글 캐시 고치기 (좋아요 · 공지를 바로 보이게)
   const patch = (p: Partial<Post>) => qc.setQueryData<Post | null>([...postKey(post.id), uid], (d) => (d ? { ...d, ...p } : d));
   const togglePin = async () => {
@@ -169,6 +183,18 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
             </span>
           </p>
         </div>
+        {!!uid && !mine && (
+          <Tooltip label="신고" side="bottom">
+            <button
+              type="button"
+              aria-label="글 신고"
+              onClick={() => setReporting(true)}
+              className="grid size-8 place-items-center rounded-lg text-text-subtle transition-colors hover:bg-surface-2 hover:text-danger"
+            >
+              <Flag className="size-4" />
+            </button>
+          </Tooltip>
+        )}
         {canPin && (
           <Tooltip label={post.notice ? '공지에서 내리기' : '공지로 고정'} side="bottom">
             <button
@@ -211,6 +237,23 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
         )}
       </motion.div>
 
+      {/* 운영진이 가린 글: 작성자 · 운영진에게만 보이며 안내 */}
+      {post.hiddenAt && (
+        <motion.div {...rise(3)} className="mt-5 flex items-center gap-2.5 rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-[13px]">
+          <EyeOff className="size-4 shrink-0 text-warning" />
+          <span className="min-w-0 flex-1 text-text-muted">운영진이 가린 글이에요. 작성자와 운영진에게만 보여요.</span>
+          {canPin && (
+            <button
+              type="button"
+              onClick={() => void unhide()}
+              className="h-7 shrink-0 rounded-md px-2 text-[12px] font-medium text-text transition-colors hover:bg-surface-2"
+            >
+              다시 보이게
+            </button>
+          )}
+        </motion.div>
+      )}
+
       <motion.div {...rise(3)} className="mt-6">
         <PostContent doc={post.content} />
       </motion.div>
@@ -225,6 +268,7 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
         <CommentsSection stackId={stack.id} postId={post.id} postAuthorId={post.author.id} />
       </motion.div>
 
+      <ReportDialog open={reporting} onClose={() => setReporting(false)} type="post" target={post.id} />
       <Dialog open={confirm} onClose={() => !deleting && setConfirm(false)} title="글을 지울까요?" description="지운 글은 되돌릴 수 없어요.">
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setConfirm(false)} disabled={deleting}>

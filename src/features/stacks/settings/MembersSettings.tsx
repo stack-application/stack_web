@@ -7,6 +7,7 @@ import { AutoHeight } from '@/components/ui/AutoHeight';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '@/components/ui/Menu';
+import { Select } from '@/components/ui/Select';
 import { Swap } from '@/components/ui/Swap';
 import { toast } from '@/components/ui/Toaster';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -212,8 +213,8 @@ function MembersTab({
 
   return (
     <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border-strong bg-bg px-3 focus-within:border-accent">
+      <div className="flex items-center gap-2">
+        <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-border-strong bg-bg px-3 focus-within:border-accent">
           <Search className="size-4 shrink-0 text-text-subtle" />
           <input
             value={q}
@@ -222,18 +223,27 @@ function MembersTab({
             className="h-full min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-text-subtle"
           />
         </label>
+        {/* 클래스로 거르기 (드롭다운) */}
         {classes.length > 0 && (
-          <div className="no-scrollbar flex gap-1 overflow-x-auto">
-            <FilterChip on={classFilter === null} onClick={() => setClassFilter(null)}>
-              전체
-            </FilterChip>
-            {classes.map((c) => (
-              <FilterChip key={c.id} on={classFilter === c.id} onClick={() => setClassFilter(c.id)}>
-                <span className="size-2 rounded-full" style={{ background: c.color }} />
-                {c.name}
-              </FilterChip>
-            ))}
-          </div>
+          <Select
+            label="클래스로 거르기"
+            menuLabel="클래스"
+            size="md"
+            placement="bottom-end"
+            width={200}
+            className="shrink-0"
+            value={classFilter ?? ''}
+            onChange={(v) => setClassFilter(v || null)}
+            options={[
+              { value: '', label: '전체 클래스' },
+              ...classes.map((c, i) => ({
+                value: c.id,
+                label: c.name,
+                separated: i === 0,
+                icon: <span className="size-2.5 rounded-full" style={{ background: c.color }} />,
+              })),
+            ]}
+          />
         )}
       </div>
 
@@ -265,21 +275,6 @@ function MembersTab({
         </Swap>
       </div>
     </section>
-  );
-}
-
-function FilterChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] whitespace-nowrap transition-colors',
-        on ? 'border-transparent bg-surface-2 font-medium text-text ring-1 ring-border-strong' : 'border-border text-text-muted hover:text-text',
-      )}
-    >
-      {children}
-    </button>
   );
 }
 

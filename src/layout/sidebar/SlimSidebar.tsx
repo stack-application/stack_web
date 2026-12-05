@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { Bell, ChevronsRight, Clock3, Compass, Newspaper, Plus, Search } from 'lucide-react';
+import { Bell, ChevronsRight, Clock3, Compass, Newspaper, Plus, Search, ShieldCheck } from 'lucide-react';
 import { useContext, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { StackAvatar } from '@/components/StackAvatar';
@@ -20,6 +20,7 @@ import { PanelSwap } from './PanelSwap';
 import { StackIconShare } from './stackIconShare';
 import { prefetchBoards } from '@/features/stacks/boards/api';
 import { useUnreadCount } from '@/features/notifications/api';
+import { useIsSiteAdmin } from '@/features/reports/api';
 
 /**
  * 얇은(아이콘) 사이드바. 기본 사이드바와 같은 메뉴를 아이콘 + 툴팁으로.
@@ -28,6 +29,7 @@ import { useUnreadCount } from '@/features/notifications/api';
 export function SlimSidebar({ canExpand }: { canExpand: boolean }) {
   const { pathname } = useLocation();
   const unreadNotes = useUnreadCount().data ?? 0;
+  const isAdmin = !!useIsSiteAdmin().data;
   const { slug: stackSlug, stack } = useCurrentStack();
   const { data: stacks } = useMyStacks();
   const shareIcons = useContext(StackIconShare);
@@ -80,6 +82,11 @@ export function SlimSidebar({ canExpand }: { canExpand: boolean }) {
                   <SlimItem to="/explore" label="Stack 탐색" active={pathname.startsWith('/explore')}>
                     <Compass className="size-[18px]" />
                   </SlimItem>
+                  {isAdmin && (
+                    <SlimItem to="/admin" label="운영" active={pathname.startsWith('/admin')}>
+                      <ShieldCheck className="size-[18px]" />
+                    </SlimItem>
+                  )}
 
                   <div className="my-2 h-px w-7 shrink-0 bg-border" />
 

@@ -9,6 +9,7 @@ import { useMe, useMeRealtime } from '@/features/auth/useMe';
 import { SearchPalette, useSearchPalette } from '@/features/search/SearchPalette';
 import { useMyStacksRealtime } from '@/features/stacks/queries';
 import { useNotificationsRealtime, usePushOpen } from '@/features/notifications/hooks';
+import { SuspensionBanner } from '@/features/reports/SuspensionBanner';
 import { useHotkey } from '@/hooks/useHotkey';
 import { useIsDesktop, useIsPhone } from '@/hooks/useMediaQuery';
 import { spring } from '@/lib/motion';
@@ -159,6 +160,7 @@ export function AppShell() {
         <SidebarExpandButton hidden={!!focusTitle} />
         {/* 본문 스크롤: 막대가 자리를 차지하지 않음 (스크롤이 생기거나 없어져도 폭이 그대로) */}
         <ScrollArea as="main" id="main" tabIndex={-1} contain={false} outerClassName="flex-1" className="relative outline-none">
+          <SuspensionBanner />
           <AnimatePresence mode="popLayout" initial={false} custom={direction}>
             <motion.div
               key={area}

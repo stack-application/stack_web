@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Search, Settings, SquarePen, Users } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { ArrowLeft, Flag, Search, Settings, SquarePen, Users } from 'lucide-react';
+import { ReportDialog } from '@/features/reports/ReportDialog';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useMatch, useNavigate } from 'react-router';
 import { Collapse } from '@/components/ui/Collapse';
 import { ScrollArea } from '@/components/ui/ScrollArea';
@@ -99,6 +100,7 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
   const parts = useStackParts(stack);
   const layoutId = useStackIconLayoutId(stack.id);
   const counts = useStackCounts(stack.id).data;
+  const [reporting, setReporting] = useState(false);
   useCloseOnPick(parts.nav.id);
   const uid = useUserId();
   const showJoin = !stack.deletionScheduledFor && (!uid || (!!status.data && !status.data.role));
@@ -144,6 +146,17 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
               </span>
             </motion.span>
           </Link>
+          {/* Stack 신고: 로그인했고 이 Stack 주인이 아니면 */}
+          {!!uid && status.data && status.data.role !== 'owner' && (
+            <FadeIn className="shrink-0" delay={0.05}>
+              <Tooltip label="Stack 신고" side="bottom">
+                <IconButton aria-label="Stack 신고" onClick={() => setReporting(true)} className="size-7 shrink-0 text-text-subtle hover:text-danger">
+                  <Flag className="size-4" />
+                </IconButton>
+              </Tooltip>
+              <ReportDialog open={reporting} onClose={() => setReporting(false)} type="stack" target={stack.id} />
+            </FadeIn>
+          )}
           {canManage && (
             <FadeIn className="shrink-0" delay={0.05}>
               <Tooltip label={onSettings ? 'Stack 으로 돌아가기' : 'Stack 설정'} side="bottom">

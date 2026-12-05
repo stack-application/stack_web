@@ -112,10 +112,71 @@ function Carousel({ slides, ratio, linked }: { slides: Slide[]; ratio: Ratio; li
     const hi = Math.ceil(v) + 1;
     setRange((r) => (r[0] === lo && r[1] === hi ? r : [lo, hi]));
   });
+  const anim = useRef<ReturnType<typeof animate> | null>(null);
+  const go = (to: number) => {
+    anim.current?.stop();
+    anim.current = animate(x, to, spring.smooth);
+  };
   useEffect(() => {
-    const c = animate(x, pos, spring.smooth);
-    return () => c.stop();
+    go(pos);
+    return () => anim.current?.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos, x]);
+
+  // ── 끌어서 넘기기 (마우스 · 손가락) ──
+  // 끄는 동안 띠가 손을 따라오고, 놓으면 많이 밀었거나 빠르게 튕겼을 때 옆 사진으로 · 아니면 제자리로
+  const box = useRef<HTMLDivElement>(null);
+  const dragged = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (n < 2 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if ((e.target as HTMLElement).closest('button')) return;
+    const el = box.current;
+    if (!el) return;
+    const width = el.getBoundingClientRect().width || 1;
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const start = x.get();
+    const base = Math.round(start);
+    let moving = false;
+    let lastX = sx;
+    let lastT = performance.now();
+    let vx = 0;
+    dragged.current = false;
+    const move = (ev: PointerEvent) => {
+      const dx = ev.clientX - sx;
+      if (!moving) {
+        // 세로로 더 움직이면 페이지 스크롤에 맡김
+        if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(ev.clientY - sy)) return;
+        moving = true;
+        dragged.current = true;
+        setDragging(true);
+        anim.current?.stop();
+        el.setPointerCapture?.(ev.pointerId);
+      }
+      const now = performance.now();
+      vx = (ev.clientX - lastX) / Math.max(now - lastT, 1);
+      lastX = ev.clientX;
+      lastT = now;
+      x.set(start - dx / width);
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      if (!moving) return;
+      setDragging(false);
+      const dx = lastX - sx;
+      const flick = Math.abs(vx) > 0.45;
+      const far = Math.abs(dx) > width * 0.2;
+      const to = flick || far ? base + (dx < 0 ? 1 : -1) : base;
+      if (to === pos) go(to);
+      setPos(to);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  };
   useEffect(() => {
     if (n < 2 || paused) return;
     const t = window.setInterval(() => setPos((p) => p + 1), 5000);
@@ -138,10 +199,23 @@ function Carousel({ slides, ratio, linked }: { slides: Slide[]; ratio: Ratio; li
 
   return (
     <div
-      className="relative overflow-hidden rounded-xl bg-surface-2"
+      ref={box}
+      className={cn(
+        'relative touch-pan-y overflow-hidden rounded-xl bg-surface-2 select-none',
+        n > 1 && (dragging ? 'cursor-grabbing' : 'cursor-grab'),
+      )}
       style={{ aspectRatio: `${ratio} / 1` }}
       onPointerEnter={() => setPaused(true)}
-      onPointerLeave={() => setPaused(false)}
+      onPointerLeave={() => !dragging && setPaused(false)}
+      onPointerDown={onPointerDown}
+      // 끈 뒤에는 사진 링크가 열리지 않게
+      onClickCapture={(e) => {
+        if (dragged.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          dragged.current = false;
+        }
+      }}
     >
       <motion.div className="absolute inset-0" style={{ x: n > 1 ? trackX : 0 }}>
         {cells.map((k) => {
@@ -168,7 +242,7 @@ function Carousel({ slides, ratio, linked }: { slides: Slide[]; ratio: Ratio; li
             type="button"
             aria-label="이전 배너"
             onClick={() => setPos((p) => p - 1)}
-            className="absolute top-1/2 left-2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-bg/70 text-text opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100 hover:bg-bg/90"
+            className="absolute top-1/2 left-2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-bg/70 text-text opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100 hover:bg-bg/90 pointer-coarse:hidden"
           >
             <ChevronLeft className="size-4" />
           </button>
@@ -176,7 +250,7 @@ function Carousel({ slides, ratio, linked }: { slides: Slide[]; ratio: Ratio; li
             type="button"
             aria-label="다음 배너"
             onClick={() => setPos((p) => p + 1)}
-            className="absolute top-1/2 right-2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-bg/70 text-text opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100 hover:bg-bg/90"
+            className="absolute top-1/2 right-2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-bg/70 text-text opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100 hover:bg-bg/90 pointer-coarse:hidden"
           >
             <ChevronRight className="size-4" />
           </button>

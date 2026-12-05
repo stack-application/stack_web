@@ -32,6 +32,7 @@ import { SaveBar } from './SaveBar';
 import { SECTIONS, type SettingsSection } from './sections';
 import { SettingsNav } from './SettingsNav';
 import { DESC_MAX, NAME_MAX, useBasicDraft, type BasicDraft } from './useBasicDraft';
+import { ReportsPanel } from '@/features/reports/ReportsPanel';
 import { Collapse } from '@/components/ui/Collapse';
 
 const stackUrl = (slug: string) => `${window.location.host}${import.meta.env.BASE_URL}s/${slug}`;
@@ -167,6 +168,8 @@ function SettingsBody({ stack, status, sections, current }: { stack: StackSummar
               <ClassesSettings draft={classes} disabled={scheduled} />
             ) : current.id === 'join' ? (
               <JoinSettings stack={stack} draft={join} locked={scheduled} />
+            ) : current.id === 'reports' ? (
+              <ReportsPanel stackId={stack.id} siteAdmin={false} />
             ) : (
               <Swap id={scheduled ? 'requested' : 'zone'}>
                 {scheduled ? (

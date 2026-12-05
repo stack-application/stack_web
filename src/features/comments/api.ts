@@ -22,6 +22,8 @@ export interface Comment {
   content: JSONContent;
   hasImage: boolean;
   deleted: boolean;
+  /** 운영진이 가린 댓글 (내용은 비어 있음) */
+  hidden: boolean;
   replyCount: number;
   likeCount: number;
   /** 내가 좋아요를 눌렀는지 */
@@ -42,6 +44,7 @@ type Row = {
   content: JSONContent;
   has_image: boolean;
   deleted: boolean;
+  hidden: boolean;
   reply_count: number;
   like_count: number;
   created_at: string;
@@ -52,7 +55,7 @@ type Row = {
 };
 
 const COLUMNS =
-  'id, post_id, parent_id, content, has_image, deleted, reply_count, like_count, created_at, edited_at, author:profiles!author_id(id, handle, display_name, avatar_url, avatar_path), reply_user:profiles!reply_to_user(id, display_name)';
+  'id, post_id, parent_id, content, has_image, deleted, hidden, reply_count, like_count, created_at, edited_at, author:profiles!author_id(id, handle, display_name, avatar_url, avatar_path), reply_user:profiles!reply_to_user(id, display_name)';
 
 const toComment = (r: Row): Comment => ({
   id: r.id,
@@ -63,6 +66,7 @@ const toComment = (r: Row): Comment => ({
   content: r.content,
   hasImage: r.has_image,
   deleted: r.deleted,
+  hidden: r.hidden,
   replyCount: r.reply_count,
   likeCount: r.like_count,
   liked: !!r.my_like?.length,

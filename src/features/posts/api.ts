@@ -33,6 +33,8 @@ export interface Post extends PostListItem {
   editedAt: string | null;
   /** 내가 좋아요를 눌렀는지 (로그인했을 때만) */
   liked: boolean;
+  /** 운영진이 가린 글 (작성자 · 운영진만 볼 수 있음) */
+  hiddenAt: string | null;
 }
 
 export const LIST_COLUMNS =
@@ -181,12 +183,12 @@ export function usePost(id: string | undefined) {
       // 내 좋아요: 정책상 내 것만 보이므로 붙여서 한 번에
       const { data, error } = await supabase
         .from('stack_posts')
-        .select(`${LIST_COLUMNS}, stack_id, content, edited_at${uid ? ', my_like:stack_post_likes(user_id)' : ''}`)
+        .select(`${LIST_COLUMNS}, stack_id, content, edited_at, hidden_at${uid ? ', my_like:stack_post_likes(user_id)' : ''}`)
         .eq('id', id!)
-        .maybeSingle<Row & { stack_id: string; content: JSONContent; edited_at: string | null; my_like?: { user_id: string }[] }>();
+        .maybeSingle<Row & { stack_id: string; content: JSONContent; edited_at: string | null; hidden_at: string | null; my_like?: { user_id: string }[] }>();
       if (error) throw new Error('글을 불러오지 못했어요.');
       if (!data) return null;
-      return { ...toItem(data), stackId: data.stack_id, content: data.content, editedAt: data.edited_at, liked: !!data.my_like?.length };
+      return { ...toItem(data), stackId: data.stack_id, content: data.content, editedAt: data.edited_at, liked: !!data.my_like?.length, hiddenAt: data.hidden_at };
     },
   });
 }

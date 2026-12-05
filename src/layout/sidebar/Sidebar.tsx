@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { Bell, ChevronRight, Clock3, Compass, Newspaper, Plus, Search } from 'lucide-react';
+import { Bell, ChevronRight, Clock3, Compass, Newspaper, Plus, Search, ShieldCheck } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { CountBadge } from '@/components/ui/CountBadge';
 import { Pop, Swap } from '@/components/ui/Swap';
@@ -23,6 +23,7 @@ import { FadeIn, PanelSwap } from './PanelSwap';
 import { useStackIconLayoutId } from './stackIconShare';
 import { prefetchBoards } from '@/features/stacks/boards/api';
 import { useUnreadCount } from '@/features/notifications/api';
+import { useIsSiteAdmin } from '@/features/reports/api';
 
 /**
  * 사이드바. 데스크톱 고정 / 잠깐 보기 / 태블릿 띄워 보기 / 휴대폰 서랍이 모두 이 컴포넌트를 쓴다.
@@ -31,6 +32,7 @@ import { useUnreadCount } from '@/features/notifications/api';
 export function Sidebar({ mode }: { mode: SidebarMode }) {
   const { pathname } = useLocation();
   const unreadNotes = useUnreadCount().data ?? 0;
+  const isAdmin = !!useIsSiteAdmin().data;
   const { slug: stackSlug, stack } = useCurrentStack();
 
   return (
@@ -74,6 +76,7 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
                     <NavItem to="/" icon={<Newspaper className="size-4" />} label="피드" active={pathname === '/'} />
                     <NavItem to="/notifications" icon={<Bell className="size-4" />} label="알림" active={pathname === '/notifications'} unread={unreadNotes} badgeLabel="안 읽은 알림" />
                     <NavItem to="/explore" icon={<Compass className="size-4" />} label="Stack 탐색" active={pathname.startsWith('/explore')} />
+                    {isAdmin && <NavItem to="/admin" icon={<ShieldCheck className="size-4" />} label="운영" active={pathname.startsWith('/admin')} />}
                   </motion.nav>
                   <MyStacks />
                 </ScrollArea>
