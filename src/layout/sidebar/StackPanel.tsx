@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Flag, Search, Settings, SquarePen, Users } from 'lucide-react';
+import { formatPostDate } from '@/features/widgets/posts/postsConfig';
+import { Activity, ArrowLeft, Check, Crown, FileText, Flag, Search, Settings, ShieldCheck, SquarePen, Users } from 'lucide-react';
 import { ReportDialog } from '@/features/reports/ReportDialog';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useMatch, useNavigate } from 'react-router';
@@ -113,9 +114,8 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
   return (
     <WidgetListContext.Provider value={parts.list}>
       <div className="flex min-h-0 flex-1 flex-col">
-        {/* 이름표: 나가기 · 로고 · 이름 · 설정 */}
-        <div className="-mt-1.5 flex items-center gap-0.5 px-2 pb-1">
-          {/* 아이콘은 목록에서 날아와 앉고, 나머지는 살짝 떠오르며 나타남 */}
+        {/* 맨 위 줄: 나가기 · (신고 · 설정) */}
+        <div className="-mt-1.5 flex items-center gap-0.5 px-2">
           <FadeIn className="shrink-0">
             <Tooltip label="나가기" side="bottom">
               <IconButton aria-label="Stack 나가기" onClick={() => navigate(back)} className="size-7 shrink-0 text-text-subtle">
@@ -123,29 +123,7 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
               </IconButton>
             </Tooltip>
           </FadeIn>
-          <Link to={`/s/${stack.slug}`} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 transition-colors hover:bg-surface-2/60">
-            <motion.span
-              layoutId={layoutId}
-              layoutCrossfade={false}
-              className="size-8 shrink-0 overflow-hidden text-[14px]"
-              style={{ borderRadius: 8 }}
-              transition={spring.smooth}
-            >
-              <StackAvatar name={stack.name} icon={stack.icon} />
-            </motion.span>
-            <motion.span className="min-w-0" initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} transition={{ ...spring.smooth, delay: 0.05 }}>
-              <span className="block truncate text-[14px] leading-tight font-semibold tracking-tight">{stack.name}</span>
-              {/* 멤버 수 (실시간). 줄 높이는 미리 잡아 둬서 숫자가 뜰 때 이름이 움직이지 않게 */}
-              <span className="flex h-4 min-w-0 items-center text-[11px] text-text-subtle">
-                <Pop show={counts !== undefined} className="inline-flex shrink-0 items-center gap-1 tabular-nums">
-                  <Users className="size-3" />
-                  <span>
-                    멤버 <AnimatedNumber value={counts?.members ?? 0} />명
-                  </span>
-                </Pop>
-              </span>
-            </motion.span>
-          </Link>
+          <span className="flex-1" />
           {/* Stack 신고: 로그인했고 이 Stack 주인이 아니면 */}
           {!!uid && status.data && status.data.role !== 'owner' && (
             <FadeIn className="shrink-0" delay={0.05}>
@@ -174,6 +152,75 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
             </FadeIn>
           )}
         </div>
+
+        {/* 이름표: 로고 · 이름 · 내 역할 · 소개 · 숫자 (아이콘은 목록에서 날아와 앉고, 나머지는 떠오르며) */}
+        <Link to={`/s/${stack.slug}`} className="mx-2 mt-1 flex flex-col gap-2.5 rounded-xl px-2 py-2 transition-colors hover:bg-surface-2/60">
+          <span className="flex min-w-0 items-center gap-3">
+            <motion.span
+              layoutId={layoutId}
+              layoutCrossfade={false}
+              className="size-11 shrink-0 overflow-hidden text-[18px]"
+              style={{ borderRadius: 12 }}
+              transition={spring.smooth}
+            >
+              <StackAvatar name={stack.name} icon={stack.icon} />
+            </motion.span>
+            <motion.span
+              className="flex min-w-0 flex-col gap-1"
+              initial={{ opacity: 0, x: -4 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ ...spring.smooth, delay: 0.05 }}
+            >
+              <span className="truncate text-[15px] leading-tight font-bold tracking-tight">{stack.name}</span>
+              {/* 내 역할 (멤버일 때만). 로그인했으면 자리를 미리 잡아 둠 (불러오는 동안 이름이 움직이지 않게) */}
+              {!!uid && (status.isPending || !!status.data?.role) && (
+                <span className="flex h-[18px] items-center">
+                  <Pop show={!!status.data?.role} className="inline-flex">
+                    <span
+                      className={cn(
+                        'inline-flex h-[18px] items-center gap-1 rounded-md px-1.5 text-[11px] font-medium',
+                        status.data?.role === 'member' ? 'bg-surface-2 text-text-muted' : 'bg-accent-soft text-accent',
+                      )}
+                    >
+                      {status.data?.role === 'owner' ? (
+                        <Crown className="size-3" />
+                      ) : status.data?.role === 'admin' ? (
+                        <ShieldCheck className="size-3" />
+                      ) : (
+                        <Check className="size-3" />
+                      )}
+                      {status.data?.role === 'owner' ? '주인' : status.data?.role === 'admin' ? '운영진' : '가입함'}
+                    </span>
+                  </Pop>
+                </span>
+              )}
+            </motion.span>
+          </span>
+          {stack.description && (
+            <FadeIn delay={0.07}>
+              <span className="line-clamp-2 text-[12px] leading-relaxed text-text-muted">{stack.description}</span>
+            </FadeIn>
+          )}
+          {/* 숫자 (실시간). 줄 높이는 미리 잡아 둠 */}
+          <span className="flex h-4 min-w-0 flex-wrap items-center gap-x-3 overflow-hidden text-[11px] text-text-subtle tabular-nums">
+            <Pop show={counts !== undefined} className="inline-flex shrink-0 items-center gap-1">
+              <Users className="size-3" />
+              <span>
+                멤버 <AnimatedNumber value={counts?.members ?? 0} />
+              </span>
+            </Pop>
+            <Pop show={counts !== undefined} className="inline-flex shrink-0 items-center gap-1">
+              <FileText className="size-3" />
+              <span>
+                글 <AnimatedNumber value={counts?.posts ?? 0} />
+              </span>
+            </Pop>
+            <Pop show={!!counts?.lastPostAt} className="inline-flex min-w-0 items-center gap-1">
+              <Activity className="size-3 shrink-0" />
+              <span className="truncate">새 글 {counts?.lastPostAt ? formatPostDate(counts.lastPostAt, 'relative') : ''}</span>
+            </Pop>
+          </span>
+        </Link>
 
         {/* 첫 화면: 검색 · 가입 · 글쓰기 (설정으로 가면 접히며 사라짐) */}
         {/* AnimatePresence initial={false} 는 안쪽 FadeIn 까지 막으므로: 처음엔 Collapse 만 멈춰 두고 안쪽은 떠오르게 */}
