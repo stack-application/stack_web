@@ -13,6 +13,7 @@ export function Swap({
   className,
   inline = false,
   fill = false,
+  row = false,
   appear = false,
 }: {
   id: string;
@@ -21,15 +22,17 @@ export function Swap({
   inline?: boolean;
   /** 남은 높이를 채움 (부모가 flex 세로일 때) */
   fill?: boolean;
+  /** 가로 줄 안에서 남은 폭을 채우고 줄어들 수 있게 (머리 줄의 제목 ↔ 입력 칸 등, 내용이 폭을 밀어내지 않음) */
+  row?: boolean;
   /** 처음 그려질 때도 나타나는 애니메이션 (안쪽 요소의 첫 애니메이션도 막지 않음) */
   appear?: boolean;
 }) {
   return (
-    <div className={cn('relative', inline && 'inline-flex', fill && 'flex flex-1 flex-col', className)}>
+    <div className={cn('relative', inline && 'inline-flex', fill && 'flex flex-1 flex-col', row && 'flex min-w-0 items-center', className)}>
       <AnimatePresence mode="popLayout" initial={appear}>
         <motion.div
           key={id}
-          className={inline ? 'inline-flex' : fill ? 'flex min-h-0 flex-1 flex-col' : undefined}
+          className={inline ? 'inline-flex' : fill ? 'flex min-h-0 flex-1 flex-col' : row ? 'flex min-w-0 flex-1 items-center' : undefined}
           initial={{ opacity: 0, y: 4, filter: 'blur(2px)' }}
           animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
           exit={{ opacity: 0, y: -4, filter: 'blur(2px)', transition: { duration: 0.12 } }}

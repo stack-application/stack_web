@@ -71,7 +71,7 @@ export function MessagesPage() {
     <div className="relative flex-1">
       <div className="absolute inset-0 flex">
         {(wide || !handle) && (
-          <aside className={cn('flex min-h-0 flex-col', wide ? 'w-[320px] shrink-0 border-r border-border' : 'flex-1')}>
+          <aside className={cn('flex min-h-0 min-w-0 flex-col', wide ? 'w-[320px] shrink-0 border-r border-border' : 'flex-1')}>
             <ConversationList active={handle} />
           </aside>
         )}
@@ -120,9 +120,9 @@ function ConversationList({ active }: { active?: string }) {
     <>
       {/* 머리: 오른쪽 대화 머리와 같은 높이 · 같은 밑줄. 오른쪽에 찾기 · 정렬 (찾기를 누르면 머리가 입력 칸으로) */}
       <div className="flex h-14 shrink-0 items-center gap-1 border-b border-border pr-3 pl-5 lg:h-16">
-        <Swap id={searching ? 'search' : 'title'} className="flex min-w-0 flex-1 items-center">
+        <Swap id={searching ? 'search' : 'title'} row className="flex-1">
           {searching ? (
-            <div className="flex h-9 w-full items-center gap-2 rounded-lg border border-border-strong bg-bg pr-[3px] pl-2.5 transition-colors focus-within:border-accent">
+            <div className="flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border border-border-strong bg-bg pr-[3px] pl-2.5 transition-colors focus-within:border-accent">
               <Search className="size-3.5 shrink-0 text-text-subtle" />
               <input
                 autoFocus
@@ -130,6 +130,8 @@ function ConversationList({ active }: { active?: string }) {
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
                 maxLength={40}
+                // 입력 칸 기본 폭(글자 20개)이 머리 줄을 밀어내지 않게 — 폭은 남은 자리만큼
+                size={1}
                 placeholder="이름 · 아이디 · 메시지로 찾기"
                 aria-label="대화 찾기"
                 className="h-full min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-text-subtle"
