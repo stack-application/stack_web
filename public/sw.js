@@ -1,10 +1,105 @@
-// Stack 기기 알림 (백그라운드). 캐시 · 오프라인 기능은 없음 — 알림 받기 · 누르면 열기 · 읽음으로 표시만.
+// Stack 서비스 워커: 앱 설치(PWA) · 빠른 시작 · 끊겼을 때 첫 화면 · 기기 알림.
+//
+// 캐시 (같은 사이트의 GET 만. 서버 데이터 · 로그인 · 사진 저장소는 캐시하지 않음):
+//   · 화면(문서 이동): 먼저 네트워크 → 끊기면 저장해 둔 index.html (앱이 뜨고, 데이터는 다시 연결되면)
+//   · assets/ (빌드 결과, 이름에 해시): 캐시 우선 (바뀌면 이름이 달라짐)
+//   · 그 밖의 정적 파일(아이콘 등): 캐시를 먼저 보여 주고 뒤에서 새로 받아 둠
+//   · 개발 서버(localhost)에서는 캐시하지 않음 (고친 코드가 바로 보이게)
+//
+// 기기 알림 (아래):
 // 알림 내용은 서버 함수가 암호화해 보낸 { title, body, url, tag, icon, read } (url 은 앱 시작 경로 기준, 앞에 / 없음)
 //   tag: 같은 글의 알림은 같은 tag → 새 알림이 이전 것을 대신함 (내용에 "○○님 외 N명" 으로 합쳐짐)
 //   read: { endpoint, id, token } — "읽음으로 표시" 를 누르면 서버 함수로 보냄 (서명으로만 확인)
 
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+const VERSION = 'v1';
+const SHELL = `stack-shell-${VERSION}`;
+const ASSETS = `stack-assets-${VERSION}`;
+const STATIC = `stack-static-${VERSION}`;
+const DEV = ['localhost', '127.0.0.1', '[::1]'].includes(self.location.hostname);
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
+  if (DEV) return;
+  // 끊겼을 때 띄울 앱 첫 화면
+  event.waitUntil(
+    caches
+      .open(SHELL)
+      .then((c) => c.add(new Request(new URL('./', self.registration.scope).href, { cache: 'reload' })))
+      .catch(() => {}),
+  );
+});
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    (async () => {
+      // 예전 버전 캐시 정리
+      const keep = [SHELL, ASSETS, STATIC];
+      for (const k of await caches.keys()) if (k.startsWith('stack-') && !keep.includes(k)) await caches.delete(k);
+      await self.clients.claim();
+    })(),
+  ),
+);
+
+self.addEventListener('fetch', (event) => {
+  if (DEV) return;
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
+
+  // 화면 이동: 네트워크 먼저, 끊기면 앱 첫 화면 (최신 첫 화면은 저장해 둠)
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      (async () => {
+        try {
+          const res = await fetch(req);
+          // GitHub Pages 는 모르는 주소에 404 상태로 앱을 줌 → 그래도 앱 첫 화면이므로 저장하지는 않고 그대로
+          if (res.ok && url.href === new URL('./', self.registration.scope).href) {
+            const copy = res.clone();
+            caches.open(SHELL).then((c) => c.put(new URL('./', self.registration.scope).href, copy)).catch(() => {});
+          }
+          return res;
+        } catch {
+          return (await caches.match(new URL('./', self.registration.scope).href)) ?? Response.error();
+        }
+      })(),
+    );
+    return;
+  }
+
+  const path = url.href.slice(self.registration.scope.length);
+  // 빌드 결과 (해시 이름): 캐시 우선
+  if (path.startsWith('assets/')) {
+    event.respondWith(
+      (async () => {
+        const hit = await caches.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(ASSETS).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      })(),
+    );
+    return;
+  }
+
+  // 정적 파일 (아이콘 · 이모지 목록 등): 있으면 바로, 뒤에서 새로 받아 둠. 서비스 워커 · 매니페스트는 늘 새로
+  if (path === 'sw.js' || path === 'manifest.webmanifest') return;
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(STATIC);
+      const hit = await cache.match(req);
+      const fresh = fetch(req)
+        .then((res) => {
+          if (res.ok) cache.put(req, res.clone()).catch(() => {});
+          return res;
+        })
+        .catch(() => hit ?? Response.error());
+      return hit ?? fresh;
+    })(),
+  );
+});
 
 const scope = () => self.registration.scope;
 // 앱 안 주소만 (다른 곳으로 열리지 않게)

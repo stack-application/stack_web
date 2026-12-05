@@ -21,6 +21,8 @@ import { pingSupabase } from '@/lib/supabase';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
 import { Collapse } from '@/components/ui/Collapse';
+import { isIosBrowser, promptInstall, useInstall } from '@/features/pwa/install';
+import { Download, Share } from 'lucide-react';
 
 export function SettingsPage() {
   return (
@@ -33,6 +35,7 @@ export function SettingsPage() {
         <ProfileSlot />
         <ThemeManager />
         <SidebarStyleSection />
+        <InstallSection />
         <Section title="Stack 연결 상태" description="Stack 서버와 잘 연결되어 있는지 확인해요.">
           <ConnectionStatus />
         </Section>
@@ -238,5 +241,44 @@ function ConnectionStatus() {
         </motion.span>
       </motion.button>
     </div>
+  );
+}
+
+/** 앱으로 설치 (홈 화면 · 작업 표시줄에서 바로 열기) */
+function InstallSection() {
+  const prompt = useInstall((st) => st.prompt);
+  const installed = useInstall((st) => st.installed);
+  const ios = isIosBrowser();
+  const state = installed ? 'installed' : prompt ? 'ready' : ios ? 'ios' : 'menu';
+  return (
+    <Section
+      title="앱으로 설치"
+      description={
+        state === 'ios'
+          ? '공유 버튼을 누른 뒤 "홈 화면에 추가"를 고르면 앱처럼 쓸 수 있어요.'
+          : '설치하면 홈 화면이나 작업 표시줄에서 바로 열 수 있어요.'
+      }
+    >
+      <Swap id={state} inline>
+        {state === 'installed' ? (
+          <span className="text-sm text-text-muted">이 기기에 설치되어 있어요</span>
+        ) : state === 'ready' ? (
+          <Button
+            variant="primary"
+            icon={<Download className="size-4" />}
+            onClick={() => void promptInstall().then((ok) => ok && toast('Stack 을 설치했어요.', 'success'))}
+          >
+            설치하기
+          </Button>
+        ) : state === 'ios' ? (
+          <span className="inline-flex items-center gap-1.5 text-sm text-text-muted">
+            <Share className="size-4" />
+            공유 → 홈 화면에 추가
+          </span>
+        ) : (
+          <span className="text-sm text-text-subtle">브라우저 메뉴의 "앱 설치"로 설치할 수 있어요</span>
+        )}
+      </Swap>
+    </Section>
   );
 }

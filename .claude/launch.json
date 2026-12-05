@@ -35,6 +35,21 @@
         "--strictPort"
       ],
       "port": 4173
+    },
+    {
+      "name": "preview-pages",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "--base",
+        "/stack_web/",
+        "--port",
+        "4174",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 4174
     }
   ]
 }

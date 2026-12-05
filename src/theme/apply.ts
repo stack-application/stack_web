@@ -1,4 +1,5 @@
 import { DARK, LIGHT } from './builtins';
+import { luminance } from './color';
 import type { Theme, ThemeColors } from './tokens';
 
 const CACHE_KEY = 'stack:theme-cache';
@@ -30,6 +31,10 @@ export function applyTheme(theme: Theme, { animate = true, system = false } = {}
     root.dataset.scheme = theme.scheme;
     root.style.colorScheme = theme.scheme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.colors.bg);
+    // 아이폰 홈 화면 앱의 상태 표시줄 (다음에 켤 때 반영): 어두운 배경은 투명 · 흰 글자, 밝은 배경은 흰 바탕 · 검은 글자
+    document
+      .querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+      ?.setAttribute('content', luminance(theme.colors.bg) < 0.4 ? 'black-translucent' : 'default');
   }, animate);
 
   // 다음 방문 첫 페인트용 캐시 (public/theme-init.js 가 읽음)
