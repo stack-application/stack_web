@@ -162,8 +162,12 @@ function StackStrip({ stacks, value, onChange }: { stacks: StackSummary[]; value
         </StripItem>
       ))}
       <Link to="/explore" className="group flex w-[68px] shrink-0 flex-col items-center gap-1.5 rounded-xl py-1.5">
-        <span className="grid size-[52px] place-items-center rounded-2xl border border-dashed border-border-strong text-text-subtle transition-colors group-hover:border-accent group-hover:text-accent">
-          <Plus className="size-5" />
+        {/* 점선 테두리: 기본 점선은 둥근 모서리에서 점이 끊겨 잘린 듯 보여서, 둘레를 같은 간격으로 나눠 그림 */}
+        <span className="relative grid size-[52px] place-items-center text-text-subtle transition-colors group-hover:text-accent">
+          <svg aria-hidden viewBox="0 0 52 52" className="absolute inset-0 size-full text-border-strong transition-colors group-hover:text-accent">
+            <rect x="0.75" y="0.75" width="50.5" height="50.5" rx="15.25" fill="none" stroke="currentColor" strokeWidth="1.5" pathLength="96" strokeDasharray="3 3" />
+          </svg>
+          <Plus className="relative size-5" />
         </span>
         <span className="w-full truncate text-center text-[11.5px] text-text-subtle">찾아보기</span>
       </Link>

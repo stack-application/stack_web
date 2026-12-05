@@ -11,7 +11,8 @@ export function StackAvatar({ name, icon, className }: { name: string; icon: Sta
     <span
       aria-hidden
       className={cn('relative grid size-full place-items-center overflow-hidden font-semibold select-none', light ? 'text-[#101214]' : 'text-white', className)}
-      style={{ backgroundColor: icon.color }}
+      // 사진이 있으면 배경색을 깔지 않음 (둥근 모서리 가장자리로 첫 글자 색이 비쳐 테두리처럼 보이지 않게)
+      style={{ backgroundColor: icon.url && !failed ? undefined : icon.color }}
     >
       {icon.url && !failed ? (
         // 칸 전체에 고정 (감싼 곳의 글자 크기 · 글 사진 스타일과 상관없이 꽉 채움)
