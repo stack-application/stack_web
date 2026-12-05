@@ -3,7 +3,8 @@ import { motion } from 'motion/react';
 import { ArrowLeft, EyeOff, Eye, FileX, Flag, Heart, Megaphone, MessageSquare, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
 import { ReportDialog } from '@/features/reports/ReportDialog';
 import { moderate } from '@/features/reports/api';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { markPostNotificationsRead } from '@/features/notifications/api';
 import { Link, useNavigate, useParams } from 'react-router';
 import { UserAvatar } from '@/components/UserAvatar';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
@@ -41,6 +42,13 @@ export function PostPage() {
   const { data: stack, isPending } = useStack(stackSlug);
   const post = usePost(postId);
   useRecordView(post.data ? post.data.id : undefined);
+  // 글을 열면 이 글의 내 알림(댓글 · 답글 · 좋아요 · 공지)을 읽음으로
+  const qc = useQueryClient();
+  const uid = useUserId();
+  const openedId = post.data?.id;
+  useEffect(() => {
+    if (uid && openedId) void markPostNotificationsRead(qc, uid, openedId);
+  }, [uid, openedId, qc]);
   usePostsRealtime(stack?.id);
 
   if (isPending) return null;
@@ -265,7 +273,7 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
 
       {/* 댓글 */}
       <motion.div {...rise(4)}>
-        <CommentsSection stackId={stack.id} postId={post.id} postAuthorId={post.author.id} />
+        <CommentsSection stackId={stack.id} postId={post.id} postAuthorId={post.author.id} total={post.comments} />
       </motion.div>
 
       <ReportDialog open={reporting} onClose={() => setReporting(false)} type="post" target={post.id} />

@@ -5,11 +5,10 @@ import { StackAvatar } from '@/components/StackAvatar';
 import { Swap } from '@/components/ui/Swap';
 import { CancelDeletionButton, deletionDate, TimeLeft } from '@/features/stacks/deletion';
 import { useStackParts } from '@/features/stacks/home/parts';
-import { useMyRole, useStack } from '@/features/stacks/queries';
+import { useMarkStackRead, useMyRole, useStack } from '@/features/stacks/queries';
 import type { StackRole, StackSummary } from '@/features/stacks/types';
 import { useSignals, WidgetListContext } from '@/features/widgets/links';
 import { useHomeEntry } from '@/features/home/api';
-import { markStackSeen } from '@/features/feed/api';
 import { PostsWidget } from '@/features/widgets/posts/PostsWidget';
 import { useRecordVisit } from '@/features/widgets/profile/profileConfig';
 import { spring } from '@/lib/motion';
@@ -52,8 +51,8 @@ function Home({ stack }: { stack: StackSummary }) {
   const parts = useStackParts(stack);
   const picked = useSignals((s) => s.board[parts.nav.id]);
   const home = useHomeEntry(stack.id);
-  // 들어와서 봤다고 기록 (피드 로고 줄의 새 글 점이 꺼짐)
-  useEffect(() => markStackSeen(stack.id), [stack.id]);
+  // 들어와서 봤다고 기록 (사이드바 새 글 배지 · 피드 로고 줄의 점이 꺼짐. 나올 때도 한 번 더)
+  useMarkStackRead(stack.id);
   // 홈이 보이는 Stack 이면 미리 받아 둠 (홈을 누르는 순간 바로 뜨게)
   useEffect(() => {
     if (home.show) void loadHome();

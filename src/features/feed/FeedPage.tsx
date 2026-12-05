@@ -14,12 +14,13 @@ import { useAuth, useUserId } from '@/features/auth/session';
 import { useExplore, usePopularPosts } from '@/features/explore/api';
 import { PopularPost, StackCard, StackRow } from '@/features/explore/parts';
 import { PrefixChip } from '@/features/stacks/boards/PrefixChip';
-import { useMyStacks } from '@/features/stacks/queries';
+import { badgesKey, useMyStacks } from '@/features/stacks/queries';
+import { supabase } from '@/lib/supabase';
 import type { StackSummary } from '@/features/stacks/types';
 import { compact, formatPostDate } from '@/features/widgets/posts/postsConfig';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
-import { markStackSeen, seenAt, toggleFeedLike, useFeed, useFeedRealtime, useLastPosts, type FeedItem, type FeedSort } from './api';
+import { toggleFeedLike, useFeed, useFeedRealtime, type FeedItem, type FeedSort } from './api';
 
 /**
  * 피드 (/): 가입한 Stack 들의 글을 한곳에
@@ -37,6 +38,7 @@ export function FeedPage() {
   const ids = stacks.map((s) => s.id);
   const [only, setOnly] = useState<string | null>(null);
   const [sort, setSort] = useState<FeedSort>('new');
+  const qc = useQueryClient();
   const pick = only && ids.includes(only) ? only : null;
   const feed = useFeed(ids, pick, sort);
   useFeedRealtime(ids);
@@ -76,7 +78,11 @@ export function FeedPage() {
                 value={pick}
                 onChange={(id) => {
                   setOnly(id);
-                  if (id) markStackSeen(id);
+                  // 피드에서 그 Stack 글만 골라 보면 본 것으로 (새 글 점 · 사이드바 배지가 꺼짐)
+                  if (id)
+                    void supabase.rpc('mark_stack_read', { p_stack: id }).then(({ error }) => {
+                      if (!error) void qc.invalidateQueries({ queryKey: badgesKey(uid) });
+                    });
                 }}
               />
               <SortTabs value={sort} onChange={setSort} />
@@ -142,13 +148,9 @@ export function FeedPage() {
   );
 }
 
-/** 가입한 Stack 로고 줄: 전체 · Stack 들 · 찾아보기 (새 글이 있으면 점) */
+/** 가입한 Stack 로고 줄: 전체 · Stack 들 · 찾아보기 (마지막으로 본 뒤 새 글이 있으면 점 — 사이드바 배지와 같은 값) */
 function StackStrip({ stacks, value, onChange }: { stacks: StackSummary[]; value: string | null; onChange: (id: string | null) => void }) {
-  const last = useLastPosts(stacks.map((s) => s.id)).data;
-  const fresh = (id: string) => {
-    const at = last?.get(id);
-    return !!at && new Date(at).getTime() > seenAt(id) && value !== id;
-  };
+  const fresh = (s: StackSummary) => s.unread > 0 && value !== s.id;
   return (
     <div role="radiogroup" aria-label="Stack 으로 거르기" className="no-scrollbar -mx-5 mt-6 flex gap-1 overflow-x-auto px-5 pb-1 lg:-mx-1 lg:px-1">
       <StripItem on={value === null} onClick={() => onChange(null)} label="전체">
@@ -157,7 +159,7 @@ function StackStrip({ stacks, value, onChange }: { stacks: StackSummary[]; value
         </span>
       </StripItem>
       {stacks.map((s) => (
-        <StripItem key={s.id} on={value === s.id} onClick={() => onChange(s.id)} label={s.name} dot={fresh(s.id)}>
+        <StripItem key={s.id} on={value === s.id} onClick={() => onChange(s.id)} label={s.name} dot={fresh(s)}>
           <span className="block size-full text-[20px]">
             <StackAvatar name={s.name} icon={s.icon} />
           </span>

@@ -152,6 +152,8 @@ export function useNotificationsRealtime() {
       .channel(`notifications:${uid}:${crypto.randomUUID().slice(0, 8)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` }, () => {
         void qc.invalidateQueries({ queryKey: notificationsKey });
+        // 사이드바의 '나를 부른 수' 배지
+        void qc.invalidateQueries({ queryKey: ['stacks', 'badges', uid] });
       })
       .subscribe();
     return () => {
@@ -166,6 +168,15 @@ const MESSAGES: Record<string, string> = {
 const friendly = (e: { message: string }) => new Error(MESSAGES[e.message] ?? '처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
 
 /** 읽음 (ids 가 없으면 전부). 화면은 먼저 바꾸고 서버에 */
+/** 글을 열면 그 글의 내 알림(신고 빼고)을 읽음으로 */
+export async function markPostNotificationsRead(qc: ReturnType<typeof useQueryClient>, uid: string, postId: string) {
+  const { data, error } = await supabase.rpc('mark_post_notifications_read', { p_post: postId });
+  if (!error && (data as number) > 0) {
+    void qc.invalidateQueries({ queryKey: notificationsKey });
+    void qc.invalidateQueries({ queryKey: ['stacks', 'badges', uid] });
+  }
+}
+
 export async function markRead(qc: ReturnType<typeof useQueryClient>, uid: string, ids?: string[]) {
   const listKey = [...notificationsKey, 'list', uid];
   const unreadKey = [...notificationsKey, 'unread', uid];

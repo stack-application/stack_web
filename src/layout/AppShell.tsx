@@ -7,7 +7,7 @@ import { DeletionPendingScreen } from '@/features/auth/DeletionPendingScreen';
 import { useAuth } from '@/features/auth/session';
 import { useMe, useMeRealtime } from '@/features/auth/useMe';
 import { SearchPalette, useSearchPalette } from '@/features/search/SearchPalette';
-import { useMyStacksRealtime } from '@/features/stacks/queries';
+import { useMyStacks, useMyStacksRealtime, useStackBadgesRealtime } from '@/features/stacks/queries';
 import { useNotificationsRealtime, usePushOpen } from '@/features/notifications/hooks';
 import { SuspensionBanner } from '@/features/reports/SuspensionBanner';
 import { useHotkey } from '@/hooks/useHotkey';
@@ -73,6 +73,7 @@ export function AppShell() {
 
   useMeRealtime();
   useMyStacksRealtime();
+  useStackBadgesRealtime((useMyStacks().data ?? []).map((s) => s.id));
   useNotificationsRealtime();
   usePushOpen();
 

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useUserId } from '@/features/auth/session';
 import { LIST_COLUMNS, togglePostLike, toItem, type PostListItem, type Row } from '@/features/posts/api';
@@ -80,53 +80,6 @@ export async function toggleFeedLike(qc: ReturnType<typeof useQueryClient>, p: F
     patch(p.liked, p.likes);
     throw e;
   }
-}
-
-/** 가입한 Stack 마다 마지막 글 시각 (로고 줄의 새 글 점) */
-export function useLastPosts(stackIds: string[]) {
-  const ids = stackIds.slice(0, 100);
-  return useQuery({
-    queryKey: ['feed', 'last-posts', ids.join(',')],
-    enabled: ids.length > 0,
-    staleTime: 30_000,
-    queryFn: async ({ signal }) => {
-      const { data, error } = await supabase
-        .from('stack_stats')
-        .select('stack_id, last_post_at')
-        .in('stack_id', ids)
-        .abortSignal(signal)
-        .returns<{ stack_id: string; last_post_at: string | null }[]>();
-      if (error) throw new Error('새 글 정보를 불러오지 못했어요.');
-      return new Map(data.map((r) => [r.stack_id, r.last_post_at]));
-    },
-  });
-}
-
-// ── 마지막으로 본 때 (이 기기에만): 그 뒤에 글이 올라오면 로고 줄에 점 ──
-const SEEN_KEY = 'stack:feed-seen';
-const readSeen = (): Record<string, number> => {
-  try {
-    return JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as Record<string, number>;
-  } catch {
-    return {};
-  }
-};
-/** 이 Stack 을 지금 봤다고 기록 (Stack 에 들어가거나 피드에서 골랐을 때) */
-export function markStackSeen(stackId: string) {
-  try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify({ ...readSeen(), [stackId]: Date.now() }));
-  } catch {
-    /* 저장 공간이 없으면 점만 계속 보임 */
-  }
-}
-/** 마지막으로 본 때 (기록이 없으면 지금으로 기록 — 처음부터 점이 다 붙지 않게) */
-export function seenAt(stackId: string) {
-  const seen = readSeen();
-  if (seen[stackId] == null) {
-    markStackSeen(stackId);
-    return Date.now();
-  }
-  return seen[stackId]!;
 }
 
 /** 가입한 Stack 에 글이 생기거나 바뀌면 피드를 새로 */

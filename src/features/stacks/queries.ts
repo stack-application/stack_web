@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useUserId } from '@/features/auth/session';
 import { env } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
@@ -60,7 +60,65 @@ export const stackKeys = { mine: (uid: string | null) => ['stacks', 'mine', uid]
 /** 내가 속한 Stack (로그인 안 했으면 빈 목록) */
 export function useMyStacks() {
   const uid = useUserId();
-  return useQuery({ queryKey: stackKeys.mine(uid), queryFn: () => (uid ? fetchMyStacks(uid) : Promise.resolve([])), staleTime: 30_000 });
+  const q = useQuery({ queryKey: stackKeys.mine(uid), queryFn: () => (uid ? fetchMyStacks(uid) : Promise.resolve([])), staleTime: 30_000 });
+  // 사이드바 배지: 새 글 수 · 나를 부른 수를 붙여서
+  const badges = useStackBadges().data;
+  const data = useMemo(
+    () => (q.data && badges ? q.data.map((s) => ({ ...s, unread: badges.get(s.id)?.newPosts ?? 0, mentions: badges.get(s.id)?.mentions ?? 0 })) : q.data),
+    [q.data, badges],
+  );
+  return { ...q, data };
+}
+
+export const badgesKey = (uid: string | null) => ['stacks', 'badges', uid] as const;
+
+/** 가입한 Stack 마다 마지막으로 본 뒤 새 글 수(99까지) · 안 읽은 댓글 · 답글 · 언급 수 */
+export function useStackBadges() {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: badgesKey(uid),
+    enabled: !!uid,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('my_stack_badges');
+      if (error) throw new Error('새 글 수를 불러오지 못했어요.');
+      return new Map(((data ?? []) as { stack_id: string; new_posts: number; mentions: number }[]).map((r) => [r.stack_id, { newPosts: r.new_posts, mentions: r.mentions }]));
+    },
+  });
+}
+
+/** 이 Stack 을 지금 봤다고 서버에 (들어갈 때 · 나올 때) → 새 글 배지가 꺼짐 */
+export function useMarkStackRead(stackId: string | undefined) {
+  const qc = useQueryClient();
+  const uid = useUserId();
+  useEffect(() => {
+    if (!stackId || !uid) return;
+    const mark = () =>
+      void supabase.rpc('mark_stack_read', { p_stack: stackId }).then(({ error }) => {
+        if (!error) void qc.invalidateQueries({ queryKey: badgesKey(uid) });
+      });
+    mark();
+    return mark;
+  }, [stackId, uid, qc]);
+}
+
+/** 앱에서 한 번만: 가입한 Stack 에 글이 올라오면 배지를 새로 */
+export function useStackBadgesRealtime(stackIds: string[]) {
+  const qc = useQueryClient();
+  const uid = useUserId();
+  const key = stackIds.slice(0, 100).join(',');
+  useEffect(() => {
+    if (!uid || !key) return;
+    const channel = supabase
+      .channel(`badges:${uid}:${crypto.randomUUID().slice(0, 8)}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'stack_posts', filter: `stack_id=in.(${key})` }, () => {
+        void qc.invalidateQueries({ queryKey: badgesKey(uid) });
+      })
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [uid, key, qc]);
 }
 
 export function useStack(slug: string | undefined) {

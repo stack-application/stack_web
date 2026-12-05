@@ -25,7 +25,8 @@ import { useCan, useMyStatus } from '@/features/stacks/members/api';
 import { formatPostDate } from '@/features/widgets/posts/postsConfig';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
-import { addComment, commentsKey, deleteComment, editComment, toggleCommentLike, useComments, useCommentsRealtime, type Comment, type Thread } from './api';
+import { addComment, commentsKey, deleteComment, editComment, toggleCommentLike, useComments, useCommentsRealtime, type Comment, type CommentOrder, type CommentsData, type Thread } from './api';
+import { LoadMore } from '@/components/ui/LoadMore';
 
 interface Ctx {
   stackId: string;
@@ -41,26 +42,22 @@ interface Ctx {
  * - 맨 위 댓글 아래 답글이 줄기로 이어짐 (아바타에서 내려오는 선 · 둥글게 꺾여 답글로). 선을 누르면 그 줄기가 접힘
  * - 쓰기는 블록 에디터 (글 · 목록 · 인용 · 코드 · 사진 · 기본 서식 · 링크). Ctrl+Enter 로 등록
  */
-export function CommentsSection({ stackId, postId, postAuthorId }: { stackId: string; postId: string; postAuthorId: string }) {
+export function CommentsSection({ stackId, postId, postAuthorId, total = 0 }: { stackId: string; postId: string; postAuthorId: string; total?: number }) {
   const uid = useUserId();
   const member = !!useMyStatus(stackId).data?.role;
   const can = useCan(stackId);
-  const { data: threads, isPending } = useComments(postId);
+  const [order, setOrder] = useState<CommentOrder>('old');
+  const comments = useComments(postId, order);
+  const { isPending } = comments;
   useCommentsRealtime(postId);
-  const [order, setOrder] = useState<'old' | 'new' | 'top'>('old');
   const ctx: Ctx = { stackId, postId, postAuthorId, uid, canWrite: !!uid && member, canManage: can('manage_boards') };
 
-  const list = threads ?? [];
-  const count = list.reduce((n, t) => n + (t.root.deleted ? 0 : 1) + t.replies.length, 0);
-  // 등록순 · 최신순 · 인기순(좋아요 → 답글 → 먼저 단 것). 답글은 늘 등록순
-  const sorted =
-    order === 'old'
-      ? list
-      : order === 'new'
-        ? [...list].reverse()
-        : [...list].sort(
-            (a, b) => b.root.likeCount - a.root.likeCount || b.replies.length - a.replies.length || a.root.createdAt.localeCompare(b.root.createdAt),
-          );
+  // 등록순 · 최신순 · 인기순(좋아요 → 답글 → 먼저 단 것)은 서버에서 정렬해 30개씩. 답글은 늘 등록순
+  const sorted = comments.data?.pages.flatMap((p) => p.threads) ?? [];
+  const list = sorted;
+  const loaded = list.reduce((n, t) => n + (t.root.deleted ? 0 : 1) + t.replies.length, 0);
+  // 다 불러왔으면 센 값, 아직이면 글에 적힌 댓글 수(더 큰 쪽)
+  const count = comments.hasNextPage ? Math.max(total, loaded) : loaded;
 
   return (
     <section aria-label="댓글" className="mt-12 border-t border-border pt-6">
@@ -68,7 +65,7 @@ export function CommentsSection({ stackId, postId, postAuthorId }: { stackId: st
         <h2 className="text-[16px] font-semibold tracking-tight">
           댓글 <AnimatedNumber value={count} className="text-text-muted tabular-nums" />
         </h2>
-        {list.length > 1 && (
+        {(list.length > 1 || comments.hasNextPage) && (
           <SegmentedControl
             label="댓글 순서"
             value={order}
@@ -112,6 +109,12 @@ export function CommentsSection({ stackId, postId, postAuthorId }: { stackId: st
                 </motion.li>
               ))}
             </AnimatePresence>
+            {/* 내려가면 이어서 */}
+            {comments.hasNextPage && (
+              <li>
+                <LoadMore onReach={() => !comments.isFetchingNextPage && void comments.fetchNextPage()} />
+              </li>
+            )}
           </ul>
         )}
       </Swap>
@@ -585,11 +588,19 @@ function LikeButton({ ctx, c }: { ctx: Ctx; c: Comment }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const patch = (liked: boolean, likeCount: number) =>
-    qc.setQueriesData<Thread[]>({ queryKey: commentsKey(ctx.postId) }, (d) =>
-      d?.map((t) => ({
-        root: t.root.id === c.id ? { ...t.root, liked, likeCount } : t.root,
-        replies: t.replies.map((r) => (r.id === c.id ? { ...r, liked, likeCount } : r)),
-      })),
+    qc.setQueriesData<CommentsData>({ queryKey: commentsKey(ctx.postId) }, (d) =>
+      d
+        ? {
+            ...d,
+            pages: d.pages.map((p) => ({
+              ...p,
+              threads: p.threads.map((t: Thread) => ({
+                root: t.root.id === c.id ? { ...t.root, liked, likeCount } : t.root,
+                replies: t.replies.map((r) => (r.id === c.id ? { ...r, liked, likeCount } : r)),
+              })),
+            })),
+          }
+        : d,
     );
   const toggle = async () => {
     if (busy) return;

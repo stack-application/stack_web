@@ -65,7 +65,7 @@
 - **모든 세로 스크롤은 `ScrollArea`** (본문 `#main` · 사이드바 · 대화상자 · 메뉴 · 고르기 목록). 기본 스크롤바를 숨기고 막대를 겹쳐 그려서 스크롤이 생겨도 폭이 그대로. 새로 스크롤 영역을 만들 때 `overflow-y-auto` 를 직접 쓰지 말 것. 가로 스크롤 줄은 `no-scrollbar`.
 - 말머리: 게시판마다 `stack_boards.prefixes` (이름 · 아이콘(아이콘/이모지) · 색, 최대 20) · `prefix_required`, 게시판 설정에서 함께 저장. 글은 `prefix_id` 만 가짐 → 표시는 `PrefixChip` + `findPrefix` (지워진 말머리는 안 보임).
 - `AutoHeight` 는 한 번에 바뀐 높이만 애니메이션, 안쪽이 움직이며 계속 바뀌는 높이는 바로 따라감 (안쪽 펼치기를 늦게 쫓아가며 답답해지지 않게).
-- 댓글: `stack_comments` · `add_comment` · `edit_comment` · `delete_comment` (`src/features/comments`). 답글은 한 단계(맨 위 댓글 아래), 답글에 답하면 `reply_to` 로 "@이름". 답글이 달린 댓글을 지우면 "지워진 댓글" 로 남음. 글 · 답글 수는 트리거가 맞춤.
+- 댓글: `stack_comments` · `add_comment` · `edit_comment` · `delete_comment` (`src/features/comments`). 맨 위 댓글 30개씩(등록순 · 최신순 · 인기순 정렬은 서버) + 그 답글, 내려가면 이어서(`useComments` 무한 불러오기). 답글은 한 단계(맨 위 댓글 아래), 답글에 답하면 `reply_to` 로 "@이름". 답글이 달린 댓글을 지우면 "지워진 댓글" 로 남음. 글 · 답글 수는 트리거가 맞춤.
 - 댓글 쓰기는 같은 에디터의 `variant="comment"` (글 · 목록 · 인용 · 코드 · 사진 · 기본 서식 · 링크만, `COMMENT_NODES`/`COMMENT_MARKS`). 한 화면에 에디터가 여럿이라 '/' 메뉴 · 사진 고르기는 에디터마다 따로.
 - 보기는 쓴 그대로 (빈 줄도 의도일 수 있어서 자르지 않음). 끝에 빈 줄을 붙이는 trailingNode 는 쓸 때만.
 
@@ -92,6 +92,7 @@
 - 탐색 `/explore`: `explore_stacks` (인기 · 활발한 · 새로운, 삭제 예정 제외). 검색 안 할 때는 섹션(인기 Stack · 지금 인기 글 · 새로 생긴 Stack · 모든 Stack), Stack 이 적으면 위 섹션은 숨김. 카드 최근 글은 `useRecentTitles`. 멤버 수 · 글 수는 `private.stack_stats` (트리거가 맞춤). Stack 소개는 `stacks.description` (`update_stack_description`, 기본 정보 설정).
 - 피드 `/`: 가입한 Stack 의 글 (`src/features/feed`). 읽기 권한은 글 정책이 거름. 위: 가입한 Stack 로고 줄(새 글 점 — 마지막으로 본 때는 이 기기 localStorage, Stack 에 들어가면 `markStackSeen`) · 최신 / 이번 주 인기 탭. 카드에서 바로 좋아요(`toggleFeedLike`). 넓은 화면(xl) 오른쪽은 추천 Stack · 지금 인기 글, 로그인 전 · 가입한 Stack 이 없으면 본문에 안내 + 인기 글 + 추천 Stack. 탐색과 같이 쓰는 조각은 `src/features/explore/parts.tsx`.
 - 알림 `notifications`: 트리거로만 만듦 (`private.notify` — 스스로 · 동의 전 · 글을 못 읽는 사람 제외). 새 알림 종류를 늘리면 테이블 check(`notifications` · `notification_prefs`) · `set_push_kinds` · `push_job` 문구 · `notificationText` · `PUSH_KINDS` · 알림 화면 `FILTERS`/`KIND_BADGE` 를 같이.
+  글을 열면 그 글의 내 알림을 읽음(`mark_post_notifications_read`, 신고는 그대로). 사이드바 Stack 배지: `my_stack_badges` (새 글 = `stack_reads` 마지막으로 본 뒤 남의 글, 나를 부른 = 안 읽은 댓글 · 답글 · 언급). Stack 에 들어가고 나올 때 `mark_stack_read`, 피드 로고 줄 점도 같은 값.
   종류: 댓글 · 답글 · 언급 · 가입 신청/승인 · 신고 · 좋아요(`post_like`, 안 읽은 같은 글 것은 한 줄로 합침 · `extra` = 나머지 사람 수, 기기 알림은 처음 한 번) · 새 공지(`notice`, 공지가 되는 순간 멤버에게 한 번). 알림 화면은 날짜별 묶음 · 거르기 탭.
 - 기기 알림(백그라운드): **켜기 전에 반드시 동의 화면**(`PushConsent`, 버전 `PUSH_CONSENT_VERSION`). 구독은 `save_push_subscription` (브라우저 알림 서비스 주소만 허용), 로그아웃하면 끔.
   알림이 생기면 pg_net → 서버 함수 `supabase/functions/push` → `push_job`/`push_done`. 비밀(VAPID · 호출 비밀)은 Vault 에만 (`npm run push:setup`), 공개 키만 `.env` 의 `VITE_VAPID_PUBLIC_KEY`.
