@@ -160,8 +160,21 @@ function MyFriends() {
             </motion.li>
           ))}
         </AnimatePresence>
+        {/* 친구가 없으면: 'Stack 만들기' 와 같은 모양의 한 줄 (사진 자리는 점선 원) → 검색에서 사람 찾기 */}
         {list.length === 0 && incoming === 0 && (
-          <li className="px-2 py-1.5 text-[12.5px] text-text-subtle">프로필에서 친구를 추가해 보세요.</li>
+          <li>
+            <button
+              type="button"
+              onClick={openSearch}
+              className="group flex h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left text-[14px] text-text-subtle transition-colors duration-150 hover:bg-surface-2/70 hover:text-text"
+            >
+              <span className="relative grid size-6 shrink-0 place-items-center">
+                <DashedBorder radius={12} dash={3} gap={2.5} className="text-border-strong transition-colors duration-150 group-hover:text-text-muted" />
+                <UserPlus className="size-3.5" />
+              </span>
+              친구 찾기
+            </button>
+          </li>
         )}
         {list.length > shown.length && (
           <li>
