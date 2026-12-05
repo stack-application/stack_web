@@ -15,6 +15,7 @@ import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
 import { SidebarModeContext, type SidebarMode } from './context';
 import { NavItem, NavSectionLabel } from './NavItem';
+import { DashedBorder } from '@/components/ui/DashedBorder';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import { PanelHeader } from './PanelHeader';
 import { SidebarFooter } from './SidebarFooter';
@@ -93,6 +94,22 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
   );
 }
 
+/** 목록 안의 'Stack 만들기' 줄 (다른 Stack 줄과 같은 높이 · 여백) */
+function CreateStackRow() {
+  return (
+    <Link
+      to="/new"
+      className="group flex h-9 items-center gap-2.5 rounded-lg px-2 text-[14px] text-text-subtle transition-colors duration-150 hover:bg-surface-2/70 hover:text-text"
+    >
+      <span className="relative grid size-6 shrink-0 place-items-center">
+        <DashedBorder radius={7} dash={3} gap={2.5} className="text-border-strong transition-colors duration-150 group-hover:text-text-muted" />
+        <Plus className="size-3.5" />
+      </span>
+      Stack 만들기
+    </Link>
+  );
+}
+
 function MyStacks() {
   const { data: stacks, isPending } = useMyStacks();
   const signedIn = useAuth((s) => !!s.session);
@@ -100,11 +117,13 @@ function MyStacks() {
   const groups = groupStacks(stacks ?? []);
 
   const createButton = (
-    <Tooltip label="Stack 만들기" side="right">
+    // 안내는 위로 (오른쪽이면 사이드바 가장자리에 걸쳐 잘린 상자처럼 보임)
+    <Tooltip label="Stack 만들기" side="top">
       <Link
         to="/new"
         aria-label="Stack 만들기"
-        className="grid size-6 place-items-center rounded-md text-text-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-text"
+        // 묶음 제목 줄의 안쪽 여백만큼 밖으로 → 오른쪽 끝이 아래 Stack 줄 끝과 맞음
+        className="-mr-2 grid size-6 place-items-center rounded-md text-text-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-text"
       >
         <Plus className="size-3.5" />
       </Link>
@@ -142,6 +161,12 @@ function MyStacks() {
                         </motion.li>
                       ))}
                     </AnimatePresence>
+                    {/* 새 Stack 만들기: 내 Stack 묶음(없으면 마지막 묶음) 맨 아래에 목록의 한 줄처럼. 로고 자리는 점선 네모 */}
+                    {(g.role === 'owner' || (gi === groups.length - 1 && !groups.some((x) => x.role === 'owner'))) && (
+                      <li>
+                        <CreateStackRow />
+                      </li>
+                    )}
                   </ul>
                 </motion.section>
               ))}

@@ -16,7 +16,8 @@ export function PanelHeader() {
   const hidePeek = usePeek((s) => s.hide);
 
   return (
-    <div className="group/header flex h-12 shrink-0 items-center gap-1 px-3">
+    // 오른쪽은 아래 검색칸 · 메뉴 줄과 같은 끝선(8px)까지 → 버튼이 안쪽으로 들어가 보이지 않게
+    <div className="group/header flex h-12 shrink-0 items-center gap-1 pr-2 pl-3">
       {/* 로고 왼쪽 여백 16px (헤더 12 + 4), 높이 18px — 헤더 안에서 여유 있게 */}
       <Link to="/" aria-label="Stack 홈" className="flex min-w-0 flex-1 items-center rounded-md py-1.5 pl-1 text-text outline-offset-2">
         <StackWordmark className="h-[18px] w-auto" />
