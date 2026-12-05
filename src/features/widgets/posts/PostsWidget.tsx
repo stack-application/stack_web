@@ -362,9 +362,20 @@ function Prefix({ p }: { p: PostItem }) {
   return <PrefixChip prefix={p.prefix} />;
 }
 
+/** 공지 뱃지 (배경색 대신) */
+function NoticeBadge() {
+  return (
+    <span className="inline-flex h-5 shrink-0 items-center gap-0.5 rounded-md bg-accent px-1.5 text-[11px] font-semibold text-on-accent">
+      <Megaphone className="size-3" />
+      공지
+    </span>
+  );
+}
+
 function Title({ c, p }: { c: PostsConfig; p: PostItem }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5">
+      {p.notice && <NoticeBadge />}
       <span className={cn('truncate', p.notice && 'font-medium')}>{p.title}</span>
       {p.hasImage && <ImageIcon className="size-3.5 shrink-0 text-text-subtle" aria-label="사진 있음" />}
       {c.colComments && p.comments > 0 && <span className="shrink-0 text-[12px] font-medium text-accent tabular-nums">[{p.comments}]</span>}
@@ -378,7 +389,7 @@ function Table({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open: Op
     c.colPrefix && '4.5rem',
     c.colNumber && '4rem',
     'minmax(0,1fr)',
-    c.colAuthor && '7rem',
+    c.colAuthor && '8.5rem',
     c.colDate && '6.5rem',
     c.colViews && '4rem',
     c.colLikes && '4rem',
@@ -406,7 +417,7 @@ function Table({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open: Op
               className={cn(
                 'grid cursor-pointer items-center gap-3 border-b border-border px-2 text-[14px] transition-colors hover:bg-surface-2/60',
                 PAD[c.density],
-                p.notice ? 'bg-accent-soft/40' : c.stripes && i % 2 === 1 && 'bg-surface-2/40',
+                c.stripes && i % 2 === 1 && 'bg-surface-2/40',
               )}
             >
               {c.colPrefix && (
@@ -414,9 +425,14 @@ function Table({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open: Op
                   <Prefix p={p} />
                 </span>
               )}
-              {c.colNumber && <span className={cell}>{p.notice ? '공지' : p.number}</span>}
+              {c.colNumber && <span className={cell}>{p.number}</span>}
               <Title c={c} p={p} />
-              {c.colAuthor && <span className="truncate text-center text-[13px]">{p.author}</span>}
+              {c.colAuthor && (
+                <span className="flex min-w-0 items-center justify-center gap-1.5 text-[13px]">
+                  <UserAvatar name={p.author} url={p.authorAvatar} className="size-5 text-[10px]" />
+                  <span className="truncate">{p.author}</span>
+                </span>
+              )}
               {c.colDate && <span className={cell}>{formatPostDate(p.createdAt, c.dateFormat)}</span>}
               {c.colViews && <span className={cell}>{compact(p.views)}</span>}
               {c.colLikes && <span className={cell}>{compact(p.likes)}</span>}
@@ -433,7 +449,13 @@ function Table({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open: Op
 
 function Meta({ c, p }: { c: PostsConfig; p: PostItem }) {
   const parts: ReactNode[] = [];
-  if (c.colAuthor) parts.push(<span key="a">{p.author}</span>);
+  if (c.colAuthor)
+    parts.push(
+      <span key="a" className="inline-flex min-w-0 items-center gap-1">
+        <UserAvatar name={p.author} url={p.authorAvatar} className="size-4 text-[8px]" />
+        <span className="truncate">{p.author}</span>
+      </span>,
+    );
   if (c.colDate) parts.push(<span key="d">{formatPostDate(p.createdAt, c.dateFormat)}</span>);
   if (c.colViews)
     parts.push(
@@ -463,7 +485,7 @@ function List({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open: Ope
           className={cn(
             'cursor-pointer border-b border-border px-2 text-[14px] transition-colors hover:bg-surface-2/60',
             PAD[c.density],
-            p.notice ? 'bg-accent-soft/40' : c.stripes && i % 2 === 1 && 'bg-surface-2/40',
+            c.stripes && i % 2 === 1 && 'bg-surface-2/40',
           )}
         >
           <div className="flex min-w-0 items-center gap-2">
@@ -492,6 +514,7 @@ function Cards({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open: Op
           </div>
           <div className={cn('px-3', PAD[c.density])}>
             <div className="flex min-w-0 items-center gap-1.5">
+              {p.notice && <NoticeBadge />}
               {c.colPrefix && <Prefix p={p} />}
               <span className="truncate text-[14px] font-medium">{p.title}</span>
             </div>
@@ -517,12 +540,9 @@ function Pinned({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open: O
         <li
           key={p.id}
           {...rowProps(p, open)}
-          className="flex cursor-pointer items-center gap-2.5 border-b border-border bg-accent-soft/40 px-3 py-2.5 text-[14px] transition-colors last:border-b-0 hover:bg-accent-soft/70"
+          className="flex cursor-pointer items-center gap-2.5 border-b border-border px-3 py-2.5 text-[14px] transition-colors last:border-b-0 hover:bg-surface-2/60"
         >
-          <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-md bg-accent px-1.5 text-[11px] font-semibold text-on-accent">
-            <Megaphone className="size-3" />
-            공지
-          </span>
+          <NoticeBadge />
           <PrefixChip prefix={p.prefix} />
           <span className="min-w-0 flex-1 truncate font-medium">{p.title}</span>
           {c.colComments && p.comments > 0 && <span className="shrink-0 text-[12px] font-medium text-accent tabular-nums">[{p.comments}]</span>}
@@ -561,6 +581,7 @@ function Gallery({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open: 
             )}
           </div>
           <div className="mt-2 flex min-w-0 items-center gap-1.5">
+            {p.notice && <NoticeBadge />}
             {c.colPrefix && <Prefix p={p} />}
             <span className="truncate text-[14px] font-medium">{p.title}</span>
           </div>
@@ -589,6 +610,7 @@ function FeedList({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open:
               <span className="shrink-0 tabular-nums">{formatPostDate(p.createdAt, 'relative')}</span>
             </div>
             <div className="mt-1.5 flex min-w-0 items-center gap-1.5">
+              {p.notice && <NoticeBadge />}
               {c.colPrefix && <Prefix p={p} />}
               <span className="truncate text-[15px] font-semibold tracking-tight">{p.title}</span>
             </div>

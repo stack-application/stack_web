@@ -208,6 +208,8 @@ function Carousel({ slides, ratio, linked }: { slides: Slide[]; ratio: Ratio; li
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => !dragging && setPaused(false)}
       onPointerDown={onPointerDown}
+      // 사진 · 링크를 브라우저가 끌어 가지 않게 (끌면 넘기기)
+      onDragStart={(e) => e.preventDefault()}
       // 끈 뒤에는 사진 링크가 열리지 않게
       onClickCapture={(e) => {
         if (dragged.current) {
@@ -226,7 +228,7 @@ function Carousel({ slides, ratio, linked }: { slides: Slide[]; ratio: Ratio; li
           return (
             <div key={k} className="absolute inset-y-0 w-full" style={{ left: `${k * 100}%` }} aria-hidden={!on}>
               {linked && s.href && isSafeHref(s.href) ? (
-                <a href={s.href} target="_blank" rel="noopener noreferrer nofollow" tabIndex={on ? 0 : -1} className="block size-full">
+                <a href={s.href} target="_blank" rel="noopener noreferrer nofollow" tabIndex={on ? 0 : -1} draggable={false} className="block size-full">
                   {img}
                 </a>
               ) : (
