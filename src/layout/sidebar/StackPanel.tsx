@@ -232,7 +232,7 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
               exit={{ opacity: 0, height: 0 }}
               transition={spring.smooth}
             >
-              <FadeIn className="flex flex-col gap-2 px-2 pt-2 pb-1" delay={0.06}>
+              <FadeIn className="flex flex-col gap-2 px-2 pt-2 pb-3" delay={0.06}>
                 {/* 글 검색: 첫 화면 글 목록이 검색어로 걸러짐 */}
                 <div className="h-8" data-stack-search>
                   <SearchWidget widget={parts.search} />
@@ -265,7 +265,7 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
           <Swap id={onSettings ? 'settings' : 'boards'} appear>
             {onSettings ? (
               <div className="flow-root">
-                <nav aria-label="Stack 설정 메뉴" className="-mt-3.5 flex flex-col">
+                <nav aria-label="Stack 설정 메뉴" className="mt-1 flex flex-col">
                   {[...new Set(sections.map((s) => s.group))].map((g) => (
                     <div key={g} className="flex flex-col gap-px">
                       <NavSectionLabel>{g}</NavSectionLabel>
