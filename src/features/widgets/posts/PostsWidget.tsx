@@ -455,7 +455,8 @@ function Prefix({ p }: { p: PostItem }) {
 }
 
 /** 공지 뱃지 (배경색 대신) */
-function NoticeBadge() {
+/** 공지 뱃지 (글 목록 · 피드가 같은 모양) */
+export function NoticeBadge() {
   return (
     <span className="inline-flex h-5 shrink-0 items-center gap-0.5 rounded-md bg-accent px-1.5 text-[11px] font-semibold text-on-accent">
       <Megaphone className="size-3" />

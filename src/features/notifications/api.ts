@@ -6,15 +6,16 @@ import { stackLogoUrl } from '@/features/stacks/queries';
 import type { StackIcon } from '@/features/stacks/types';
 import { supabase } from '@/lib/supabase';
 
-export type NotificationKind = 'comment' | 'reply' | 'mention' | 'join_request' | 'join_approved' | 'report' | 'post_like' | 'notice';
+export type NotificationKind = 'comment' | 'reply' | 'mention' | 'join_request' | 'join_approved' | 'report' | 'post_like' | 'notice' | 'friend_request' | 'friend_accepted' | 'message';
 
 /** 알림 화면의 거르기 */
-export type NotificationFilter = 'all' | 'unread' | 'comment' | 'like' | 'join' | 'notice' | 'report';
+export type NotificationFilter = 'all' | 'unread' | 'comment' | 'like' | 'join' | 'notice' | 'friend' | 'report';
 const FILTER_KINDS: Partial<Record<NotificationFilter, NotificationKind[]>> = {
   comment: ['comment', 'reply', 'mention'],
   like: ['post_like'],
   join: ['join_request', 'join_approved'],
   notice: ['notice'],
+  friend: ['friend_request', 'friend_accepted'],
   report: ['report'],
 };
 
@@ -30,7 +31,7 @@ export interface Notification {
   commentId: string | null;
   /** 글을 더는 읽을 수 없으면 null */
   postTitle: string | null;
-  actor: { name: string; avatarUrl: string | null } | null;
+  actor: { name: string; handle: string; avatarUrl: string | null } | null;
   stack: { slug: string; name: string; icon: StackIcon } | null;
 }
 
@@ -43,13 +44,13 @@ type Row = {
   read_at: string | null;
   post_id: string | null;
   comment_id: string | null;
-  actor: { display_name: string; avatar_url: string | null; avatar_path: string | null } | null;
+  actor: { display_name: string; handle: string; avatar_url: string | null; avatar_path: string | null } | null;
   stack: { slug: string; name: string; logo_path: string | null; logo_color: string } | null;
   post: { title: string } | null;
 };
 
 const COLUMNS =
-  'id, kind, excerpt, extra, created_at, read_at, post_id, comment_id, actor:profiles!actor_id(display_name, avatar_url, avatar_path), stack:stacks!stack_id(slug, name, logo_path, logo_color), post:stack_posts!post_id(title)';
+  'id, kind, excerpt, extra, created_at, read_at, post_id, comment_id, actor:profiles!actor_id(display_name, handle, avatar_url, avatar_path), stack:stacks!stack_id(slug, name, logo_path, logo_color), post:stack_posts!post_id(title)';
 const PAGE = 30;
 
 const toItem = (r: Row): Notification => ({
@@ -62,7 +63,7 @@ const toItem = (r: Row): Notification => ({
   postId: r.post_id,
   commentId: r.comment_id,
   postTitle: r.post?.title ?? null,
-  actor: r.actor ? { name: r.actor.display_name, avatarUrl: avatarOf(r.actor) } : null,
+  actor: r.actor ? { name: r.actor.display_name, handle: r.actor.handle, avatarUrl: avatarOf(r.actor) } : null,
   stack: r.stack
     ? { slug: r.stack.slug, name: r.stack.name, icon: { url: r.stack.logo_path ? stackLogoUrl(r.stack.logo_path) : undefined, color: r.stack.logo_color } }
     : null,
@@ -90,11 +91,20 @@ export function notificationText(n: Pick<Notification, 'kind' | 'actor' | 'extra
       return n.extra > 0 ? `${who}님 외 ${n.extra}명이 내 글을 좋아해요` : `${who}님이 내 글을 좋아해요`;
     case 'notice':
       return '새 공지가 올라왔어요';
+    case 'friend_request':
+      return `${who}님이 친구 요청을 보냈어요`;
+    case 'friend_accepted':
+      return `${who}님과 친구가 됐어요`;
+    case 'message':
+      return `${who}님의 메시지`;
   }
 }
 
 /** 누르면 갈 곳 (신고 알림: 사이트 운영자는 운영 화면, Stack 운영진은 Stack 설정의 신고) */
 export function notificationHref(n: Notification, siteAdmin = false) {
+  if (n.kind === 'friend_request') return '/friends';
+  if (n.kind === 'message') return n.actor ? `/messages/${n.actor.handle}` : '/messages';
+  if (n.kind === 'friend_accepted') return n.actor ? `/u/${n.actor.handle}` : '/friends';
   if (n.kind === 'report') return siteAdmin ? '/admin' : n.stack ? `/s/${n.stack.slug}/settings/reports` : null;
   if (!n.stack) return null;
   if (n.kind === 'join_request') return `/s/${n.stack.slug}/settings/members`;
@@ -111,7 +121,8 @@ export function useNotifications(filter: NotificationFilter = 'all') {
     initialPageParam: 0,
     getNextPageParam: (last: Notification[], pages) => (last.length < PAGE ? undefined : pages.length * PAGE),
     queryFn: async ({ pageParam, signal }) => {
-      let q = supabase.from('notifications').select(COLUMNS);
+      // 메시지 알림은 기기 알림용 (목록에는 메시지 화면이 따로 있어서 뺌)
+      let q = supabase.from('notifications').select(COLUMNS).neq('kind', 'message');
       if (filter === 'unread') q = q.is('read_at', null);
       const kinds = FILTER_KINDS[filter];
       if (kinds) q = q.in('kind', kinds);
@@ -134,7 +145,7 @@ export function useUnreadCount() {
     enabled: !!uid,
     staleTime: 30_000,
     queryFn: async () => {
-      const { count, error } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null);
+      const { count, error } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null).neq('kind', 'message');
       if (error) throw new Error('알림을 불러오지 못했어요.');
       return count ?? 0;
     },

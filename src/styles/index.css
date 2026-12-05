@@ -649,6 +649,38 @@
   }
 
   /* 댓글: 글보다 작고 촘촘하게 */
+  /* 메시지 말풍선 안 블록 내용: 글자색 · 링크 · 인용 · 코드가 말풍선 색을 따라감 (내 말풍선은 강조색 바탕) */
+  .message-content .post-content {
+    color: inherit;
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+  .message-content .post-content a,
+  .message-content .post-content a:hover {
+    color: inherit;
+    text-decoration-color: currentColor;
+  }
+  .message-content .post-content blockquote {
+    color: inherit;
+    opacity: 0.85;
+    border-left-color: color-mix(in srgb, currentColor 40%, transparent);
+  }
+  .message-content .post-content code,
+  .message-content .post-content pre {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    color: inherit;
+  }
+  .message-content .post-content img {
+    max-height: 280px;
+    border-radius: 10px;
+  }
+  .message-content .post-content > :first-child {
+    margin-top: 0;
+  }
+  .message-content .post-content > :last-child {
+    margin-bottom: 0;
+  }
+
   .post-content.comment-content {
     font-size: 15px;
     line-height: 1.6;

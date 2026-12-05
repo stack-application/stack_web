@@ -118,7 +118,8 @@ export function usePosts(stackId: string, target: PostsTarget | null, query: str
         .trim()
         .replace(/[%_,()\\]/g, ' ')
         .trim();
-      if (text) q = q.or(`title.ilike.%${text}%,excerpt.ilike.%${text}%`);
+      // 제목 · 본문 전체 (body_text: 글 내용의 글자만, 서버 트리거가 채움)
+      if (text) q = q.or(`title.ilike.%${text}%,body_text.ilike.%${text}%`);
       q =
         target === 'popular'
           ? q.order('like_count', { ascending: false }).order('view_count', { ascending: false }).order('created_at', { ascending: false })
@@ -325,8 +326,56 @@ export function dropFromLists(qc: ReturnType<typeof useQueryClient>, stackId: st
 
 // ── 글 사진 ───────────────────────────────────────────────────────────────
 export const POST_MEDIA_PREFIX = `${env.supabaseUrl}/storage/v1/object/public/post-media/`;
-/** 글에 넣을 수 있는 사진 주소 (우리 저장소 것만) */
-export const isPostMediaUrl = (src: unknown): src is string => typeof src === 'string' && src.startsWith(POST_MEDIA_PREFIX);
+/** 메시지 사진 (보낸 사람 폴더) */
+export const MESSAGE_MEDIA_PREFIX = `${env.supabaseUrl}/storage/v1/object/public/message-media/`;
+/** 내용에 넣을 수 있는 사진 주소 (우리 저장소 것만: 글 · 댓글 사진, 메시지 사진) */
+export const isPostMediaUrl = (src: unknown): src is string =>
+  typeof src === 'string' && (src.startsWith(POST_MEDIA_PREFIX) || src.startsWith(MESSAGE_MEDIA_PREFIX));
+
+/** 올릴 사진 만들기: GIF 는 움직임을 살리려고 그대로, 나머지는 긴 변 2400px 이하 webp(안 되면 jpg) */
+export async function prepareImage(file: File): Promise<{ blob: Blob; ext: string; type: string; width: number; height: number }> {
+  const { img, url } = await loadImageFile(file);
+  try {
+    let blob: Blob = file;
+    let ext = 'gif';
+    let type = file.type;
+    let width = img.naturalWidth;
+    let height = img.naturalHeight;
+    if (file.type !== 'image/gif') {
+      const scale = Math.min(1, 2400 / Math.max(width, height));
+      width = Math.round(width * scale);
+      height = Math.round(height * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d')!.drawImage(img, 0, 0, width, height);
+      const webp = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/webp', 0.88));
+      if (webp && webp.type === 'image/webp') {
+        blob = webp;
+        ext = 'webp';
+        type = 'image/webp';
+      } else {
+        const jpg = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.9));
+        if (!jpg) throw new Error('사진을 처리하지 못했어요.');
+        blob = jpg;
+        ext = 'jpg';
+        type = 'image/jpeg';
+      }
+    }
+    return { blob, ext, type, width, height };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** 메시지 사진 올리기 → 주소 (내 폴더) */
+export async function uploadMessageImage(uid: string, file: File): Promise<{ src: string; width: number; height: number }> {
+  const { blob, ext, type, width, height } = await prepareImage(file);
+  const path = `${uid}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from('message-media').upload(path, blob, { contentType: type, cacheControl: '31536000' });
+  if (error) throw new Error('사진을 올리지 못했어요. 10MB 이하 사진인지 확인해 주세요.');
+  return { src: MESSAGE_MEDIA_PREFIX + path, width, height };
+}
 
 /** 사진 올리기 → 주소. GIF 는 움직임을 살리려고 그대로, 나머지는 긴 변 2400px 이하 webp */
 export async function uploadPostImage(stackId: string, uid: string, file: File): Promise<{ src: string; width: number; height: number }> {

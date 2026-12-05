@@ -13,11 +13,13 @@ import { toast } from '@/components/ui/Toaster';
 import { useAuth, useUserId } from '@/features/auth/session';
 import { useExplore, usePopularPosts } from '@/features/explore/api';
 import { PopularPost, StackCard, StackRow } from '@/features/explore/parts';
+import { profileHref } from '@/features/profile/publicProfile';
 import { PrefixChip } from '@/features/stacks/boards/PrefixChip';
 import { badgesKey, useMyStacks } from '@/features/stacks/queries';
 import { supabase } from '@/lib/supabase';
 import type { StackSummary } from '@/features/stacks/types';
 import { compact, formatPostDate } from '@/features/widgets/posts/postsConfig';
+import { NoticeBadge } from '@/features/widgets/posts/PostsWidget';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 import { toggleFeedLike, useFeed, useFeedRealtime, type FeedItem, type FeedSort } from './api';
@@ -269,17 +271,28 @@ function FeedCard({ p, stack, rank }: { p: FeedItem; stack: StackSummary | undef
         </div>
 
         <h2 className="flex min-w-0 items-center gap-2 text-[16px] leading-snug font-semibold tracking-tight">
-          {p.notice && <span className="shrink-0 rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">공지</span>}
+          {p.notice && <NoticeBadge />}
           <PrefixChip prefix={prefix} />
           <span className="min-w-0 truncate">{p.title}</span>
         </h2>
         {p.excerpt && <p className="line-clamp-2 text-[14px] leading-relaxed text-text-muted">{p.excerpt}</p>}
 
         <div className="mt-auto flex items-center gap-3 pt-0.5 text-[12px] text-text-subtle tabular-nums">
-          <span className="inline-flex min-w-0 items-center gap-1.5">
-            <UserAvatar name={p.author.displayName} url={p.author.avatarUrl} className="size-5 text-[10px]" />
-            <span className="truncate text-text-muted">{p.author.displayName}</span>
-          </span>
+          {p.author.handle ? (
+            <Link
+              to={profileHref(p.author.handle)}
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex min-w-0 items-center gap-1.5 rounded-md hover:text-text"
+            >
+              <UserAvatar name={p.author.displayName} url={p.author.avatarUrl} className="size-5 text-[10px]" />
+              <span className="truncate text-text-muted hover:text-text">{p.author.displayName}</span>
+            </Link>
+          ) : (
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <UserAvatar name={p.author.displayName} url={p.author.avatarUrl} className="size-5 text-[10px]" />
+              <span className="truncate text-text-muted">{p.author.displayName}</span>
+            </span>
+          )}
           <span className="ml-auto inline-flex items-center gap-1">
             <MessageSquare className="size-3.5" />
             {compact(p.comments)}

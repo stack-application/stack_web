@@ -8,7 +8,7 @@ import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 import { REASONS, reportContent, type ReportReason, type ReportTarget } from './api';
 
-const WHAT: Record<ReportTarget, string> = { post: '글', comment: '댓글', stack: 'Stack' };
+const WHAT: Record<ReportTarget, string> = { post: '글', comment: '댓글', stack: 'Stack', user: '사람', message: '메시지' };
 
 /** 신고하기: 사유 고르기 · 자세한 내용(선택) → 처리할 운영진에게 전달 (신고한 사람은 밝히지 않음) */
 export function ReportDialog({ open, onClose, type, target }: { open: boolean; onClose: () => void; type: ReportTarget; target: string }) {
@@ -42,7 +42,7 @@ export function ReportDialog({ open, onClose, type, target }: { open: boolean; o
       open={open}
       onClose={close}
       title={`${WHAT[type]} 신고`}
-      description={type === 'stack' ? '사이트 운영자가 확인해요. 신고한 사람은 밝혀지지 않아요.' : 'Stack 운영진과 사이트 운영자가 확인해요. 신고한 사람은 밝혀지지 않아요.'}
+      description={type === 'post' || type === 'comment' ? 'Stack 운영진과 사이트 운영자가 확인해요. 신고한 사람은 밝혀지지 않아요.' : '사이트 운영자가 확인해요. 신고한 사람은 밝혀지지 않아요.'}
     >
       <div className="flex flex-col gap-4">
         <div role="radiogroup" aria-label="신고 사유" className="grid gap-1.5 sm:grid-cols-2">

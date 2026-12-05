@@ -309,6 +309,7 @@ export function SlashMenu({ editor }: { editor: Editor }) {
           <motion.div
             role="listbox"
             aria-label="블록 넣기"
+            data-slash-menu
             className="fixed z-[120] w-[280px] overflow-hidden rounded-xl border border-border-strong bg-surface shadow-[0_16px_40px_rgb(0_0_0/0.3)]"
             style={style}
             initial={{ opacity: 0, y: below ? -4 : 4, scale: 0.98 }}

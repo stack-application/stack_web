@@ -10,6 +10,11 @@ export function avatarPublicUrl(path: string) {
   return `${env.supabaseUrl}/storage/v1/object/public/avatars/${path}`;
 }
 
+/** 프로필 배너 공개 주소 */
+export function profileBannerUrl(path: string) {
+  return `${env.supabaseUrl}/storage/v1/object/public/profile-banners/${path}`;
+}
+
 export interface MyProfile {
   id: string;
   handle: string;
@@ -18,6 +23,9 @@ export interface MyProfile {
   avatarUrl: string | null;
   /** 직접 올린 사진의 저장 경로 (없으면 Google 사진 사용 중) */
   avatarPath: string | null;
+  /** 프로필 배너 (가로로 긴 사진 · GIF 도, 없으면 null) */
+  bannerPath: string | null;
+  bannerUrl: string | null;
   /** Google 계정 사진 */
   googleAvatarUrl: string | null;
   createdAt: string;
@@ -30,7 +38,7 @@ export interface MyProfile {
 }
 
 // 컬럼 단위 권한을 쓰므로 * 대신 필요한 컬럼만 명시
-const COLUMNS = 'id, handle, display_name, avatar_url, avatar_path, created_at, deletion_scheduled_for, terms_version, privacy_version, agreed_at';
+const COLUMNS = 'id, handle, display_name, avatar_url, avatar_path, banner_path, created_at, deletion_scheduled_for, terms_version, privacy_version, agreed_at';
 
 type Row = {
   id: string;
@@ -38,6 +46,7 @@ type Row = {
   display_name: string;
   avatar_url: string | null;
   avatar_path: string | null;
+  banner_path: string | null;
   created_at: string;
   deletion_scheduled_for: string | null;
   terms_version: string | null;
@@ -51,6 +60,8 @@ const toProfile = (r: Row): MyProfile => ({
   displayName: r.display_name,
   avatarUrl: r.avatar_path ? avatarPublicUrl(r.avatar_path) : r.avatar_url,
   avatarPath: r.avatar_path,
+  bannerPath: r.banner_path,
+  bannerUrl: r.banner_path ? profileBannerUrl(r.banner_path) : null,
   googleAvatarUrl: r.avatar_url,
   createdAt: r.created_at,
   deletionScheduledFor: r.deletion_scheduled_for,

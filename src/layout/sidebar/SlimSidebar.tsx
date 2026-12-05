@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { Bell, ChevronsRight, Clock3, Compass, Newspaper, Plus, Search, ShieldCheck } from 'lucide-react';
+import { Bell, ChevronsRight, Clock3, Compass, MessageCircle, Newspaper, Plus, Search, ShieldCheck } from 'lucide-react';
 import { useContext, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { StackAvatar } from '@/components/StackAvatar';
@@ -20,6 +20,7 @@ import { PanelSwap } from './PanelSwap';
 import { StackIconShare } from './stackIconShare';
 import { prefetchBoards } from '@/features/stacks/boards/api';
 import { useUnreadCount } from '@/features/notifications/api';
+import { useUnreadMessages } from '@/features/messages/api';
 import { useIsSiteAdmin } from '@/features/reports/api';
 
 /**
@@ -29,6 +30,7 @@ import { useIsSiteAdmin } from '@/features/reports/api';
 export function SlimSidebar({ canExpand }: { canExpand: boolean }) {
   const { pathname } = useLocation();
   const unreadNotes = useUnreadCount().data ?? 0;
+  const unreadMessages = useUnreadMessages().data ?? 0;
   const isAdmin = !!useIsSiteAdmin().data;
   const { slug: stackSlug, stack } = useCurrentStack();
   const { data: stacks } = useMyStacks();
@@ -78,6 +80,9 @@ export function SlimSidebar({ canExpand }: { canExpand: boolean }) {
                   </SlimItem>
                   <SlimItem to="/notifications" label="알림" active={pathname === '/notifications'} dot={unreadNotes > 0}>
                     <Bell className="size-[18px]" />
+                  </SlimItem>
+                  <SlimItem to="/messages" label="메시지" active={pathname.startsWith('/messages')} dot={unreadMessages > 0}>
+                    <MessageCircle className="size-[18px]" />
                   </SlimItem>
                   <SlimItem to="/explore" label="Stack 탐색" active={pathname.startsWith('/explore')}>
                     <Compass className="size-[18px]" />

@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, ChevronsRight, Menu, Search, X } from 'lucide-react';
+import { ArrowLeft, ChevronsRight, Menu, MessageCircle, Search, X } from 'lucide-react';
+import { useUserId } from '@/features/auth/session';
+import { useUnreadMessages } from '@/features/messages/api';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { StackAvatar } from '@/components/StackAvatar';
 import { useBoards } from '@/features/stacks/boards/api';
@@ -28,9 +30,10 @@ export function TopBar() {
           <StackWordmark className="h-5 w-auto" />
         </Link>
 
-        {/* 휴대폰: 오른쪽 끝에 검색 (데스크톱·태블릿은 사이드바에 검색이 있음) */}
+        {/* 휴대폰: 오른쪽에 메시지 · 검색 (데스크톱·태블릿은 사이드바에 있음) */}
+        {isPhone && <PhoneMessages />}
         {isPhone && (
-          <motion.span className="ml-auto" whileTap={{ scale: 0.9 }} transition={spring.snappy}>
+          <motion.span whileTap={{ scale: 0.9 }} transition={spring.snappy}>
             <button
               type="button"
               aria-label="검색"
@@ -44,6 +47,32 @@ export function TopBar() {
         )}
       </div>
     </header>
+  );
+}
+
+/** 휴대폰 머리의 메시지 버튼 (안 읽은 메시지가 있으면 점) */
+function PhoneMessages() {
+  const uid = useUserId();
+  const unread = useUnreadMessages().data ?? 0;
+  return (
+    <motion.span className="ml-auto" whileTap={{ scale: 0.9 }} transition={spring.snappy}>
+      {uid && (
+        <Link
+          to="/messages"
+          aria-label={unread ? `메시지 (안 읽은 ${unread}개)` : '메시지'}
+          className="relative grid size-9 place-items-center rounded-lg text-text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-text"
+        >
+          <MessageCircle className="size-[19px]" />
+          <motion.span
+            aria-hidden
+            initial={false}
+            animate={{ scale: unread ? 1 : 0, opacity: unread ? 1 : 0 }}
+            transition={spring.snappy}
+            className="absolute top-1.5 right-1.5 size-2 rounded-full bg-accent ring-2 ring-bg"
+          />
+        </Link>
+      )}
+    </motion.span>
   );
 }
 

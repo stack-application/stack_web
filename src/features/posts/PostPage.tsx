@@ -29,6 +29,7 @@ import { PageNotice } from './PageNotice';
 import { PostContent } from './PostContent';
 import { findPrefix, PrefixChip } from '@/features/stacks/boards/PrefixChip';
 import { CommentsSection } from '@/features/comments/CommentsSection';
+import { profileHref } from '@/features/profile/publicProfile';
 
 const two = (n: number) => String(n).padStart(2, '0');
 const fullDate = (iso: string) => {
@@ -175,9 +176,21 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
       </motion.div>
 
       <motion.div {...rise(2)} className="mt-4 flex items-center gap-3 border-b border-border pb-5">
-        <UserAvatar name={post.author.displayName} url={post.author.avatarUrl} className="size-9 text-[14px]" />
+        {post.author.handle ? (
+          <Link to={profileHref(post.author.handle)} aria-label={`${post.author.displayName} 프로필`} className="shrink-0 rounded-full">
+            <UserAvatar name={post.author.displayName} url={post.author.avatarUrl} className="size-9 text-[14px]" />
+          </Link>
+        ) : (
+          <UserAvatar name={post.author.displayName} url={post.author.avatarUrl} className="size-9 text-[14px]" />
+        )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-medium">{post.author.displayName}</p>
+          {post.author.handle ? (
+            <Link to={profileHref(post.author.handle)} className="block truncate text-[14px] font-medium hover:underline">
+              {post.author.displayName}
+            </Link>
+          ) : (
+            <p className="truncate text-[14px] font-medium">{post.author.displayName}</p>
+          )}
           <p className="flex flex-wrap items-center gap-x-2.5 text-[12px] text-text-subtle tabular-nums">
             <span>{fullDate(post.createdAt)}</span>
             {post.editedAt && <span>고침</span>}

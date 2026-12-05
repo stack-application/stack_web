@@ -27,6 +27,7 @@ import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 import { addComment, commentsKey, deleteComment, editComment, toggleCommentLike, useComments, useCommentsRealtime, type Comment, type CommentOrder, type CommentsData, type Thread } from './api';
 import { LoadMore } from '@/components/ui/LoadMore';
+import { profileHref } from '@/features/profile/publicProfile';
 
 interface Ctx {
   stackId: string;
@@ -306,7 +307,13 @@ function CommentRow({
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-5">
-              <span className="font-semibold">{name}</span>
+              {c.author?.handle ? (
+                <Link to={profileHref(c.author.handle)} className="font-semibold hover:underline">
+                  {name}
+                </Link>
+              ) : (
+                <span className="font-semibold">{name}</span>
+              )}
               {c.author?.id === ctx.postAuthorId && <span className="rounded bg-accent-soft px-1.5 text-[11px] font-medium text-accent">글쓴이</span>}
               {c.replyToUser && (
                 <span className="inline-flex items-center gap-0.5 text-accent">

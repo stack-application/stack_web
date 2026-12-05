@@ -18,7 +18,7 @@ const STATUS = [
   { value: 'resolved' as ReportStatus, label: '처리함' },
   { value: 'dismissed' as ReportStatus, label: '문제없음' },
 ];
-const TYPE_LABEL = { post: '글', comment: '댓글', stack: 'Stack' } as const;
+const TYPE_LABEL = { post: '글', comment: '댓글', stack: 'Stack', user: '사람', message: '메시지' } as const;
 const ACTION_LABEL: Record<string, string> = {
   hidden: '가림',
   unhidden: '다시 보이게 함',
@@ -88,12 +88,19 @@ function ReportCard({ g, open, siteAdmin, showStack }: { g: ReportGroup; open: b
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<'delete' | 'suspend' | null>(null);
   const s = g.snapshot;
+  // 보러 가기: Stack · 글 · (사람 · 메시지는 그 사람 프로필)
   const href =
-    g.targetType === 'stack'
-      ? `/s/${g.stack.slug}`
-      : s.post_id && g.state.exists !== false
-        ? `/s/${g.stack.slug}/p/${s.post_id}`
-        : null;
+    g.targetType === 'user' || g.targetType === 'message'
+      ? s.handle
+        ? `/u/${s.handle}`
+        : null
+      : !g.stack
+        ? null
+        : g.targetType === 'stack'
+          ? `/s/${g.stack.slug}`
+          : s.post_id && g.state.exists !== false
+            ? `/s/${g.stack.slug}/p/${s.post_id}`
+            : null;
   const run = async (fn: () => Promise<void>, done: string) => {
     if (busy) return;
     setBusy(true);
@@ -113,11 +120,12 @@ function ReportCard({ g, open, siteAdmin, showStack }: { g: ReportGroup; open: b
     <article className="rounded-2xl border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
         <span className="rounded-md bg-surface-2 px-1.5 py-0.5 font-medium text-text-muted">{TYPE_LABEL[g.targetType]}</span>
-        {showStack && <span className="truncate text-text-muted">{g.stack.name}</span>}
+        {showStack && g.stack && <span className="truncate text-text-muted">{g.stack.name}</span>}
         <span className="inline-flex items-center gap-1 rounded-md bg-danger/10 px-1.5 py-0.5 font-medium text-danger">
           <Flag className="size-3" />
           신고 {g.count}건
         </span>
+        {g.state.suspended && <span className="rounded-md bg-warning/15 px-1.5 py-0.5 font-medium text-warning">이용 제한 중</span>}
         {g.state.hidden && <span className="rounded-md bg-warning/15 px-1.5 py-0.5 font-medium text-warning">가려짐</span>}
         {gone && <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-text-subtle">{g.targetType === 'stack' ? '삭제 예정' : '지워짐'}</span>}
         {!open && g.action && <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-text-subtle">{ACTION_LABEL[g.action] ?? g.action}</span>}
@@ -130,10 +138,10 @@ function ReportCard({ g, open, siteAdmin, showStack }: { g: ReportGroup; open: b
         {s.excerpt ? (
           <p className="mt-0.5 line-clamp-3 text-[13px] whitespace-pre-line text-text-muted">{s.excerpt}</p>
         ) : (
-          <p className="mt-0.5 text-[13px] text-text-subtle">{g.targetType === 'stack' ? '(소개 없음)' : '(글자 없이 사진만 있는 내용)'}</p>
+          <p className="mt-0.5 text-[13px] text-text-subtle">{g.targetType === 'stack' ? '(소개 없음)' : g.targetType === 'user' ? '' : '(글자 없이 사진만 있는 내용)'}</p>
         )}
         <p className="mt-1.5 text-[12px] text-text-subtle">
-          {g.targetType === 'stack' ? '주인' : '작성자'}: {s.author_name ?? '(탈퇴한 사용자)'}
+          {g.targetType === 'stack' ? '주인' : g.targetType === 'user' ? '신고된 사람' : g.targetType === 'message' ? '보낸 사람' : '작성자'}: {s.author_name ?? '(탈퇴한 사용자)'}
         </p>
       </div>
 
@@ -190,7 +198,7 @@ function ReportCard({ g, open, siteAdmin, showStack }: { g: ReportGroup; open: b
         )}
         {open && (
           <>
-            {g.targetType !== 'stack' && !gone && (
+            {(g.targetType === 'post' || g.targetType === 'comment') && !gone && (
               <Button
                 className="h-8 px-2.5 text-[12px]"
                 icon={g.state.hidden ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
@@ -205,7 +213,7 @@ function ReportCard({ g, open, siteAdmin, showStack }: { g: ReportGroup; open: b
                 {g.state.hidden ? '다시 보이게' : '가리기'}
               </Button>
             )}
-            {!gone && (g.targetType !== 'stack' || siteAdmin) && (
+            {!gone && g.targetType !== 'user' && (g.targetType === 'post' || g.targetType === 'comment' || siteAdmin) && (
               <Button className="h-8 px-2.5 text-[12px]" variant="ghost" icon={<Trash2 className="size-3.5" />} disabled={busy} onClick={() => setConfirm('delete')}>
                 {g.targetType === 'stack' ? 'Stack 삭제 예약' : '지우기'}
               </Button>

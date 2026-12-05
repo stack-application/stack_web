@@ -37,6 +37,8 @@ export function PostEditor({
   placeholder,
   onSubmit,
   autoFocus = false,
+  upload: uploadImage,
+  enterSubmits = false,
 }: {
   stackId: string;
   uid: string;
@@ -52,10 +54,16 @@ export function PostEditor({
   /** Ctrl(⌘) + Enter */
   onSubmit?: () => void;
   autoFocus?: boolean;
+  /** 사진 올리는 방법 (기본: 이 Stack 의 글 사진). 메시지처럼 Stack 이 없는 곳에서 바꿔 끼움 */
+  upload?: (file: File) => Promise<{ src: string; width: number; height: number }>;
+  /** 채팅처럼 Enter 로 보내기 (Shift+Enter 줄바꿈, 목록 · 코드 블록 안에서는 원래대로) */
+  enterSubmits?: boolean;
 }) {
   const comment = variant === 'comment';
   const submitRef = useRef(onSubmit);
   submitRef.current = onSubmit;
+  const enterSubmitsRef = useRef(enterSubmits);
+  enterSubmitsRef.current = enterSubmits;
   const fileRef = useRef<HTMLInputElement>(null);
   // 블록(배너 사진 올리기 등)이 쓰는 정보. 홈처럼 위에서 주소(slug)를 주면 그대로
   const parent = useBlockCtx();
@@ -71,7 +79,7 @@ export function PostEditor({
     for (const f of images) {
       try {
         // 크기도 같이 저장: 보는 쪽에서 사진을 받기 전에 자리를 비율대로 잡아 둠 (불러오며 아래 글이 밀리지 않게)
-        const { src, width, height } = await uploadPostImage(stackId, uid, f);
+        const { src, width, height } = await (uploadImage ? uploadImage(f) : uploadPostImage(stackId, uid, f));
         const chain = editor.chain().focus();
         (at !== undefined ? chain.insertContentAt(at, { type: 'image', attrs: { src, width, height } }) : chain.setImage({ src, width, height })).run();
       } catch (e) {
@@ -100,6 +108,24 @@ export function PostEditor({
           { class: 'post-content outline-none min-h-[45vh] -ml-16 pl-16 pb-16 pointer-coarse:-ml-5 pointer-coarse:pl-5', 'aria-label': '글 내용' },
       handleKeyDown: (_view, event) => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && submitRef.current) {
+          event.preventDefault();
+          submitRef.current();
+          return true;
+        }
+        // 채팅: Enter 보내기 (한글 조합 중 · Shift · 목록 · 코드 블록 · '/' 메뉴가 열려 있으면 원래대로)
+        const ed = editorRef.current;
+        if (
+          enterSubmitsRef.current &&
+          event.key === 'Enter' &&
+          !event.shiftKey &&
+          !event.isComposing &&
+          submitRef.current &&
+          ed &&
+          !ed.isActive('listItem') &&
+          !ed.isActive('taskItem') &&
+          !ed.isActive('codeBlock') &&
+          !document.querySelector('[data-slash-menu]')
+        ) {
           event.preventDefault();
           submitRef.current();
           return true;

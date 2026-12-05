@@ -200,6 +200,23 @@ self.addEventListener('push', (event) => {
   );
 });
 
+// 브라우저가 알림 구독을 바꾸거나 만료시키면: 같은 키로 다시 구독하고 열린 창에 알림 → 창이 서버에 새 주소를 저장
+// (창이 없으면 다음에 Stack 을 열 때 앱이 맞춰 저장함)
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const key = event.oldSubscription && event.oldSubscription.options && event.oldSubscription.options.applicationServerKey;
+        if (key && !event.newSubscription) await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      } catch {
+        /* 다시 구독하지 못하면 다음에 앱이 열릴 때 맞춤 */
+      }
+      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const w of wins) w.postMessage({ type: 'stack-push-changed' });
+    })(),
+  );
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};

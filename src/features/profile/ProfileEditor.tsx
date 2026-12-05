@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { AtSign, Camera, Check, CircleAlert, ImagePlus, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ImageCropDialog, type CropResult } from '@/components/image/ImageCropDialog';
@@ -14,7 +14,10 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { meKey, type MyProfile } from '@/features/auth/useMe';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
-import { checkHandle, HANDLE_RE, resetAvatar, updateMyProfile, uploadAvatar, type HandleStatus } from './api';
+import { checkHandle, HANDLE_RE, resetAvatar, setProfileBanner, updateMyProfile, uploadAvatar, type HandleStatus } from './api';
+import { BannerField } from '@/features/stacks/settings/BannerField';
+import { Collapse } from '@/components/ui/Collapse';
+import type { Banner } from '@/features/stacks/settings/useBasicDraft';
 
 const NAME_MAX = 40;
 const normalizeName = (v: string) => v.replace(/\s+/g, ' ').trim();
@@ -25,12 +28,72 @@ export function ProfileEditor({ me }: { me: MyProfile }) {
   return (
     <section className="rounded-2xl border border-border bg-surface p-5">
       <h2 className="text-[15px] font-semibold">프로필</h2>
-      <p className="mt-0.5 text-sm text-text-muted">다른 사람에게 보이는 사진과 이름이에요.</p>
-      <div className="mt-5 flex flex-col gap-6 sm:flex-row sm:items-start">
+      <p className="mt-0.5 text-sm text-text-muted">다른 사람에게 보이는 배너 · 사진 · 이름이에요.</p>
+      <div className="mt-5">
+        <ProfileBanner me={me} />
+      </div>
+      <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-start">
         <AvatarEditor me={me} />
         <NameForm me={me} />
       </div>
     </section>
+  );
+}
+
+// ── 프로필 배너 (고른 뒤 '저장'을 눌러야 반영 · '취소'면 원래대로) ─────────────────────
+function ProfileBanner({ me }: { me: MyProfile }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const saved: Banner = me.bannerPath && me.bannerUrl ? { kind: 'keep', path: me.bannerPath, url: me.bannerUrl } : { kind: 'none' };
+  // 고친 중인 배너 (null = 그대로)
+  const [draft, setDraft] = useState<Banner | null>(null);
+  const shown = draft ?? saved;
+  const dirty = !!draft && !(draft.kind === 'none' && saved.kind === 'none');
+  const drop = () => {
+    if (draft?.kind === 'new') URL.revokeObjectURL(draft.url);
+    setDraft(null);
+  };
+  const save = async () => {
+    if (!draft || busy) return;
+    setBusy(true);
+    try {
+      await setProfileBanner(me.id, draft.kind === 'new' ? { blob: draft.blob, type: draft.type } : null);
+      await qc.invalidateQueries({ queryKey: meKey(me.id) });
+      void qc.invalidateQueries({ queryKey: ['profile', 'public'] });
+      toast(draft.kind === 'new' ? '배너를 저장했어요' : '배너를 지웠어요', 'success');
+      drop();
+    } catch (e) {
+      toast((e as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={cn('transition-opacity', busy && 'pointer-events-none opacity-60')} aria-busy={busy}>
+      <BannerField
+        banner={shown}
+        onChange={(b) => {
+          if (draft?.kind === 'new') URL.revokeObjectURL(draft.url);
+          setDraft(b);
+        }}
+      />
+      {/* 바꿨을 때만: 저장 · 취소 */}
+      <AnimatePresence initial={false}>
+        {dirty && (
+          <Collapse initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={spring.smooth}>
+            <div className="flex items-center justify-end gap-1.5 pt-2.5">
+              <span className="mr-auto text-[12.5px] text-text-subtle">{draft?.kind === 'none' ? '배너를 지우려면 저장을 눌러 주세요' : '바뀐 배너를 저장할까요?'}</span>
+              <Button variant="ghost" className="h-8 px-3 text-[13px]" disabled={busy} onClick={drop}>
+                취소
+              </Button>
+              <Button variant="primary" className="h-8 px-3.5 text-[13px]" loading={busy} onClick={() => void save()}>
+                저장
+              </Button>
+            </div>
+          </Collapse>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 

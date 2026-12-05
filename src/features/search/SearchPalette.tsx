@@ -1,7 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { Bell, Compass, CornerDownLeft, Newspaper, Plus, Search, Settings } from 'lucide-react';
+import { Bell, Compass, CornerDownLeft, FileText, MessageCircle, Newspaper, Plus, Search, Settings, Users } from 'lucide-react';
+import { UserAvatar } from '@/components/UserAvatar';
+import { avatarOf } from '@/features/stacks/members/api';
+import { stackLogoUrl } from '@/features/stacks/queries';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
@@ -33,6 +36,8 @@ const PAGES: Omit<Item, 'group'>[] = [
   { id: 'p:/', label: '피드', icon: <Newspaper className="size-4" />, to: '/' },
   { id: 'p:/notifications', label: '알림', icon: <Bell className="size-4" />, to: '/notifications' },
   { id: 'p:/explore', label: 'Stack 탐색', icon: <Compass className="size-4" />, to: '/explore' },
+  { id: 'p:/messages', label: '메시지', icon: <MessageCircle className="size-4" />, to: '/messages' },
+  { id: 'p:/friends', label: '친구', icon: <Users className="size-4" />, to: '/friends' },
   { id: 'p:/new', label: 'Stack 만들기', icon: <Plus className="size-4" />, to: '/new' },
   { id: 'p:/settings', label: '설정', icon: <Settings className="size-4" />, to: '/settings' },
 ];
@@ -59,6 +64,41 @@ async function searchStacks(term: string, signal: AbortSignal): Promise<StackSum
     .returns<StackRow[]>();
   if (error) throw error;
   return data.map((s) => toSummary(s));
+}
+
+/** 글 찾기: 제목 · 본문 (읽을 수 있는 글만 — 읽기 정책이 거름, 가린 글 · 삭제 예정 Stack 은 뺌) */
+async function searchPosts(term: string, signal: AbortSignal) {
+  const t = cleanTerm(term);
+  if (!t) return [];
+  const { data, error } = await supabase
+    .from('stack_posts')
+    .select('id, title, stack:stacks!stack_id(slug, name, logo_path, logo_color, deletion_scheduled_for)')
+    .is('hidden_at', null)
+    .or(`title.ilike.*${t}*,body_text.ilike.*${t}*`)
+    .order('created_at', { ascending: false })
+    .limit(8)
+    .abortSignal(signal)
+    .returns<{ id: string; title: string; stack: { slug: string; name: string; logo_path: string | null; logo_color: string; deletion_scheduled_for: string | null } | null }[]>();
+  if (error) throw error;
+  return data
+    .filter((p) => p.stack && !p.stack.deletion_scheduled_for)
+    .slice(0, 6)
+    .map((p) => ({ id: p.id, title: p.title, stack: { slug: p.stack!.slug, name: p.stack!.name, icon: { url: p.stack!.logo_path ? stackLogoUrl(p.stack!.logo_path) : undefined, color: p.stack!.logo_color } } }));
+}
+
+/** 사람 찾기: 이름 · 아이디 */
+async function searchPeople(term: string, signal: AbortSignal) {
+  const t = cleanTerm(term);
+  if (!t) return [];
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, handle, display_name, avatar_url, avatar_path')
+    .or(`display_name.ilike.*${t}*,handle.ilike.*${t}*`)
+    .limit(5)
+    .abortSignal(signal)
+    .returns<{ id: string; handle: string; display_name: string; avatar_url: string | null; avatar_path: string | null }[]>();
+  if (error) throw error;
+  return data.map((p) => ({ id: p.id, handle: p.handle, name: p.display_name, avatarUrl: avatarOf(p) }));
 }
 
 const stackIcon = (s: StackSummary) => (
@@ -95,6 +135,20 @@ function Palette({ onClose }: { onClose: () => void }) {
     enabled: cleanTerm(debounced).length > 0,
     staleTime: 15_000,
   });
+  // 글 · 사람은 두 글자부터 (한 글자는 너무 많이 걸려서)
+  const deep = cleanTerm(debounced).length >= 2;
+  const posts = useQuery({
+    queryKey: ['search', 'posts', cleanTerm(debounced)],
+    queryFn: ({ signal }) => searchPosts(debounced, signal),
+    enabled: deep,
+    staleTime: 15_000,
+  });
+  const people = useQuery({
+    queryKey: ['search', 'people', cleanTerm(debounced)],
+    queryFn: ({ signal }) => searchPeople(debounced, signal),
+    enabled: deep,
+    staleTime: 15_000,
+  });
 
   const items = useMemo<Item[]>(() => {
     const term = q.trim().toLowerCase();
@@ -117,10 +171,30 @@ function Palette({ onClose }: { onClose: () => void }) {
           .filter((s) => !mineIds.has(s.id))
           .map((s) => ({ id: `r:${s.id}`, group: 'Stack 찾기', label: s.name, hint: `/s/${s.slug}`, icon: stackIcon(s), to: `/s/${s.slug}` }))
       : [];
+    const postItems: Item[] = term
+      ? (posts.data ?? []).map((p) => ({
+          id: `t:${p.id}`,
+          group: '글',
+          label: p.title || '제목 없음',
+          hint: p.stack.name,
+          icon: <FileText className="size-4" />,
+          to: `/s/${p.stack.slug}/p/${p.id}`,
+        }))
+      : [];
+    const peopleItems: Item[] = term
+      ? (people.data ?? []).map((p) => ({
+          id: `u:${p.id}`,
+          group: '사람',
+          label: p.name,
+          hint: `@${p.handle}`,
+          icon: <UserAvatar name={p.name} url={p.avatarUrl} className="size-5 text-[10px]" />,
+          to: `/u/${p.handle}`,
+        }))
+      : [];
     // 내 소속은 묶음 순서(내 · 함께 운영 · 가입)대로
     const order = (s: Item) => STACK_GROUPS.findIndex((g) => g.label === s.group);
-    return [...myStacks.sort((a, b) => order(a) - order(b)), ...found, ...pages];
-  }, [q, mine, remote.data]);
+    return [...myStacks.sort((a, b) => order(a) - order(b)), ...found, ...postItems, ...peopleItems, ...pages];
+  }, [q, mine, remote.data, posts.data, people.data]);
 
   useEffect(() => setActive(0), [q]);
   useEffect(() => {
@@ -139,7 +213,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   };
 
   const groups = [...new Set(items.map((i) => i.group))];
-  const searching = cleanTerm(q).length > 0 && (remote.isFetching || q !== debounced);
+  const searching = cleanTerm(q).length > 0 && (remote.isFetching || posts.isFetching || people.isFetching || q !== debounced);
 
   return (
     <div className="fixed inset-0 z-[115] flex justify-center px-3 pt-[max(12px,env(safe-area-inset-top))] sm:pt-[12vh]">
@@ -181,7 +255,7 @@ function Palette({ onClose }: { onClose: () => void }) {
             ref={inputRef}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Stack, 페이지 검색"
+            placeholder="Stack · 글 · 사람 · 페이지 찾기"
             aria-label="검색어"
             className="h-14 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-text-subtle"
           />

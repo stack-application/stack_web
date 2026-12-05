@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUserId } from '@/features/auth/session';
 import { supabase } from '@/lib/supabase';
 
-export type ReportTarget = 'post' | 'comment' | 'stack';
+export type ReportTarget = 'post' | 'comment' | 'stack' | 'user' | 'message';
 export type ReportReason = 'spam' | 'abuse' | 'sexual' | 'violence' | 'illegal' | 'copyright' | 'privacy' | 'other';
 export type ReportStatus = 'open' | 'resolved' | 'dismissed';
 
@@ -36,15 +36,16 @@ export async function reportContent(type: ReportTarget, target: string, reason: 
 export interface ReportGroup {
   targetType: ReportTarget;
   targetId: string;
-  stack: { id: string; slug: string; name: string };
+  /** 사람 · 메시지 신고는 Stack 없음 */
+  stack: { id: string; slug: string; name: string } | null;
   count: number;
   last: string;
   reasons: ReportReason[];
   items: { id: string; reason: ReportReason; detail: string; createdAt: string; reporter: string }[];
-  snapshot: { title?: string; excerpt?: string; author_id?: string; author_name?: string; post_id?: string };
+  snapshot: { title?: string; excerpt?: string; author_id?: string; author_name?: string; post_id?: string; handle?: string };
   action: string | null;
   handledAt: string | null;
-  state: { exists: boolean; hidden?: boolean; deletion?: string | null };
+  state: { exists: boolean; hidden?: boolean; deletion?: string | null; suspended?: boolean };
 }
 
 type Raw = Omit<ReportGroup, 'targetType' | 'targetId' | 'items' | 'handledAt'> & {

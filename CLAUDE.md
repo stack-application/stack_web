@@ -81,6 +81,28 @@
 - 글 · 댓글 사진은 누르면 `Lightbox` (`src/components/image`) — 제자리에서 커지고 돌아감. 크게 볼 사진은 `img[data-zoomable]` (Image 확장 HTMLAttributes).
 - 블록 손잡이: 마우스는 `DragHandle`(올리면 보임), 손가락 기기(`pointer: coarse`)는 커서가 있는 블록 옆 `TouchGrip`. 에디터 왼쪽 여백은 손가락 기기에서 화면 여백만큼.
 
+## 프로필
+- `/u/:handle` (`src/features/profile/ProfilePage.tsx` · `publicProfile.ts`): 사진 · 이름 · 아이디 · 가입한 때 · 글/댓글 수 · 운영하는 Stack · 쓴 글 / 댓글(내려가면 이어서). 보는 사람이 읽을 수 있는 글 · 댓글만.
+- 가입 목록은 본인만 보이므로 프로필에는 운영하는 Stack(주인 · 운영진)만 `profile_stacks` 로. 이름 · 사진을 보여 주는 새 화면은 `profileHref(handle)` 로 연결.
+
+## 프로필 배너
+- `profiles.banner_path` · `set_profile_banner`, 파일은 `profile-banners` 버킷 `<uid>/<uuid>` (8MB, GIF 는 그대로). 설정 > 프로필에서 고르면 바로 저장 (Stack 배너와 같은 `BannerField`). 프로필 화면 위에 3:1, 사진이 배너 아래에 걸쳐 앉음.
+
+## 메시지 · 친구 · 차단
+- 메시지(`/messages`, `/messages/:handle`, `src/features/messages`): `conversations`(한 쌍에 하나, user_a < user_b · 각자 읽은 때 · 지운 때) · `messages`. 쓰기는 `send_message` · `mark_conversation_read` · `clear_conversation`(내 쪽만) 함수로만. 목록 · 안 읽은 수는 `my_conversations` · `my_unread_messages`. 대화 안 메시지는 최근 40개씩, 위로 올리면 이어서. 실시간(`useMessagesRealtime`).
+- 친구(`/friends`, `src/features/friends`): `friendships`(pending · accepted, 서로 요청하면 바로 친구) · `friend_request` · `friend_respond` · `friend_remove` · `my_friends`. 알림 `friend_request` · `friend_accepted` (Stack 과 상관없어 `notifications.stack_id` 가 비어 있을 수 있음). 사이드바 '내 Stack' 아래 친구 묶음(누르면 메시지).
+- 메시지 내용: 댓글과 같은 블록 에디터(`PostEditor` variant comment + `enterSubmits` · `upload`). Enter 보내기 · Shift+Enter 줄바꿈(목록 · 코드 · '/' 메뉴 안에서는 원래대로). 서식 없는 글자만이면 `content` 없이 `body` 만. 사진은 `message-media` 버킷 `<uid>/<uuid>` (보낼 때 서버가 보낸 사람 폴더인지 확인, 메시지가 지워지면 사진도 정리). 말풍선 안 내용은 `.message-content` (말풍선 색을 따라감).
+- 메시지 기기 알림: 메시지마다 알림 `message` (기기 알림 전용 — 알림 목록 · 안 읽은 수에서는 뺌, 같은 사람 것은 tag 로 하나로). 대화를 읽거나 지우면 그 사람의 메시지 알림은 지움.
+- 신고 대상에 사람(`user`) · 메시지(`message`, 대화 상대가 보낸 것만): Stack 이 없어 사이트 운영자가 처리. 프로필 · 대화 메뉴 '신고하기', 상대 말풍선을 누르면 '이 메시지 신고'.
+- 차단 `user_blocks` (`block_user` · `unblock_user`): 서로 메시지 · 친구 요청 불가, 친구 관계도 끊김. 화면 이름은 '메시지'.
+- 프로필 버튼: 친구 추가/요청 보냄/받기 · 메시지 · 더 보기(끊기 · 차단). 프로필 숫자는 `profile_summary`, Stack 탭은 탐색과 같은 카드.
+
+## 기기 알림 구독 맞추기
+- 켜면 이 기기 기록(`stack:push-on:<uid>`: 동의 버전 · 주소). 앱을 열 때와 서비스 워커의 `pushsubscriptionchange` 때 `syncPush` 가 바뀐 주소를 저장하고 예전 주소를 지움 (구독을 잃었으면 다시 구독). 동의 버전이 바뀌면 맞추지 않음.
+
+## 검색
+- 글 본문 검색: `stack_posts.body_text` (글 내용의 글자만, 트리거 `private.doc_text`가 채움, pg_trgm 색인). 게시판 안 검색은 제목 · 본문. Ctrl+K 는 내 Stack · Stack · 글 · 사람 · 바로가기 (글 · 사람은 두 글자부터).
+
 ## 신고 · 운영
 - 신고 `reports` (글 · 댓글 · Stack, 신고 때 내용 snapshot) → `report_content`. 처리: 글 · 댓글은 그 Stack 의 manage_boards (설정 → 신고), 전부는 사이트 운영자(`/admin`). `list_reports` · `moderate`(가리기 · 되돌리기 · 지우기) · `resolve_reports`.
 - 가린 글은 읽기 정책으로 작성자 · 운영진만 (`can_see_hidden_post`). 정책에서 쓰는 함수는 anon 도 부를 수 있어야 함 (아니면 비로그인 읽기가 오류). 가린 댓글은 내용을 `private.hidden_comments` 로 옮기고 비움.

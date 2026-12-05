@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { Bell, ChevronRight, Clock3, Compass, Newspaper, Plus, Search, ShieldCheck } from 'lucide-react';
+import { Bell, ChevronRight, Clock3, Compass, MessageCircle, Newspaper, Plus, Search, ShieldCheck, UserPlus } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { CountBadge } from '@/components/ui/CountBadge';
 import { Pop, Swap } from '@/components/ui/Swap';
@@ -24,6 +24,9 @@ import { FadeIn, PanelSwap } from './PanelSwap';
 import { useStackIconLayoutId } from './stackIconShare';
 import { prefetchBoards } from '@/features/stacks/boards/api';
 import { useUnreadCount } from '@/features/notifications/api';
+import { useUnreadMessages } from '@/features/messages/api';
+import { useFriends } from '@/features/friends/api';
+import { UserAvatar } from '@/components/UserAvatar';
 import { useIsSiteAdmin } from '@/features/reports/api';
 
 /**
@@ -33,6 +36,7 @@ import { useIsSiteAdmin } from '@/features/reports/api';
 export function Sidebar({ mode }: { mode: SidebarMode }) {
   const { pathname } = useLocation();
   const unreadNotes = useUnreadCount().data ?? 0;
+  const unreadMessages = useUnreadMessages().data ?? 0;
   const isAdmin = !!useIsSiteAdmin().data;
   const { slug: stackSlug, stack } = useCurrentStack();
 
@@ -76,10 +80,12 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
                   >
                     <NavItem to="/" icon={<Newspaper className="size-4" />} label="피드" active={pathname === '/'} />
                     <NavItem to="/notifications" icon={<Bell className="size-4" />} label="알림" active={pathname === '/notifications'} unread={unreadNotes} badgeLabel="안 읽은 알림" />
+                    <NavItem to="/messages" icon={<MessageCircle className="size-4" />} label="메시지" active={pathname.startsWith('/messages')} unread={unreadMessages} badgeLabel="안 읽은 메시지" />
                     <NavItem to="/explore" icon={<Compass className="size-4" />} label="Stack 탐색" active={pathname.startsWith('/explore')} />
                     {isAdmin && <NavItem to="/admin" icon={<ShieldCheck className="size-4" />} label="운영" active={pathname.startsWith('/admin')} />}
                   </motion.nav>
                   <MyStacks />
+                  <MyFriends />
                 </ScrollArea>
               </>
             )}
@@ -91,6 +97,67 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
         </div>
       </LayoutGroup>
     </SidebarModeContext.Provider>
+  );
+}
+
+/**
+ * 내 Stack 아래 '친구' 묶음: 친구(누르면 메시지) · 받은 요청 줄. 제목 옆 + 는 친구 화면으로.
+ * 로그인했을 때만. 친구가 많으면 8명까지 보이고 '모두 보기'
+ */
+function MyFriends() {
+  const signedIn = useAuth((s) => !!s.session);
+  const { pathname } = useLocation();
+  const friends = useFriends().data;
+  if (!signedIn || !friends) return null;
+  const list = friends.filter((f) => f.state === 'friend');
+  const incoming = friends.filter((f) => f.state === 'incoming').length;
+  const shown = list.slice(0, 8);
+  const addButton = (
+    <Tooltip label="친구" side="top">
+      <Link to="/friends" aria-label="친구 화면" className="-mr-2 grid size-6 place-items-center rounded-md text-text-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-text">
+        <UserPlus className="size-3.5" />
+      </Link>
+    </Tooltip>
+  );
+  return (
+    <motion.section aria-label="친구" className="mt-2" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={spring.smooth}>
+      <NavSectionLabel action={addButton}>친구</NavSectionLabel>
+      <ul className="flex flex-col gap-px">
+        {/* 받은 요청이 있으면 맨 위에 */}
+        <AnimatePresence initial={false}>
+          {incoming > 0 && (
+            <motion.li key="incoming" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={spring.smooth}>
+              <NavItem to="/friends" icon={<UserPlus className="size-4" />} label="받은 친구 요청" active={pathname === '/friends'} unread={incoming} badgeLabel="받은 요청" emphasize />
+            </motion.li>
+          )}
+          {shown.map((f) => (
+            <motion.li key={f.id} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={spring.smooth}>
+              <Link
+                to={`/messages/${f.handle}`}
+                className={cn(
+                  'group flex h-9 items-center gap-2.5 rounded-lg px-2 text-[14px] transition-colors duration-150 hover:bg-surface-2/70',
+                  pathname === `/messages/${f.handle}` ? 'bg-surface-2 text-text' : 'text-text-muted hover:text-text',
+                )}
+              >
+                <UserAvatar name={f.name} url={f.avatarUrl} className="size-6 shrink-0 text-[11px]" />
+                <span className="min-w-0 flex-1 truncate">{f.name}</span>
+              </Link>
+            </motion.li>
+          ))}
+        </AnimatePresence>
+        {list.length === 0 && incoming === 0 && (
+          <li className="px-2 py-1.5 text-[12.5px] text-text-subtle">프로필에서 친구를 추가해 보세요.</li>
+        )}
+        {list.length > shown.length && (
+          <li>
+            <Link to="/friends" className="flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] text-text-subtle transition-colors hover:text-text">
+              친구 {list.length}명 모두 보기
+              <ChevronRight className="size-3.5" />
+            </Link>
+          </li>
+        )}
+      </ul>
+    </motion.section>
   );
 }
 

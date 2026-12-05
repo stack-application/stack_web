@@ -1,10 +1,11 @@
 import { ImagePlus, Trash2 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { ImageCropDialog, type CropResult } from '@/components/image/ImageCropDialog';
 import { IMAGE_ACCEPT } from '@/components/image/loadImage';
 import { Button } from '@/components/ui/Button';
-import { Pop, Swap } from '@/components/ui/Swap';
+import { Swap } from '@/components/ui/Swap';
+import { Collapse } from '@/components/ui/Collapse';
 import { toast } from '@/components/ui/Toaster';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
@@ -77,16 +78,21 @@ export function BannerField({ banner, onChange }: { banner: Banner; onChange: (b
           )}
         </Swap>
       </motion.button>
-      <div className="mt-2 flex gap-1.5">
-        <Button className="h-8 px-2.5 text-xs" icon={<ImagePlus className="size-3.5" />} onClick={() => fileRef.current?.click()}>
-          {url ? '바꾸기' : '사진'}
-        </Button>
-        <Pop show={!!url}>
-          <Button className="h-8 px-2.5 text-xs" variant="ghost" icon={<Trash2 className="size-3.5" />} onClick={() => onChange({ kind: 'none' })}>
-            지우기
-          </Button>
-        </Pop>
-      </div>
+      {/* 버튼 줄은 배너가 있을 때만 (없으면 빈 칸을 눌러 올림 — 버튼 하나만 덩그러니 남지 않게) */}
+      <AnimatePresence initial={false}>
+        {url && (
+          <Collapse initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={spring.smooth}>
+            <div className="flex gap-1.5 pt-2">
+              <Button className="h-8 px-2.5 text-xs" icon={<ImagePlus className="size-3.5" />} onClick={() => fileRef.current?.click()}>
+                바꾸기
+              </Button>
+              <Button className="h-8 px-2.5 text-xs" variant="ghost" icon={<Trash2 className="size-3.5" />} onClick={() => onChange({ kind: 'none' })}>
+                지우기
+              </Button>
+            </div>
+          </Collapse>
+        )}
+      </AnimatePresence>
 
       <input
         ref={fileRef}

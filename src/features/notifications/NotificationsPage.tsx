@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, BellRing, CheckCheck, FileText, Flag, Heart, LogIn, Megaphone, MessageSquare, MoreHorizontal, Settings, Trash2, UserPlus, X } from 'lucide-react';
+import { Bell, BellRing, CheckCheck, FileText, Flag, Heart, LogIn, Megaphone, MessageSquare, MoreHorizontal, Settings, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -316,6 +316,7 @@ const FILTERS: { id: NotificationFilter; label: string; icon: ReactNode; empty: 
   { id: 'like', label: '좋아요', icon: <Heart className="size-4" />, empty: '좋아요 알림이 없어요' },
   { id: 'notice', label: '공지', icon: <Megaphone className="size-4" />, empty: '공지 알림이 없어요' },
   { id: 'join', label: '가입', icon: <UserPlus className="size-4" />, empty: '가입 알림이 없어요' },
+  { id: 'friend', label: '친구', icon: <Users className="size-4" />, empty: '친구 알림이 없어요' },
   { id: 'report', label: '신고', icon: <Flag className="size-4" />, empty: '신고 알림이 없어요' },
 ];
 
@@ -359,6 +360,9 @@ const KIND_BADGE: Record<NotificationKind, { icon: ReactNode; className: string 
   join_request: { icon: <UserPlus className="size-2.5" />, className: 'bg-success text-bg' },
   join_approved: { icon: <UserPlus className="size-2.5" />, className: 'bg-success text-bg' },
   report: { icon: <Flag className="size-2.5" />, className: 'bg-danger text-bg' },
+  friend_request: { icon: <Users className="size-2.5" />, className: 'bg-accent text-on-accent' },
+  friend_accepted: { icon: <Users className="size-2.5" />, className: 'bg-success text-bg' },
+  message: { icon: <MessageSquare className="size-2.5" />, className: 'bg-accent text-on-accent' },
 };
 function KindBadge({ kind }: { kind: NotificationKind }) {
   const b = KIND_BADGE[kind];

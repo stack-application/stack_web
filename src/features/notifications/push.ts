@@ -11,6 +11,9 @@ export const PUSH_KINDS: { kind: NotificationKind; label: string; desc: string }
   { kind: 'mention', label: '나에게 단 답글', desc: '누군가 나를 골라 답하면' },
   { kind: 'post_like', label: '내 글 좋아요', desc: '내가 쓴 글에 좋아요가 눌리면 (여러 명이면 한 번에)' },
   { kind: 'notice', label: '새 공지', desc: '가입한 Stack 에 공지가 올라오면' },
+  { kind: 'friend_request', label: '친구 요청', desc: '누군가 나에게 친구 요청을 보내면' },
+  { kind: 'friend_accepted', label: '친구 수락', desc: '내 친구 요청을 받아 주면' },
+  { kind: 'message', label: '메시지', desc: '누군가 나에게 메시지를 보내면 (같은 사람 것은 하나로)' },
   { kind: 'join_request', label: '가입 신청', desc: '내가 가입을 받는 Stack 에 신청이 오면' },
   { kind: 'join_approved', label: '가입 승인', desc: '내 가입 신청이 승인되면' },
   { kind: 'report', label: '신고 (운영진)', desc: '내가 처리하는 곳에 신고가 들어오면' },
@@ -63,6 +66,66 @@ const MESSAGES: Record<string, string> = {
   forbidden: '지금은 알림을 켤 수 없어요.',
 };
 
+// 이 기기에서 켰는지 · 마지막으로 서버에 저장한 주소 (구독이 바뀌면 맞추려고). 사람마다 따로
+const ON_KEY = (uid: string) => `stack:push-on:${uid}`;
+type OnState = { consent: string; endpoint: string };
+const readOn = (uid: string): OnState | null => {
+  try {
+    return JSON.parse(localStorage.getItem(ON_KEY(uid)) ?? 'null') as OnState | null;
+  } catch {
+    return null;
+  }
+};
+const writeOn = (uid: string, v: OnState | null) => {
+  try {
+    if (v) localStorage.setItem(ON_KEY(uid), JSON.stringify(v));
+    else localStorage.removeItem(ON_KEY(uid));
+  } catch {
+    /* 저장 공간이 없으면 맞추기만 못 함 */
+  }
+};
+
+async function saveSubscription(sub: PushSubscription) {
+  const j = sub.toJSON();
+  return supabase.rpc('save_push_subscription', {
+    p_endpoint: j.endpoint ?? '',
+    p_p256dh: j.keys?.p256dh ?? '',
+    p_auth: j.keys?.auth ?? '',
+    p_device: deviceLabel(),
+    p_consent: PUSH_CONSENT_VERSION,
+  });
+}
+
+/**
+ * 앱을 열 때 · 브라우저가 구독을 바꿨다고 알려 올 때: 이 기기에서 켜 둔 알림이 계속 오도록 맞춤.
+ * - 브라우저가 구독 주소를 바꿨으면 새 주소를 저장하고 예전 주소는 지움
+ * - 브라우저가 구독을 잃었으면(허용은 그대로) 다시 구독해서 저장
+ * 켠 적이 없거나 동의 버전이 바뀌었으면 아무것도 안 함 (다시 동의를 받아야 하므로)
+ */
+export async function syncPush(uid: string) {
+  if (pushSupport() !== 'ok' || Notification.permission !== 'granted') return;
+  const reg = await navigator.serviceWorker.getRegistration(base);
+  if (!reg) return;
+  let on = readOn(uid);
+  // 이 기능 전에 켠 기기: 서버에 이 기기 구독이 있으면 켠 것으로 기록
+  if (!on) {
+    const cur = await reg.pushManager.getSubscription();
+    if (!cur) return;
+    const { data } = await supabase.from('push_subscriptions').select('id').eq('endpoint', cur.endpoint).maybeSingle();
+    if (!data) return;
+    on = { consent: PUSH_CONSENT_VERSION, endpoint: cur.endpoint };
+    writeOn(uid, on);
+  }
+  if (on.consent !== PUSH_CONSENT_VERSION) return;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(vapid) }).catch(() => null);
+  if (!sub || sub.endpoint === on.endpoint) return;
+  const { error } = await saveSubscription(sub);
+  if (error) return;
+  if (on.endpoint) await supabase.rpc('remove_push_subscription', { p_endpoint: on.endpoint });
+  writeOn(uid, { consent: PUSH_CONSENT_VERSION, endpoint: sub.endpoint });
+}
+
 /** 켜기: 동의를 받은 뒤에만 부른다 → 브라우저 허용 → 구독 → 서버에 동의와 함께 저장 */
 export async function enablePush() {
   const support = pushSupport();
@@ -82,22 +145,19 @@ export async function enablePush() {
     sub = null;
   }
   sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(vapid) });
-  const j = sub.toJSON();
-  const { error } = await supabase.rpc('save_push_subscription', {
-    p_endpoint: j.endpoint ?? '',
-    p_p256dh: j.keys?.p256dh ?? '',
-    p_auth: j.keys?.auth ?? '',
-    p_device: deviceLabel(),
-    p_consent: PUSH_CONSENT_VERSION,
-  });
+  const { error } = await saveSubscription(sub);
   if (error) {
     await sub.unsubscribe().catch(() => {});
     throw new Error(MESSAGES[error.message] ?? '알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.');
   }
+  const { data } = await supabase.auth.getUser();
+  if (data.user) writeOn(data.user.id, { consent: PUSH_CONSENT_VERSION, endpoint: sub.endpoint });
 }
 
 /** 끄기: 이 기기 (서버 기록을 지우고 브라우저 구독도 해제) */
 export async function disablePush() {
+  const { data } = await supabase.auth.getUser();
+  if (data.user) writeOn(data.user.id, null);
   const sub = await currentSubscription();
   if (!sub) return;
   const { error } = await supabase.rpc('remove_push_subscription', { p_endpoint: sub.endpoint });

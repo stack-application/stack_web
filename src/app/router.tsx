@@ -36,6 +36,12 @@ export const router = createBrowserRouter(
         { path: 'admin', element: <AdminPage /> },
         { path: 'new', element: <CreateStackPage /> },
         { path: 'settings', element: <SettingsPage /> },
+        // 메시지 · 친구
+        { path: 'messages', lazy: async () => ({ Component: (await import('@/features/messages/MessagesPage')).MessagesPage }) },
+        { path: 'messages/:handle', lazy: async () => ({ Component: (await import('@/features/messages/MessagesPage')).MessagesPage }) },
+        { path: 'friends', lazy: async () => ({ Component: (await import('@/features/friends/FriendsPage')).FriendsPage }) },
+        // 프로필 (이름 · 사진을 누르면)
+        { path: 'u/:handle', lazy: async () => ({ Component: (await import('@/features/profile/ProfilePage')).ProfilePage }) },
         // Stack 첫 화면 (정해진 배치). 하위 경로도 일단 같은 화면
         { path: 's/:stackSlug/settings', element: <StackSettingsPage /> },
         { path: 's/:stackSlug/settings/:section', element: <StackSettingsPage /> },

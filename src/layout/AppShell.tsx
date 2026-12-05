@@ -8,7 +8,9 @@ import { useAuth } from '@/features/auth/session';
 import { useMe, useMeRealtime } from '@/features/auth/useMe';
 import { SearchPalette, useSearchPalette } from '@/features/search/SearchPalette';
 import { useMyStacks, useMyStacksRealtime, useStackBadgesRealtime } from '@/features/stacks/queries';
-import { useNotificationsRealtime, usePushOpen } from '@/features/notifications/hooks';
+import { useNotificationsRealtime, usePushOpen, usePushSync } from '@/features/notifications/hooks';
+import { useMessagesRealtime } from '@/features/messages/api';
+import { useFriendsRealtime } from '@/features/friends/api';
 import { SuspensionBanner } from '@/features/reports/SuspensionBanner';
 import { useHotkey } from '@/hooks/useHotkey';
 import { useIsDesktop, useIsPhone } from '@/hooks/useMediaQuery';
@@ -75,6 +77,9 @@ export function AppShell() {
   useMyStacksRealtime();
   useStackBadgesRealtime((useMyStacks().data ?? []).map((s) => s.id));
   useNotificationsRealtime();
+  usePushSync();
+  useMessagesRealtime();
+  useFriendsRealtime();
   usePushOpen();
 
   // 로그인/첫 동의 직후 한 번: 실제 화면이 처음 그려질 때 펼침 연출
@@ -173,7 +178,7 @@ export function AppShell() {
               transition={spring.gentle}
               className="relative flex min-h-full origin-top flex-col"
             >
-              <PageTransition pathname={pathname.replace(/^(\/s\/[^/]+\/settings)\/.*$/, '$1')} axis={isPhone ? 'x' : 'y'}>
+              <PageTransition pathname={pathname.replace(/^(\/s\/[^/]+\/settings)\/.*$/, '$1').replace(/^\/messages\/.*$/, '/messages')} axis={isPhone ? 'x' : 'y'}>
                 {outlet}
               </PageTransition>
             </motion.div>

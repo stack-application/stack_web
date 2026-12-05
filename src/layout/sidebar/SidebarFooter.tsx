@@ -150,6 +150,11 @@ export function SidebarFooter({ compact = false }: { compact?: boolean }) {
           </MenuItem>
         ))}
         <MenuSeparator />
+        {profile?.handle && (
+          <MenuItem icon={<User className="size-4" />} onSelect={() => go(`/u/${profile.handle}`)}>
+            내 프로필
+          </MenuItem>
+        )}
         <MenuItem icon={<Settings className="size-4" />} onSelect={() => go('/settings')}>
           설정
         </MenuItem>

@@ -8,6 +8,7 @@ const MESSAGES: Record<string, string> = {
   handle_reserved: '사용할 수 없는 아이디예요.',
   handle_taken: '이미 다른 사람이 쓰고 있는 아이디예요.',
   invalid_avatar: '사진을 저장하지 못했어요. 다시 시도해 주세요.',
+  invalid_banner: '배너를 저장하지 못했어요. 다시 시도해 주세요.',
 };
 const friendly = (e: { message: string }) =>
   new Error(MESSAGES[e.message] ?? '저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
@@ -52,4 +53,19 @@ export async function resetAvatar() {
   const { data: old, error } = await supabase.rpc('set_my_avatar', { p_path: null });
   if (error) throw friendly(error);
   if (old) await supabase.storage.from('avatars').remove([old as string]);
+}
+
+/** 프로필 배너 바꾸기 (새 사진: 자른 사진 또는 GIF 그대로) · null 이면 지우기. 저장에 실패하면 올린 파일을 지움 */
+export async function setProfileBanner(uid: string, banner: { blob: Blob; type: 'image/webp' | 'image/jpeg' | 'image/gif' } | null) {
+  let path: string | null = null;
+  if (banner) {
+    path = `${uid}/${crypto.randomUUID()}.${banner.type === 'image/gif' ? 'gif' : banner.type === 'image/webp' ? 'webp' : 'jpg'}`;
+    const up = await supabase.storage.from('profile-banners').upload(path, banner.blob, { contentType: banner.type, cacheControl: '31536000', upsert: false });
+    if (up.error) throw new Error('배너를 올리지 못했어요. 8MB 이하 사진인지 확인해 주세요.');
+  }
+  const { error } = await supabase.rpc('set_profile_banner', { p_path: path });
+  if (error) {
+    if (path) await supabase.storage.from('profile-banners').remove([path]);
+    throw friendly(error);
+  }
 }
