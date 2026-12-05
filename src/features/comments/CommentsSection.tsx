@@ -475,7 +475,6 @@ function Composer({
           }}
         />
         <div className="mt-1.5 flex items-center justify-end gap-1.5">
-          <span className="mr-auto hidden text-[11px] text-text-subtle sm:inline">Ctrl + Enter 로 등록</span>
           {onDone && (
             <Button variant="ghost" onClick={onDone} className="h-8 px-3 text-[13px]">
               취소
