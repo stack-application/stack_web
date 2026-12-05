@@ -32,12 +32,12 @@ jobs:
 
       - run: npm ci
 
-      # 프로젝트 사이트는 /<저장소이름>/ 아래에서 서비스됨.
-      # (사용자 사이트 <id>.github.io 저장소이거나 커스텀 도메인이면 "/")
+      # 사용자 지정 도메인(stack.snode.kr)으로 서비스 → 맨 앞 경로 "/" 로 빌드.
+      # (도메인을 빼고 <id>.github.io/<저장소>/ 로 돌아가면 BASE_PATH 를 "/<저장소>/" 로)
       - name: Build
         run: npm run build
         env:
-          BASE_PATH: ${{ endsWith(github.event.repository.name, '.github.io') && '/' || format('/{0}/', github.event.repository.name) }}
+          BASE_PATH: /
 
       - uses: actions/upload-pages-artifact@v4
         with:
