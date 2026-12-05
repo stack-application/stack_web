@@ -55,8 +55,8 @@ function Home({ stack }: { stack: StackSummary }) {
   useEffect(() => {
     if (home.show) void loadHome();
   }, [home.show]);
-  // 홈이 있는지 알기 전에는 비워 둠 (글 목록이 잠깐 보였다 홈으로 바뀌지 않게)
-  if (!home.ready && picked === undefined) return null;
+  // 주소에서 고를 항목(홈 · 게시판)을 정하기 전에는 비워 둠 (다른 목록이 잠깐 보였다 바뀌지 않게)
+  if (picked === undefined) return null;
   const showHome = picked === 'home' && home.show;
 
   return (

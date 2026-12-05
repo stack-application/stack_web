@@ -22,7 +22,7 @@ import { useHomeEntry, useStackHomeRealtime } from '@/features/home/api';
 import { SECTIONS, sectionPath } from '@/features/stacks/settings/sections';
 import type { StackSummary } from '@/features/stacks/types';
 import { BoardsWidget } from '@/features/widgets/boards/BoardsWidget';
-import { firstPick, readBoardsConfig, visibleBoards, visibleSpecials } from '@/features/widgets/boards/boardsConfig';
+import { firstPick, readBoardsConfig, specialOf, visibleBoards, visibleSpecials } from '@/features/widgets/boards/boardsConfig';
 import { ButtonWidget } from '@/features/widgets/button/ButtonWidget';
 import { SearchWidget } from '@/features/widgets/search/SearchWidget';
 import { useIsDesktop } from '@/hooks/useMediaQuery';
@@ -43,31 +43,80 @@ export function useCurrentStack() {
 }
 
 /**
- * 글 보기 · 글쓰기 화면에서 게시판을 고르거나 검색하면 Stack 첫 화면(글 목록)으로.
- * 사이드바가 여러 벌(고정 · 잠깐 보기 · 서랍) 있어도 한 번만 움직이게 AppShell 에 하나만 둔다.
+ * 고른 게시판 ↔ 주소. 사이드바가 여러 벌(고정 · 잠깐 보기 · 서랍) 있어도 한 번만 움직이게 AppShell 에 하나만 둔다.
+ * - 고르면(또는 검색하면) 첫 화면 주소로: 게시판은 ?board=주소, 기본 항목은 ?view=all|popular|mine|commented|home.
+ *   처음 고르는 항목(홈 또는 전체 글)이면 붙이지 않음. 글 보기 · 글쓰기 화면에서 골라도 첫 화면으로.
+ * - 주소가 바뀌면(링크로 들어옴 · 뒤로 가기) 그 게시판을 조용히 고름
  */
 export function StackPickNavigator() {
-  const slug = useMatch('/s/:stackSlug/*')?.params.stackSlug;
-  const { pathname } = useLocation();
+  const { stack } = useCurrentStack();
+  useStackHomeRealtime(stack?.id);
+  return stack ? <PickSync key={stack.id} stack={stack} /> : null;
+}
+
+/** 첫 화면 주소에서 고른 항목 읽기 (게시판 주소 → id). 게시판을 아직 모르면 undefined, 못 찾으면 null */
+export function pickFromSearch(search: string, boards: { id: string; slug: string }[] | undefined): string | null | undefined {
+  const q = new URLSearchParams(search);
+  const view = q.get('view');
+  if (view) return specialOf(view) ? view : null;
+  const board = q.get('board');
+  if (!board) return '';
+  if (!boards) return undefined;
+  return boards.find((b) => b.slug === board)?.id ?? null;
+}
+
+function PickSync({ stack }: { stack: StackSummary }) {
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
+  const nav = `${stack.id}:boards`;
+  const base = `/s/${stack.slug}`;
+  const onList = pathname === base || pathname === `${base}/`;
+  const home = useHomeEntry(stack.id);
+  const parts = useStackParts(stack);
+  const { data } = useBoards(stack.id);
+  const boards = data?.boards;
+  // 아무것도 안 붙은 주소의 항목: 홈이 있으면 홈, 없으면 전체 글(또는 첫 게시판)
+  const fallback = home.exists ? 'home' : firstPick(readBoardsConfig(parts.nav.config), boards ?? []);
+  const ready = home.ready && !!boards;
+
+  const urlFor = (id: string) => {
+    if (id === fallback) return base;
+    if (specialOf(id)) return `${base}?view=${id}`;
+    const b = boards?.find((x) => x.id === id);
+    return b ? `${base}?board=${encodeURIComponent(b.slug)}` : base;
+  };
+
+  // 주소 → 고른 항목 (첫 화면에서만. 다른 화면에서 처음 들어오면 기본값만 맞춤)
+  useEffect(() => {
+    if (!ready) return;
+    const s = useSignals.getState();
+    if (!onList) {
+      if (s.board[nav] === undefined) s.setBoardQuiet(nav, fallback);
+      return;
+    }
+    const want = pickFromSearch(search, boards);
+    if (want === undefined) return;
+    // 없는 게시판 주소: 기본 주소로 바꿔 둠
+    if (want === null) {
+      navigate(base, { replace: true });
+      return;
+    }
+    const id = want || fallback;
+    if (s.board[nav] !== id) s.setBoardQuiet(nav, id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, onList, search, fallback]);
+
+  // 고른 항목 → 주소 (사용자가 고르거나 검색할 때만)
   const seq = useSignals((s) => s.seq);
   const last = useRef(seq);
-  // 홈이 꾸며져 있으면 처음 고른 항목은 홈 (조용히: 글 화면에서 목록으로 옮기지 않음)
-  const { stack } = useCurrentStack();
-  const home = useHomeEntry(stack?.id);
-  useStackHomeRealtime(stack?.id);
-  const nav = stack ? `${stack.id}:boards` : '';
-  const picked = useSignals((s) => s.board[nav]);
-  useEffect(() => {
-    if (stack && home.ready && home.exists && picked === undefined) useSignals.getState().setBoardQuiet(nav, 'home');
-  }, [stack, home.ready, home.exists, picked, nav]);
   useEffect(() => {
     if (last.current === seq) return;
     last.current = seq;
-    if (!slug) return;
-    const home = `/s/${slug}`;
     // 설정 화면은 게시판 대신 설정 메뉴라 고를 일이 없음
-    if (pathname !== home && !pathname.startsWith(`${home}/settings`)) navigate(home);
+    if (pathname.startsWith(`${base}/settings`)) return;
+    const picked = useSignals.getState().board[nav];
+    const to = picked ? urlFor(picked) : base;
+    if (to !== pathname + search) navigate(to);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seq]);
   return null;

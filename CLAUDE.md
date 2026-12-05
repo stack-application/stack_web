@@ -60,6 +60,8 @@
 - 글쓰기 `/s/:slug/write?board=` · 고치기 `/write/:postId` · 글 보기 `/s/:slug/p/:postId`. 쓰는 동안 임시 저장(`stack_post_drafts`).
 - Stack 홈: `stack_homes` · `save_stack_home` · 권한 `manage_home`. 홈 블록(배너 · 새 글 · 버튼)은 `src/features/home/blocks` — 글 에디터에 `extensions` · `slashItems` 로 더해서 쓴다. 홈이 있으면 사이드바 맨 위 "홈" 이 처음 고른 항목.
 - 사이드바에서 게시판을 고르면(`useSignals.setBoard`) 글 화면에 있어도 목록으로 돌아간다 (`StackPickNavigator`). 사용자가 고른 게 아닌 기본값 맞추기는 `setBoardQuiet`.
+- 고른 게시판은 주소와 맞물림 (`StackPickNavigator` → `PickSync`): 게시판 `?board=게시판주소`, 기본 항목 `?view=all|popular|mine|commented|home`, 처음 항목(홈 · 전체 글)은 붙이지 않음.
+- 링크 미리보기: 기본은 `index.html` 의 og 태그 + `public/og.png`. Stack · 글마다는 배포 때 `scripts/prerender-meta.mjs` 가 공개된 것만 `dist/s/<주소>.html` · `dist/s/<주소>/p/<id>.html` 로 만듦 (미리보기에 보이는 값이 바뀌면 트리거가 `private.preview_state` 버전을 올리고, pg_cron 이 1분마다 확인해 GitHub 에 배포 요청 — 최소 5분 간격, 토큰은 Vault `stack_github_dispatch_token` · `npm run preview:setup`. 미리보기에 새 값을 보이게 하면 트리거도 같이). index.html 의 og 태그 이름을 바꾸면 스크립트도 같이.
 - **모든 세로 스크롤은 `ScrollArea`** (본문 `#main` · 사이드바 · 대화상자 · 메뉴 · 고르기 목록). 기본 스크롤바를 숨기고 막대를 겹쳐 그려서 스크롤이 생겨도 폭이 그대로. 새로 스크롤 영역을 만들 때 `overflow-y-auto` 를 직접 쓰지 말 것. 가로 스크롤 줄은 `no-scrollbar`.
 - 말머리: 게시판마다 `stack_boards.prefixes` (이름 · 아이콘(아이콘/이모지) · 색, 최대 20) · `prefix_required`, 게시판 설정에서 함께 저장. 글은 `prefix_id` 만 가짐 → 표시는 `PrefixChip` + `findPrefix` (지워진 말머리는 안 보임).
 - `AutoHeight` 는 한 번에 바뀐 높이만 애니메이션, 안쪽이 움직이며 계속 바뀌는 높이는 바로 따라감 (안쪽 펼치기를 늦게 쫓아가며 답답해지지 않게).

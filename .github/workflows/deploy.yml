@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # 링크 미리보기에 보이는 내용(Stack · 글)이 바뀌면 DB 가 요청 (supabase 마이그레이션 link_preview_deploy)
+  repository_dispatch:
+    types: [previews]
 
 # 최소 권한 원칙
 permissions:
@@ -38,6 +41,10 @@ jobs:
         run: npm run build
         env:
           BASE_PATH: /
+
+      # Stack · 글마다 미리보기 정보를 넣은 페이지 (실패해도 배포는 계속: 그때는 기본 미리보기)
+      - name: Link previews
+        run: node scripts/prerender-meta.mjs || echo "::warning::링크 미리보기 페이지를 만들지 못했어요"
 
       - uses: actions/upload-pages-artifact@v4
         with:

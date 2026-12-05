@@ -17,7 +17,8 @@
     "db:audit": "node --env-file=supabase/.env supabase/scripts/audit.mjs",
     "icons:list": "node scripts/gen-icon-list.mjs",
     "predev": "npm run icons:list",
-    "push:setup": "node --env-file=supabase/.env supabase/scripts/push-setup.mjs"
+    "push:setup": "node --env-file=supabase/.env supabase/scripts/push-setup.mjs",
+    "preview:setup": "node --env-file=supabase/.env supabase/scripts/preview-setup.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
