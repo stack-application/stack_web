@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, type Variants } from 'motion/react';
 import { useRef, type ReactNode } from 'react';
 import { spring } from '@/lib/motion';
+import { applyPlannedScroll } from './scrollMemory';
 
 /** 사이드바 메뉴 순서 (위 → 아래) */
 const SIDEBAR_ORDER = ['/search', '/', '/notifications', '/explore', '/new', '/settings'];
@@ -37,14 +38,14 @@ export function PageTransition({ pathname, axis, children }: { pathname: string;
   }
   const dir = state.current.dir;
 
-  // 나가는 화면은 보던 스크롤 위치 그대로 빠지고, 다 빠진 뒤(화면이 비어 있을 때) 스크롤을 맨 위로
+  // 나가는 화면은 보던 스크롤 위치 그대로 빠지고, 다 빠진 뒤(화면이 비어 있을 때) 스크롤을 옮김 (새 페이지는 맨 위, 뒤로 가면 보던 자리 — scrollMemory)
   // → 애니메이션 도중에 스크롤이 튀지 않는다
   return (
     <AnimatePresence
       mode="wait"
       initial={false}
       custom={dir}
-      onExitComplete={() => document.getElementById('main')?.scrollTo({ top: 0 })}
+      onExitComplete={applyPlannedScroll}
     >
       <motion.div
         key={pathname}

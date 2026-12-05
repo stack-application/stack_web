@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Activity, Check, Eye, FileText, Heart, MessageSquare, UserPlus, Users } from 'lucide-react';
-import { useState } from 'react';
+import { Activity, Check, Eye, FileText, Heart, MessageSquare, TrendingUp, UserPlus, Users } from 'lucide-react';
+import { motion } from 'motion/react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { StackAvatar } from '@/components/StackAvatar';
 import { Swap } from '@/components/ui/Swap';
@@ -9,6 +10,7 @@ import { useUserId } from '@/features/auth/session';
 import { joinStack } from '@/features/stacks/members/api';
 import { compact, formatPostDate } from '@/features/widgets/posts/postsConfig';
 import { cn } from '@/lib/cn';
+import { spring } from '@/lib/motion';
 import type { ExplorePost, ExploreStack } from './api';
 
 /** 탐색 · 피드에서 같이 쓰는 조각들 */
@@ -41,11 +43,12 @@ export function StackCard({ s, joined, recent }: { s: ExploreStack; joined: bool
     >
       <BannerArea s={s} />
       <div className="flex flex-1 flex-col px-4 pb-4">
+        {/* 배너에 걸쳐 앉는 로고 · 가입 버튼: 카드 바탕색 띠를 둘러 배너와 떼어 보이게 (relative → 배너보다 위에 그려져 띠가 가려지지 않음) */}
         <div className="-mt-6 flex items-end justify-between gap-2">
-          <span className="size-12 shrink-0 overflow-hidden rounded-xl text-[19px] ring-4 ring-surface">
+          <span className="relative size-12 shrink-0 overflow-hidden rounded-xl text-[19px] ring-4 ring-surface">
             <StackAvatar name={s.name} icon={s.icon} />
           </span>
-          <JoinButton s={s} joined={joined} />
+          <JoinButton s={s} joined={joined} onBanner />
         </div>
         <p className="mt-2.5 truncate text-[15px] font-semibold tracking-tight">{s.name}</p>
         <p className={cn('mt-1 line-clamp-2 min-h-[2lh] text-[13px] leading-relaxed', s.description ? 'text-text-muted' : 'text-text-subtle')}>
@@ -86,17 +89,20 @@ export function StackCard({ s, joined, recent }: { s: ExploreStack; joined: bool
  * 카드의 가입: 가입했으면 표시만, 누구나 가입하는 Stack 이면 그 자리에서 가입.
  * 승인 · 초대 Stack 은 들어가서 (질문에 답해야 할 수 있어서)
  */
-export function JoinButton({ s, joined }: { s: ExploreStack; joined: boolean }) {
+export function JoinButton({ s, joined, onBanner = false }: { s: ExploreStack; joined: boolean; /** 배너에 걸침: 카드 바탕색 띠 + 비치지 않는 바탕 */ onBanner?: boolean }) {
   const uid = useUserId();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const state = joined ? 'joined' : uid && s.joinMode === 'open' ? 'join' : 'none';
   return (
-    <Swap id={state} className="pb-0.5">
+    <Swap id={state} className="relative pb-0.5">
       {state === 'joined' ? (
-        <span className="inline-flex h-7 items-center gap-1 rounded-full bg-accent-soft px-2.5 text-[12px] font-medium text-accent">
-          <Check className="size-3.5" />
-          가입함
+        // 옅은 포인트 색이 배너에 비치지 않게 카드 바탕을 깔고 그 위에
+        <span className={cn('inline-flex rounded-full', onBanner && 'bg-surface ring-4 ring-surface')}>
+          <span className="inline-flex h-7 items-center gap-1 rounded-full bg-accent-soft px-2.5 text-[12px] font-medium text-accent">
+            <Check className="size-3.5" />
+            가입함
+          </span>
         </span>
       ) : state === 'join' ? (
         <button
@@ -117,7 +123,10 @@ export function JoinButton({ s, joined }: { s: ExploreStack; joined: boolean }) 
               setBusy(false);
             }
           }}
-          className="inline-flex h-7 items-center gap-1 rounded-full bg-accent px-3 text-[12px] font-medium text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-60"
+          className={cn(
+            'inline-flex h-7 items-center gap-1 rounded-full bg-accent px-3 text-[12px] font-medium text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-60',
+            onBanner && 'ring-4 ring-surface',
+          )}
         >
           <UserPlus className="size-3.5" />
           가입
@@ -174,5 +183,71 @@ export function StackRow({ s, joined }: { s: ExploreStack; joined: boolean }) {
       </div>
       <JoinButton s={s} joined={joined} />
     </Link>
+  );
+}
+
+/** 섹션 머리: 아이콘 · 제목 · 설명 + 오른쪽(정렬 · 더 보기) — 탐색 · 피드가 같이 씀 */
+export function Section({
+  icon,
+  title,
+  desc,
+  action,
+  more,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  desc?: string;
+  action?: ReactNode;
+  /** 오른쪽 '더 보기' 주소 */
+  more?: string;
+  children: ReactNode;
+}) {
+  const right =
+    action ??
+    (more && (
+      <Link to={more} className="text-[12.5px] text-text-subtle transition-colors hover:text-text">
+        더 보기
+      </Link>
+    ));
+  return (
+    <section>
+      <div className="mb-3 flex items-end gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
+            <span className="text-text-muted">{icon}</span>
+            {title}
+          </h2>
+          {desc && <p className="mt-0.5 text-[13px] text-text-subtle">{desc}</p>}
+        </div>
+        {right && <div className="shrink-0">{right}</div>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** 차례로 떠오르며 나타남 (목록 한 줄) */
+export function Appear({ i, className, children }: { i: number; className?: string; children: ReactNode }) {
+  return (
+    <motion.li className={className} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring.smooth, delay: Math.min(i, 8) * 0.025 }}>
+      {children}
+    </motion.li>
+  );
+}
+
+/** 지금 인기 글 (탐색 · 피드 공용). columns 1 = 좁은 옆 칸 */
+export function PopularPosts({ posts, columns = 2, more }: { posts: ExplorePost[]; columns?: 1 | 2; more?: string }) {
+  if (!posts.length) return null;
+  return (
+    <Section icon={<TrendingUp className="size-4" />} title="지금 인기 글" desc="좋아요 · 댓글이 많은 글" more={more}>
+      <ol className={cn('[&>li]:min-w-0', columns === 2 ? 'grid gap-x-6 sm:grid-cols-2' : 'flex flex-col')}>
+        {posts.map((p, i) => (
+          <Appear key={p.id} i={i}>
+            <PopularPost p={p} rank={i + 1} />
+          </Appear>
+        ))}
+      </ol>
+    </Section>
   );
 }

@@ -1,13 +1,13 @@
-import { Activity, Compass, Flame, LayoutGrid, Search, Sparkles, TrendingUp, X } from 'lucide-react';
+import { Activity, Compass, Flame, LayoutGrid, Search, Sparkles, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { LoadMore, useDebounced } from '@/components/ui/LoadMore';
 import { Select } from '@/components/ui/Select';
 import { Swap } from '@/components/ui/Swap';
 import { useMyStacks } from '@/features/stacks/queries';
 import { spring } from '@/lib/motion';
 import { useExplore, usePopularPosts, useRecentTitles, type ExploreSort } from './api';
-import { PopularPost, StackCard, StackRow } from './parts';
+import { Appear, PopularPosts, Section, StackCard, StackRow } from './parts';
 
 const SORTS = [
   { value: 'popular' as ExploreSort, label: '인기순', icon: <Flame className="size-4" /> },
@@ -92,17 +92,7 @@ function Browse({ mine }: { mine: Set<string> }) {
         </Section>
       )}
 
-      {(posts.data?.length ?? 0) > 0 && (
-        <Section icon={<TrendingUp className="size-4" />} title="지금 인기 글" desc="좋아요 · 댓글이 많은 글">
-          <ol className="grid gap-x-6 sm:grid-cols-2 [&>li]:min-w-0">
-            {posts.data!.map((p, i) => (
-              <Appear key={p.id} i={i}>
-                <PopularPost p={p} rank={i + 1} />
-              </Appear>
-            ))}
-          </ol>
-        </Section>
-      )}
+      <PopularPosts posts={posts.data ?? []} />
 
       {showNew && (
         <Section icon={<Sparkles className="size-4" />} title="새로 생긴 Stack" desc="막 시작한 곳">
@@ -190,38 +180,6 @@ function SearchResults({ query, mine }: { query: string; mine: Set<string> }) {
         </>
       )}
     </Swap>
-  );
-}
-
-function Section({ icon, title, desc, action, children }: { icon: ReactNode; title: string; desc?: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section>
-      <div className="mb-3 flex items-end gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
-            <span className="text-text-muted">{icon}</span>
-            {title}
-          </h2>
-          {desc && <p className="mt-0.5 text-[13px] text-text-subtle">{desc}</p>}
-        </div>
-        {action && <div className="shrink-0">{action}</div>}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** 차례로 떠오르며 나타남 */
-function Appear({ i, className, children }: { i: number; className?: string; children: ReactNode }) {
-  return (
-    <motion.li
-      className={className}
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ ...spring.smooth, delay: Math.min(i, 8) * 0.025 }}
-    >
-      {children}
-    </motion.li>
   );
 }
 

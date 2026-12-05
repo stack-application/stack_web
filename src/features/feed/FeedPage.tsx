@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Clock, Compass, Eye, Flame, Heart, LayoutGrid, LogIn, MessageSquare, Newspaper, Plus, Sparkles, TrendingUp } from 'lucide-react';
+import { Clock, Compass, Eye, Flame, Heart, LayoutGrid, LogIn, MessageSquare, Newspaper, Plus, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -12,7 +12,7 @@ import { Swap } from '@/components/ui/Swap';
 import { toast } from '@/components/ui/Toaster';
 import { useAuth, useUserId } from '@/features/auth/session';
 import { useExplore, usePopularPosts } from '@/features/explore/api';
-import { PopularPost, StackCard, StackRow } from '@/features/explore/parts';
+import { PopularPosts, Section, StackCard, StackRow } from '@/features/explore/parts';
 import { profileHref } from '@/features/profile/publicProfile';
 import { PrefixChip } from '@/features/stacks/boards/PrefixChip';
 import { badgesKey, useMyStacks } from '@/features/stacks/queries';
@@ -368,20 +368,10 @@ function Discover({ guest }: { guest: boolean }) {
         </div>
       </div>
 
-      {(posts.data?.length ?? 0) > 0 && (
-        <Section icon={<TrendingUp className="size-4" />} title="지금 인기 글">
-          <ol className="grid gap-x-6 sm:grid-cols-2 [&>li]:min-w-0">
-            {posts.data!.map((p, i) => (
-              <li key={p.id}>
-                <PopularPost p={p} rank={i + 1} />
-              </li>
-            ))}
-          </ol>
-        </Section>
-      )}
+      <PopularPosts posts={posts.data ?? []} />
 
       {stacks.length > 0 && (
-        <Section icon={<Sparkles className="size-4" />} title="추천 Stack">
+        <Section icon={<Sparkles className="size-4" />} title="추천 Stack" desc="멤버가 많은 곳">
           <ul className="grid gap-3 sm:grid-cols-2">
             {stacks.map((s) => (
               <li key={s.id}>
@@ -400,7 +390,7 @@ function Suggested({ joined }: { joined: Set<string> }) {
   const stacks = (useExplore('popular', '').data?.pages[0] ?? []).filter((s) => !joined.has(s.id)).slice(0, 4);
   if (!stacks.length) return null;
   return (
-    <Section icon={<Sparkles className="size-4" />} title="추천 Stack" more="/explore">
+    <Section icon={<Sparkles className="size-4" />} title="추천 Stack" desc="아직 가입하지 않은 인기 Stack" more="/explore">
       <ul className="flex flex-col gap-2">
         {stacks.map((s) => (
           <li key={s.id}>
@@ -412,38 +402,10 @@ function Suggested({ joined }: { joined: Set<string> }) {
   );
 }
 
-/** 오른쪽: 이번 주 인기 글 (모든 공개 Stack) */
+/** 오른쪽: 지금 인기 글 (모든 공개 Stack) */
 function WeeklyPopular() {
   const posts = usePopularPosts(5).data ?? [];
-  if (!posts.length) return null;
-  return (
-    <Section icon={<TrendingUp className="size-4" />} title="지금 인기 글" more="/explore">
-      <ol className="flex flex-col">
-        {posts.map((p, i) => (
-          <li key={p.id}>
-            <PopularPost p={p} rank={i + 1} />
-          </li>
-        ))}
-      </ol>
-    </Section>
-  );
-}
-
-function Section({ icon, title, more, children }: { icon: ReactNode; title: string; more?: string; children: ReactNode }) {
-  return (
-    <section>
-      <div className="mb-3 flex items-center gap-2">
-        <span className="text-text-muted">{icon}</span>
-        <h2 className="flex-1 text-[15px] font-semibold tracking-tight">{title}</h2>
-        {more && (
-          <Link to={more} className="text-[12.5px] text-text-subtle transition-colors hover:text-text">
-            더 보기
-          </Link>
-        )}
-      </div>
-      {children}
-    </section>
-  );
+  return <PopularPosts posts={posts} columns={1} more="/explore" />;
 }
 
 function Notice({ icon, title, desc, children }: { icon: ReactNode; title: string; desc: string; children?: ReactNode }) {

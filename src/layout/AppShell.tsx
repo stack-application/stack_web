@@ -22,6 +22,7 @@ import { IntroReveal } from './IntroReveal';
 import { DockedSidebar, FlyoutSidebar, PeekSidebar } from './DesktopSidebar';
 import { MobileDrawer } from './MobileDrawer';
 import { PageTransition } from './PageTransition';
+import { useScrollMemory } from './scrollMemory';
 import { StackPickNavigator } from './sidebar/StackPanel';
 import { FocusHeader, SidebarExpandButton, StackTopBar, TopBar } from './TopBar';
 
@@ -72,6 +73,10 @@ export function AppShell() {
     transition.current = { area, inStack, direction: from === inStack ? 0 : inStack ? 1 : -1 };
   }
   const direction = transition.current.direction;
+  // 전환이 도는 페이지 단위 (설정 안 탭 · 대화 바꾸기는 한 페이지로)
+  const pagePath = pathname.replace(/^(\/s\/[^/]+\/settings)\/.*$/, '$1').replace(/^\/messages\/.*$/, '/messages');
+  // 본문 스크롤은 페이지마다 따로 (새 페이지는 맨 위, 뒤로 가면 보던 자리)
+  useScrollMemory(`${area}|${pagePath}`, area);
 
   useMeRealtime();
   useMyStacksRealtime();
@@ -177,8 +182,9 @@ export function AppShell() {
               exit="exit"
               transition={spring.gentle}
               className="relative flex min-h-full origin-top flex-col"
+              data-area={area}
             >
-              <PageTransition pathname={pathname.replace(/^(\/s\/[^/]+\/settings)\/.*$/, '$1').replace(/^\/messages\/.*$/, '/messages')} axis={isPhone ? 'x' : 'y'}>
+              <PageTransition pathname={pagePath} axis={isPhone ? 'x' : 'y'}>
                 {outlet}
               </PageTransition>
             </motion.div>
