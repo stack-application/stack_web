@@ -191,6 +191,12 @@ export function FakeStackPlayground() {
       qc.setQueryData(['suspensions'], [{ userId: 'u9', name: '광고봇', handle: 'adbot', until: new Date(Date.now() + 7 * 864e5).toISOString(), reason: '광고 도배' }]);
     }
     qc.setQueryData(['stacks', 'detail', 'demo'], fake);
+    // Stack 정보 블록 (화면 확인용)
+    qc.setQueryData(['stack-counts', fake.id], { members: 128, posts: 342, lastPostAt: new Date(Date.now() - 2 * 3600e3).toISOString() });
+    qc.setQueryData(['stack-details', fake.id], {
+      created_at: new Date(Date.now() - 45 * 864e5).toISOString(),
+      owner: { id: 'u1', display_name: '마카롱', avatar_url: null, avatar_path: null },
+    });
     // 글 목록 (전체 글): 가짜 글 몇 개
     const me = params.get('me') ? (useAuth.getState().session?.user.id ?? null) : null;
     const post = (n: number, title: string, extra: Record<string, unknown> = {}) => ({
@@ -318,6 +324,7 @@ export function FakeStackPlayground() {
                   content: [{ type: 'text', text: '디저트를 좋아하는 사람들이 모여 이야기를 나눠요. 처음 오셨다면 가입 인사부터 남겨 주세요.' }],
                 },
                 { type: 'linkButton', attrs: { label: '가입 인사 쓰러 가기', href: 'https://example.com', look: 'accent', align: 'left' } },
+                { type: 'stackInfo', attrs: { show: 'desc,stats,owner,join,activity,button' } },
                 { type: 'recentPosts', attrs: { board: 'all', count: 5 } },
               ],
             },

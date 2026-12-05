@@ -152,6 +152,12 @@ export function sanitizeDoc(doc: JSONContent, only?: { nodes: Set<string>; marks
     }
     if (n.type === 'callout') n = { ...n, attrs: { ...n.attrs, tone: calloutTone(n.attrs?.tone), icon: calloutIcon(n.attrs?.icon) } };
     if (n.type === 'linkCard' && !(typeof n.attrs?.href === 'string' && isSafeHref(n.attrs.href))) return null;
+    // Stack 정보 블록: 정해진 항목 이름만
+    if (n.type === 'stackInfo') {
+      const keys = ['desc', 'stats', 'owner', 'join', 'activity', 'button'];
+      const show = String(n.attrs?.show ?? '').split(',').filter((k) => keys.includes(k));
+      n = { ...n, attrs: { show: show.join(',') } };
+    }
     if (n.type === 'linkButton') {
       const href = typeof n.attrs?.href === 'string' && isSafeHref(n.attrs.href) ? n.attrs.href : '';
       return { ...n, attrs: { ...n.attrs, href } };

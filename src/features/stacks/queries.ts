@@ -107,8 +107,9 @@ export function useStackCounts(stackId: string | undefined) {
     const channel = supabase
       .channel(`stack-counts:${stackId}:${crypto.randomUUID().slice(0, 8)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_stats', filter: `stack_id=eq.${stackId}` }, (p) => {
-        const r = p.new as { member_count?: number; post_count?: number } | null;
-        if (r && typeof r.member_count === 'number') qc.setQueryData(['stack-counts', stackId], { members: r.member_count, posts: r.post_count ?? 0 });
+        const r = p.new as { member_count?: number; post_count?: number; last_post_at?: string | null } | null;
+        if (r && typeof r.member_count === 'number')
+          qc.setQueryData(['stack-counts', stackId], { members: r.member_count, posts: r.post_count ?? 0, lastPostAt: r.last_post_at ?? null });
       })
       .subscribe();
     return () => {
@@ -122,11 +123,29 @@ export function useStackCounts(stackId: string | undefined) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('stack_stats')
-        .select('member_count, post_count')
+        .select('member_count, post_count, last_post_at')
         .eq('stack_id', stackId!)
-        .maybeSingle<{ member_count: number; post_count: number }>();
+        .maybeSingle<{ member_count: number; post_count: number; last_post_at: string | null }>();
       if (error) throw new Error('Stack 정보를 불러오지 못했어요.');
-      return { members: data?.member_count ?? 0, posts: data?.post_count ?? 0 };
+      return { members: data?.member_count ?? 0, posts: data?.post_count ?? 0, lastPostAt: data?.last_post_at ?? null };
+    },
+  });
+}
+
+/** Stack 자세한 정보: 만든 날 · 주인 (홈의 Stack 정보 블록) */
+export function useStackDetails(stackId: string | undefined) {
+  return useQuery({
+    queryKey: ['stack-details', stackId ?? ''],
+    enabled: !!stackId,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('stacks')
+        .select('created_at, owner:profiles!owner_id(id, display_name, avatar_url, avatar_path)')
+        .eq('id', stackId!)
+        .maybeSingle<{ created_at: string; owner: { id: string; display_name: string; avatar_url: string | null; avatar_path: string | null } | null }>();
+      if (error) throw new Error('Stack 정보를 불러오지 못했어요.');
+      return data;
     },
   });
 }
