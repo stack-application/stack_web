@@ -10,11 +10,12 @@ export function StackAvatar({ name, icon, className }: { name: string; icon: Sta
   return (
     <span
       aria-hidden
-      className={cn('grid size-full place-items-center overflow-hidden font-semibold select-none', light ? 'text-[#101214]' : 'text-white', className)}
+      className={cn('relative grid size-full place-items-center overflow-hidden font-semibold select-none', light ? 'text-[#101214]' : 'text-white', className)}
       style={{ backgroundColor: icon.color }}
     >
       {icon.url && !failed ? (
-        <img src={icon.url} alt="" draggable={false} onError={() => setFailed(true)} className="size-full object-cover" />
+        // 칸 전체에 고정 (감싼 곳의 글자 크기 · 글 사진 스타일과 상관없이 꽉 채움)
+        <img src={icon.url} alt="" draggable={false} onError={() => setFailed(true)} className="absolute inset-0 m-0 size-full max-w-none rounded-none object-cover" />
       ) : (
         [...name.trim()][0]?.toUpperCase() ?? 'S'
       )}

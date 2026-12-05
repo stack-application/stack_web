@@ -100,21 +100,25 @@ function StackInfoView({ node, editor, updateAttributes, selected }: NodeViewPro
     <NodeViewWrapper className="my-4" contentEditable={false}>
       <section
         className={cn(
-          'relative rounded-2xl border border-border bg-surface p-5 transition-shadow',
+          // 글 사진 · 문단 모양(.post-content img · p 의 위아래 여백 등)이 로고 · 이름 · 소개에 붙지 않게 (간격은 아래에서 gap 으로)
+          'relative rounded-2xl border border-border bg-surface p-5 transition-shadow [&_img]:m-0 [&_img]:max-w-none [&_img]:rounded-none [&_p]:m-0',
           selected && editing && 'ring-2 ring-accent ring-offset-2 ring-offset-bg',
         )}
       >
         {/* 머리: 로고 · 이름 · 소개 */}
-        <div className="flex items-start gap-4">
+        <div className="flex items-center gap-4">
           <span className="size-14 shrink-0 overflow-hidden rounded-2xl text-[22px]">
             {stack ? <StackAvatar name={stack.name} icon={stack.icon} /> : <span className="block size-full animate-pulse bg-surface-2" />}
           </span>
-          <div className="min-w-0 flex-1 pt-0.5">
-            <h3 className="mt-0 truncate text-[18px] font-bold tracking-tight">{stack?.name ?? ' '}</h3>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {/* 글의 제목 · 문단 스타일(.post-content h3 · p 의 크기 · 줄 간격)이 덮어쓰지 않게 div 로 */}
+            <div role="heading" aria-level={3} className="truncate text-[18px] leading-tight font-bold tracking-tight">
+              {stack?.name ?? ' '}
+            </div>
             {show.has('desc') && (
-              <p className={cn('mt-1 text-[14px] leading-relaxed whitespace-pre-line', stack?.description ? 'text-text-muted' : 'text-text-subtle')}>
+              <div className={cn('text-[14px] leading-snug whitespace-pre-line', stack?.description ? 'text-text-muted' : 'text-text-subtle')}>
                 {stack?.description || '아직 소개가 없어요.'}
-              </p>
+              </div>
             )}
           </div>
         </div>
@@ -149,7 +153,10 @@ function StackInfoView({ node, editor, updateAttributes, selected }: NodeViewPro
                   {r.icon}
                   {r.label}
                 </dt>
-                <dd className="min-w-0 flex-1 truncate text-text">{r.value}</dd>
+                {/* 가운데 맞춤: 사진이 있는 값(주인)도 왼쪽 이름표와 같은 높이에 */}
+                <dd className="flex min-w-0 flex-1 items-center text-text">
+                  {typeof r.value === 'string' ? <span className="truncate">{r.value}</span> : r.value}
+                </dd>
               </div>
             ))}
           </dl>
@@ -191,16 +198,16 @@ function StackInfoView({ node, editor, updateAttributes, selected }: NodeViewPro
 
 function Stat({ icon, label, unit, sub, children }: { icon: ReactNode; label: string; unit: string; sub?: string; children: ReactNode }) {
   return (
-    <div className="min-w-0 px-4 py-3">
-      <p className="flex items-center gap-1.5 text-[12px] text-text-subtle">
+    <div className="flex min-w-0 flex-col gap-1.5 px-4 py-3">
+      <div className="flex items-center gap-1.5 text-[12px] text-text-subtle">
         {icon}
         {label}
-      </p>
-      <p className="mt-1 flex items-baseline gap-1 tabular-nums">
+      </div>
+      <div className="flex items-baseline gap-1 tabular-nums">
         <span className="text-[22px] leading-none font-bold tracking-tight">{children}</span>
         <span className="text-[13px] font-medium text-text-muted">{unit}</span>
-      </p>
-      {sub && <p className="mt-1.5 truncate text-[11px] text-text-subtle tabular-nums">{sub}</p>}
+      </div>
+      {sub && <div className="truncate text-[11px] text-text-subtle tabular-nums">{sub}</div>}
     </div>
   );
 }

@@ -95,7 +95,8 @@ export function PostEditor({
         ? { class: 'post-content comment-content outline-none', 'aria-label': '댓글 내용' }
         : // 왼쪽 손잡이 자리까지 에디터 영역으로 (거기에 마우스를 올려도 손잡이가 뜨게).
           // 손가락이 기본인 기기는 화면 여백만큼만 (손잡이가 화면 밖으로 나가지 않게, 글은 제목과 같은 줄에서 시작)
-          { class: 'post-content outline-none -ml-16 pl-16 pointer-coarse:-ml-5 pointer-coarse:pl-5', 'aria-label': '글 내용' },
+          // 아래로 넉넉한 높이: 마지막 줄 아래 빈 곳을 눌러도 에디터 안이라 바로 커서가 감
+          { class: 'post-content outline-none min-h-[45vh] -ml-16 pl-16 pb-16 pointer-coarse:-ml-5 pointer-coarse:pl-5', 'aria-label': '글 내용' },
       handleKeyDown: (_view, event) => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && submitRef.current) {
           event.preventDefault();
@@ -125,6 +126,21 @@ export function PostEditor({
   });
   const editorRef = useRef<Editor | null>(null);
   editorRef.current = editor;
+
+  // 에디터를 감싼 상자(data-editor-box)의 빈 곳(여백 · 버튼 줄 옆)을 눌러도 에디터로 포커스
+  useEffect(() => {
+    if (!editor) return;
+    const box = editor.view.dom.closest<HTMLElement>('[data-editor-box]');
+    if (!box) return;
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (editor.view.dom.contains(t) || t.closest('button, a, input, textarea, select, [role="menu"], [role="dialog"], [contenteditable="true"]')) return;
+      e.preventDefault();
+      editor.commands.focus('end');
+    };
+    box.addEventListener('mousedown', onDown);
+    return () => box.removeEventListener('mousedown', onDown);
+  }, [editor]);
 
   useEffect(() => {
     if (!editor) return;

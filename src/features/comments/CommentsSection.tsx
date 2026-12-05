@@ -507,7 +507,7 @@ function Composer({
   return (
     <div className="flex gap-3">
       <UserAvatar name={me?.displayName ?? '나'} url={me?.avatarUrl ?? null} className={cn(small ? 'size-7 text-[12px]' : 'size-9 text-[14px]')} />
-      <div className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3.5 pt-2.5 pb-2 transition-colors focus-within:border-accent">
+      <div data-editor-box className="min-w-0 flex-1 cursor-text rounded-xl border border-border bg-surface px-3.5 pt-2.5 pb-2 transition-colors focus-within:border-accent">
         {replyTo && replyTo.id !== parentId && <p className="mb-1 text-[12px] text-accent">@{replyTo.author?.displayName ?? '(탈퇴한 사용자)'} 님에게 답글</p>}
         <PostEditor
           key={round}
@@ -558,7 +558,7 @@ function EditBox({ ctx, c, onDone }: { ctx: Ctx; c: Comment; onDone: () => void 
     }
   };
   return (
-    <div className="rounded-xl border border-accent bg-surface px-3.5 pt-2.5 pb-2">
+    <div data-editor-box className="cursor-text rounded-xl border border-accent bg-surface px-3.5 pt-2.5 pb-2">
       <PostEditor
         variant="comment"
         stackId={ctx.stackId}
