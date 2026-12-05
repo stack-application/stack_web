@@ -15,8 +15,12 @@ export function useLatinInput(value: string, onChange: (v: string) => void, clea
   return {
     value: composing ?? value,
     onChange: (e: ChangeEvent<HTMLInputElement>) => {
-      if ((e.nativeEvent as InputEvent).isComposing) setComposing(e.target.value);
-      else commit(e.target.value);
+      if ((e.nativeEvent as InputEvent).isComposing) {
+        // 보이는 칸은 쳐 둔 그대로 두고, 값은 정리해서 바로 알림
+        // (휴대폰 키보드는 영문도 단어 단위로 조합해서, 기다리면 칸을 떠날 때까지 값이 비어 '다음'을 못 누름)
+        setComposing(e.target.value);
+        onChange(clean(e.target.value));
+      } else commit(e.target.value);
     },
     onCompositionStart: (e: CompositionEvent<HTMLInputElement>) => setComposing(e.currentTarget.value),
     onCompositionEnd: (e: CompositionEvent<HTMLInputElement>) => commit(e.currentTarget.value),
