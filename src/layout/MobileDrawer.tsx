@@ -47,7 +47,7 @@ export function MobileDrawer() {
             aria-modal="true"
             aria-label="사이드바"
             tabIndex={-1}
-            className="fixed inset-y-0 left-0 z-50 w-[min(calc(100vw-56px),320px)] overflow-hidden rounded-r-2xl border-r border-border shadow-[0_16px_48px_rgb(0_0_0/0.3)] outline-none"
+            className="fixed inset-y-0 left-0 z-50 w-[min(calc(100vw-56px),320px)] overflow-hidden border-r border-border shadow-[0_16px_48px_rgb(0_0_0/0.3)] outline-none"
             style={{ paddingTop: 'env(safe-area-inset-top)' }}
             initial={{ x: '-100%' }}
             animate={{ x: 0 }}
