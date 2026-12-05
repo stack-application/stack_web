@@ -14,6 +14,7 @@
 - 같은 컴포넌트를 쓰는 화면끼리 이동할 때도 전환이 돌도록 key 로 구분한다 (React 가 재사용하면 애니메이션이 안 돈다).
 - 스크롤 초기화 같은 위치 변경은 애니메이션 도중이 아니라 나가는 화면이 다 빠진 뒤에.
 - 과한 장식(배경 빛, 파장 같은 효과)은 쓰지 않는다. 정돈되고 디테일하게.
+- **성능(휴대폰 프레임)**: 흐림(`filter: blur`)으로 나타나는 애니메이션은 끝에 `transitionEnd: { filter: 'none' }` 를 꼭 붙인다 (`blur(0px)` 이 남으면 화면 전체가 스크롤마다 필터를 거쳐 그려짐). 스크롤 · 포인터 이동처럼 매 프레임 오는 이벤트에서는 React 상태를 바꾸지 말고 DOM 에 바로 (`ScrollArea` 막대 참고).
 
 ## 색상
 - 기본 테마 색은 [src/theme/rules.ts](src/theme/rules.ts) 규칙을 따른다 (README "색상 규칙"). 특히 **다크 모드는 진하면 안 된다**: 포인트·상태 색은 채도 낮고 밝은 톤.
@@ -48,6 +49,7 @@
 - Stack 관리 기능은 역할(owner/admin)이 아니라 **권한**으로 검사한다: DB 는 `public.has_stack_permission(stack, '권한')`, 화면은 `useMyStatus` 의 permissions. 권한 종류는 `private.stack_permission_keys()` 와 `src/features/stacks/members/api.ts` 의 PERMISSIONS 를 같이 늘린다. 클래스는 디스코드 역할처럼 위계(position)가 있고, 운영진이 아닌 관리자는 자기 최고 클래스보다 낮은 것만 · 자기가 가진 권한만 다룬다.
 - 게시판은 Stack 설정에서 관리(`stack_board_groups` · `stack_boards`). **게시판 페이지는 없다 — 게시판 · 글은 Stack 첫 화면(사이드바 게시판 목록 · 본문 글 목록)으로만 본다.** 부품끼리 주고받기(고른 게시판 · 검색어)는 `src/features/widgets/links.ts`. 글 · 댓글을 만들 때: 게시판을 지우면 함께 지워지게 `on delete cascade`, 읽기는 `public.can_read_board`, 쓰기는 `public.can_write_board` 를 정책 · 함수에서 쓴다.
 - 약관 문서는 `src/legal/documents.ts`. 내용을 바꾸면 버전을 올린다 → 모든 사용자에게 재동의.
+- 글 · 댓글 사진 · 파일(`post-media` · `post-files`)은 하루에 한 번 `private.cleanup_unused_post_media` 가 정리: 하루 지난 것 중 어디에도 주소가 없는 것만. **글 사진 · 파일 주소를 담는 새 테이블 · 열을 만들면 이 함수의 찾는 목록에도 넣는다** (안 넣으면 그 사진이 지워짐).
 - 저장소 파일 삭제는 SQL 로 하지 않는다 (기록만 지워지고 파일은 남음). `private.enqueue_storage_deletion` 으로 목록에 올리면 pg_cron 이 저장소 API 로 지운다 (Vault 의 `stack_storage_secret_key` 필요).
 - 탈퇴: 3일 유예 후 pg_cron 이 완전 삭제. 개인 데이터 테이블은 `profiles`/`auth.users` 에 `on delete cascade` 로 연결해 함께 지워지게 한다.
 - Stack 삭제도 3일 유예 (`stacks.deletion_scheduled_for`, `delete_stack` → `cancel_stack_deletion`). 유예 중에는 수정 불가·검색 제외, 앞으로 만드는 쓰기(가입·글쓰기 등)도 유예 중인 Stack 이면 막는다.

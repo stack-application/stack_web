@@ -31,7 +31,7 @@ import { FocusHeader, SidebarExpandButton, StackTopBar, TopBar } from './TopBar'
  */
 const areaVariants: Variants = {
   initial: (d: number) => ({ opacity: 0, scale: d > 0 ? 1.02 : d < 0 ? 0.98 : 1, filter: 'blur(6px)' }),
-  animate: { opacity: 1, scale: 1, filter: 'blur(0px)' },
+  animate: { opacity: 1, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } },
   exit: (d: number) => ({ opacity: 0, scale: d > 0 ? 0.98 : d < 0 ? 1.02 : 1, filter: 'blur(6px)', transition: { duration: 0.22 } }),
 };
 

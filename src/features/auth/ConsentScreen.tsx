@@ -80,7 +80,7 @@ export function ConsentScreen({ me }: { me: MyProfile }) {
     <AuthLayout back={false}>
       <motion.div
         initial={{ opacity: 0, y: 18, scale: 0.98, filter: 'blur(6px)' }}
-        animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+        animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
         transition={spring.gentle}
         className="rounded-3xl border border-border bg-surface/80 px-6 pt-8 pb-6 shadow-[0_24px_64px_rgb(0_0_0/0.18)] backdrop-blur-xl sm:px-8"
       >

@@ -101,7 +101,7 @@ export function AuthCallbackPage() {
             <motion.div
               key={state}
               initial={{ opacity: 0, y: 8, filter: 'blur(4px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
               exit={{ opacity: 0, y: -6, filter: 'blur(4px)', transition: { duration: 0.18 } }}
               transition={spring.smooth}
               className="mt-6"

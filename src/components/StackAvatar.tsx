@@ -16,7 +16,7 @@ export function StackAvatar({ name, icon, className }: { name: string; icon: Sta
     >
       {icon.url && !failed ? (
         // 칸 전체에 고정 (감싼 곳의 글자 크기 · 글 사진 스타일과 상관없이 꽉 채움)
-        <img src={icon.url} alt="" draggable={false} onError={() => setFailed(true)} className="absolute inset-0 m-0 size-full max-w-none rounded-none object-cover" />
+        <img src={icon.url} alt="" decoding="async" draggable={false} onError={() => setFailed(true)} className="absolute inset-0 m-0 size-full max-w-none rounded-none object-cover" />
       ) : (
         [...name.trim()][0]?.toUpperCase() ?? 'S'
       )}

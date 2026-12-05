@@ -215,7 +215,7 @@ function SectionSwap({ id, index, children }: { id: string; index: number; child
         custom={dir}
         variants={{
           initial: (d: number) => ({ opacity: 0, x: axis === 'x' ? 14 * d : 0, y: axis === 'y' ? 14 * d : 0, filter: 'blur(3px)' }),
-          animate: { opacity: 1, x: 0, y: 0, filter: 'blur(0px)', transition: spring.smooth },
+          animate: { opacity: 1, x: 0, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' }, transition: spring.smooth },
           exit: (d: number) => ({
             opacity: 0,
             x: axis === 'x' ? -8 * d : 0,

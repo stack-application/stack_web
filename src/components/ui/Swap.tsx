@@ -31,7 +31,7 @@ export function Swap({
           key={id}
           className={inline ? 'inline-flex' : fill ? 'flex min-h-0 flex-1 flex-col' : undefined}
           initial={{ opacity: 0, y: 4, filter: 'blur(2px)' }}
-          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
           exit={{ opacity: 0, y: -4, filter: 'blur(2px)', transition: { duration: 0.12 } }}
           transition={spring.snappy}
         >

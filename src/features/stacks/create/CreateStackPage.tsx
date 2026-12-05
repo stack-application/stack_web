@@ -29,7 +29,7 @@ const stackUrl = (slug: string) => `${window.location.host}${import.meta.env.BAS
 /** 단계 전환: 다음이면 오른쪽에서, 이전이면 왼쪽에서 */
 const slide: Variants = {
   enter: (d: number) => ({ opacity: 0, x: 36 * d, filter: 'blur(6px)' }),
-  center: { opacity: 1, x: 0, filter: 'blur(0px)' },
+  center: { opacity: 1, x: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } },
   exit: (d: number) => ({ opacity: 0, x: -28 * d, filter: 'blur(4px)', transition: { duration: 0.16 } }),
 };
 
@@ -591,7 +591,7 @@ function Created({ name, icon }: { name: string; icon: StackIcon }) {
         <motion.p
           className="mt-6 text-2xl font-semibold tracking-tight"
           initial={{ opacity: 0, y: 8, filter: 'blur(4px)' }}
-          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
           transition={{ ...spring.gentle, delay: 0.18 }}
         >
           {name}

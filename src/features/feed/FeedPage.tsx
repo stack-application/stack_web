@@ -370,7 +370,7 @@ function Discover({ guest }: { guest: boolean }) {
 
       {(posts.data?.length ?? 0) > 0 && (
         <Section icon={<TrendingUp className="size-4" />} title="지금 인기 글">
-          <ol className="grid gap-x-6 rounded-2xl border border-border bg-surface px-4 py-2 sm:grid-cols-2 [&>li]:min-w-0">
+          <ol className="grid gap-x-6 sm:grid-cols-2 [&>li]:min-w-0">
             {posts.data!.map((p, i) => (
               <li key={p.id}>
                 <PopularPost p={p} rank={i + 1} />

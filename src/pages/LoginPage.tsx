@@ -13,7 +13,7 @@ import { spring } from '@/lib/motion';
 
 const rise = (delay: number) => ({
   initial: { opacity: 0, y: 10, filter: 'blur(4px)' },
-  animate: { opacity: 1, y: 0, filter: 'blur(0px)' },
+  animate: { opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } },
   transition: { ...spring.gentle, delay },
 });
 
@@ -39,7 +39,7 @@ export function LoginPage() {
     <AuthLayout>
       <motion.div
         initial={{ opacity: 0, y: 18, scale: 0.98, filter: 'blur(6px)' }}
-        animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+        animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
         transition={spring.gentle}
         className="rounded-3xl border border-border bg-surface/80 px-7 pt-9 pb-7 text-center shadow-[0_1px_0_rgb(255_255_255/0.04)_inset,0_24px_64px_rgb(0_0_0/0.18)] backdrop-blur-xl sm:px-9"
       >

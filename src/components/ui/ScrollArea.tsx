@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 /**
@@ -24,20 +24,29 @@ export const ScrollArea = forwardRef<
 >(function ScrollArea({ className, outerClassName, children, as = 'div', layoutScroll, contain = true, onScroll: onScrollProp, ...rest }, forwarded) {
   const ref = useRef<HTMLDivElement>(null);
   useImperativeHandle(forwarded, () => ref.current!, []);
-  const [bar, setBar] = useState({ top: 0, height: 0 });
-  const [active, setActive] = useState(false);
+  // 막대 길이만 상태로 (바뀔 때만 다시 그림). 위치 · 보이기는 스크롤마다 바뀌므로 DOM 에 바로 (스크롤 중 다시 그리지 않음)
+  const [barHeight, setBarHeight] = useState(0);
+  const barRef = useRef<HTMLDivElement>(null);
+  const top = useRef(0);
   const idle = useRef<number | undefined>(undefined);
+  const active = useRef(false);
 
+  const place = () => {
+    if (barRef.current) barRef.current.style.transform = `translateY(${top.current}px)`;
+  };
   const measure = () => {
     const el = ref.current;
     if (!el) return;
     const { scrollTop, scrollHeight, clientHeight } = el;
-    if (scrollHeight <= clientHeight + 1) return setBar((b) => (b.height ? { top: 0, height: 0 } : b));
+    if (scrollHeight <= clientHeight + 1) return setBarHeight(0);
     const height = Math.max(28, (clientHeight * clientHeight) / scrollHeight);
-    const top = (scrollTop / (scrollHeight - clientHeight)) * (clientHeight - height);
+    top.current = (scrollTop / (scrollHeight - clientHeight)) * (clientHeight - height);
     // 같으면 그대로 (다시 그리지 않게)
-    setBar((b) => (Math.abs(b.top - top) < 0.5 && Math.abs(b.height - height) < 0.5 ? b : { top, height }));
+    setBarHeight((h) => (Math.abs(h - height) < 0.5 ? h : height));
+    place();
   };
+  // 막대가 새로 생기면 지금 위치에
+  useLayoutEffect(place, [barHeight]);
 
   useEffect(() => {
     const el = ref.current;
@@ -64,8 +73,14 @@ export const ScrollArea = forwardRef<
       cancelAnimationFrame(raf);
       window.clearTimeout(idle.current);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const setActive = (on: boolean) => {
+    if (active.current === on) return;
+    active.current = on;
+    if (barRef.current) barRef.current.dataset.active = String(on);
+  };
   const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
     measure();
     setActive(true);
@@ -81,7 +96,7 @@ export const ScrollArea = forwardRef<
     e.preventDefault();
     const startY = e.clientY;
     const startTop = el.scrollTop;
-    const ratio = (el.scrollHeight - el.clientHeight) / Math.max(1, el.clientHeight - bar.height);
+    const ratio = (el.scrollHeight - el.clientHeight) / Math.max(1, el.clientHeight - barHeight);
     const target = e.currentTarget;
     target.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => (el.scrollTop = startTop + (ev.clientY - startY) * ratio);
@@ -107,15 +122,14 @@ export const ScrollArea = forwardRef<
       >
         {children}
       </Inner>
-      {bar.height > 0 && (
+      {barHeight > 0 && (
         <div
+          ref={barRef}
           aria-hidden
           onPointerDown={drag}
-          className={cn(
-            'absolute right-0 z-[5] w-2.5 cursor-default touch-none py-0.5 transition-opacity duration-200',
-            active ? 'opacity-100' : 'opacity-0 group-hover/scroll:opacity-100',
-          )}
-          style={{ top: bar.top, height: bar.height }}
+          data-active={active.current}
+          className="absolute top-0 right-0 z-[5] w-2.5 cursor-default touch-none py-0.5 opacity-0 transition-opacity duration-200 group-hover/scroll:opacity-100 data-[active=true]:opacity-100"
+          style={{ height: barHeight, transform: `translateY(${top.current}px)` }}
         >
           <div className="mx-auto h-full w-1 rounded-full bg-border-strong transition-[width] duration-150 hover:w-1.5" />
         </div>

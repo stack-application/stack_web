@@ -11,6 +11,7 @@ export function UserAvatar({ name, url, className }: { name: string; url: string
           src={url}
           alt=""
           referrerPolicy="no-referrer"
+          decoding="async"
           draggable={false}
           onError={() => setFailed(true)}
           className="size-full object-cover"

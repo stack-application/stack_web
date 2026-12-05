@@ -39,7 +39,7 @@ export const AnimatedNumber = memo(function AnimatedNumber({
             className="relative inline-block overflow-hidden"
             style={{ height: '1.2em', lineHeight: '1.2em' }}
             initial={{ opacity: 0, y: '0.4em', filter: 'blur(2px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
             exit={{ opacity: 0, y: '-0.4em', filter: 'blur(2px)' }}
             transition={spring.smooth}
           >

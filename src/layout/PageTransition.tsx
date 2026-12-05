@@ -12,12 +12,12 @@ const exitEase = [0.4, 0, 1, 1] as const;
 const VARIANTS: Record<'x' | 'y', Variants> = {
   y: {
     initial: (d: number) => ({ opacity: 0, y: 16 * d, filter: 'blur(3px)' }),
-    animate: { opacity: 1, y: 0, filter: 'blur(0px)', transition: spring.smooth },
+    animate: { opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' }, transition: spring.smooth },
     exit: (d: number) => ({ opacity: 0, y: -10 * d, filter: 'blur(2px)', transition: { duration: 0.12, ease: exitEase } }),
   },
   x: {
     initial: (d: number) => ({ opacity: 0, x: 16 * d, filter: 'blur(3px)' }),
-    animate: { opacity: 1, x: 0, filter: 'blur(0px)', transition: spring.smooth },
+    animate: { opacity: 1, x: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' }, transition: spring.smooth },
     exit: (d: number) => ({ opacity: 0, x: -10 * d, filter: 'blur(2px)', transition: { duration: 0.12, ease: exitEase } }),
   },
 };
