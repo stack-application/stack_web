@@ -11,12 +11,37 @@ const MESSAGES: Record<string, string> = {
   slug_taken: '이미 다른 Stack 이 쓰고 있는 주소예요.',
   invalid_color: '색을 다시 골라 주세요.',
   invalid_logo: '로고를 저장하지 못했어요. 다시 시도해 주세요.',
+  invalid_banner: '배너를 저장하지 못했어요. 다시 시도해 주세요.',
   forbidden: '운영진만 할 수 있어요.',
   stack_not_found: 'Stack 을 찾을 수 없어요.',
   confirm_mismatch: '주소를 정확히 입력해 주세요.',
   stack_pending_deletion: '삭제 예정인 Stack 은 바꿀 수 없어요. 먼저 삭제를 취소해 주세요.',
   deletion_expired: '이미 삭제 기한이 지났어요.',
 };
+
+/** 배너 사진: 자른 사진(webp · jpg) 또는 그대로 올리는 GIF */
+export type BannerBlob = { blob: Blob; type: 'image/webp' | 'image/jpeg' | 'image/gif' };
+/** 배너 GIF 는 자르지 않고 그대로 올리므로 크기만 제한 (저장소 제한과 같게) */
+export const BANNER_MAX_BYTES = 8 * 1024 * 1024;
+const BANNER_EXT: Record<BannerBlob['type'], string> = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/gif': 'gif' };
+
+/**
+ * 배너 바꾸기 (기본 정보 권한). banner: 새 사진 · null(지우기).
+ * 사진은 그 Stack 폴더에 올리고, 저장에 실패하면 올린 파일을 지움
+ */
+export async function setStackBanner(stackId: string, banner: BannerBlob | null) {
+  let path: string | null = null;
+  if (banner) {
+    path = `${stackId}/${crypto.randomUUID()}.${BANNER_EXT[banner.type]}`;
+    const up = await supabase.storage.from('stack-banners').upload(path, banner.blob, { contentType: banner.type, cacheControl: '31536000', upsert: false });
+    if (up.error) throw new Error('배너를 올리지 못했어요. 8MB 이하 사진인지 확인해 주세요.');
+  }
+  const { error } = await supabase.rpc('set_stack_banner', { p_stack: stackId, p_path: path });
+  if (error) {
+    if (path) await supabase.storage.from('stack-banners').remove([path]);
+    throw friendly(error);
+  }
+}
 
 /** 로고 첫 글자 배경으로 고를 수 있는 색 */
 export const STACK_COLORS = ['#83A1F3', '#6ECF9A', '#EDBB6A', '#E88381', '#B69CF0', '#6CC5D9', '#F0A0C8', '#9AA3B2', '#4169FF', '#2B2D33'];

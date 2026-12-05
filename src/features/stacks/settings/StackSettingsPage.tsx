@@ -33,6 +33,7 @@ import { SaveBar } from './SaveBar';
 import { SECTIONS, type SettingsSection } from './sections';
 import { SettingsNav } from './SettingsNav';
 import { DESC_MAX, NAME_MAX, useBasicDraft, type BasicDraft } from './useBasicDraft';
+import { BannerField } from './BannerField';
 import { ReportsPanel } from '@/features/reports/ReportsPanel';
 import { Collapse } from '@/components/ui/Collapse';
 
@@ -265,6 +266,9 @@ function BasicInfo({ draft, stack, locked }: { draft: BasicDraft; stack: StackSu
       aria-disabled={locked}
       className={cn('rounded-2xl border border-border bg-surface p-5 transition-opacity duration-300', locked && 'opacity-50')}
     >
+      <div className="mb-6">
+        <BannerField banner={draft.banner} onChange={draft.setBanner} />
+      </div>
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
         {/* 로고 */}
         <div className="flex shrink-0 flex-col items-center gap-3">

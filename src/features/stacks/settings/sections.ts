@@ -18,7 +18,7 @@ export interface SettingsSection {
 
 /** Stack 설정 메뉴 (위 → 아래 순서 = 전환 방향) */
 export const SECTIONS: SettingsSection[] = [
-  { id: 'general', label: '기본 정보', icon: Info, group: 'Stack', desc: '로고 · 이름 · 주소를 바꿀 수 있어요.', need: ['manage_info'] },
+  { id: 'general', label: '기본 정보', icon: Info, group: 'Stack', desc: '배너 · 로고 · 이름 · 주소 · 소개를 바꿀 수 있어요.', need: ['manage_info'] },
   {
     id: 'boards',
     label: '게시판',

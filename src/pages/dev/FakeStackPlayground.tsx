@@ -24,6 +24,8 @@ export function FakeStackPlayground() {
       description: '달콤한 디저트 이야기를 나눠요',
       icon: { color: '#83A1F3' },
       logoPath: null,
+    bannerPath: null,
+    bannerUrl: null,
       unread: 0,
       mentions: 0,
       role: 'owner',

@@ -9,6 +9,8 @@ export const PUSH_KINDS: { kind: NotificationKind; label: string; desc: string }
   { kind: 'comment', label: '내 글의 댓글', desc: '내가 쓴 글에 댓글 · 답글이 달리면' },
   { kind: 'reply', label: '내 댓글의 답글', desc: '내 댓글 아래에 답글이 달리면' },
   { kind: 'mention', label: '나에게 단 답글', desc: '누군가 나를 골라 답하면' },
+  { kind: 'post_like', label: '내 글 좋아요', desc: '내가 쓴 글에 좋아요가 눌리면 (여러 명이면 한 번에)' },
+  { kind: 'notice', label: '새 공지', desc: '가입한 Stack 에 공지가 올라오면' },
   { kind: 'join_request', label: '가입 신청', desc: '내가 가입을 받는 Stack 에 신청이 오면' },
   { kind: 'join_approved', label: '가입 승인', desc: '내 가입 신청이 승인되면' },
   { kind: 'report', label: '신고 (운영진)', desc: '내가 처리하는 곳에 신고가 들어오면' },

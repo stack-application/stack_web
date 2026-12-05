@@ -79,7 +79,8 @@ for (const [path, [title, desc]] of Object.entries(STATIC)) page({ path: `/${pat
 
 // ── Stack ──
 const logoUrl = (p) => `${API}/storage/v1/object/public/stack-logos/${p}`;
-const stacks = await rest('stacks?select=id,slug,name,description,logo_path&deletion_scheduled_for=is.null&order=created_at');
+const bannerUrl = (p) => `${API}/storage/v1/object/public/stack-banners/${p}`;
+const stacks = await rest('stacks?select=id,slug,name,description,logo_path,banner_path&deletion_scheduled_for=is.null&order=created_at');
 const stats = new Map((await rest('stack_stats?select=stack_id,member_count,post_count')).map((s) => [s.stack_id, s]));
 const byId = new Map(stacks.map((s) => [s.id, s]));
 for (const s of stacks) {
@@ -90,8 +91,9 @@ for (const s of stacks) {
     path: `/s/${s.slug}`,
     title: s.name,
     description: [about, counts].filter(Boolean).join(' · ') || `${s.name} — Stack 커뮤니티`,
-    image: s.logo_path ? logoUrl(s.logo_path) : undefined,
-    large: false,
+    // 배너가 있으면 큰 카드, 없으면 로고로 작은 카드
+    image: s.banner_path ? bannerUrl(s.banner_path) : s.logo_path ? logoUrl(s.logo_path) : undefined,
+    large: !!s.banner_path,
   });
 }
 

@@ -20,6 +20,9 @@ export interface StackSummary {
   mentions: number;
   /** 로고 사진 저장 경로 (없으면 첫 글자 로고) */
   logoPath: string | null;
+  /** 배너(가로로 긴 대표 사진 · GIF 도) 저장 경로와 주소 (없으면 null) */
+  bannerPath: string | null;
+  bannerUrl: string | null;
   /** 이 Stack 에서 내 역할 (내 소속 목록일 때만) */
   role?: StackRole;
   /** 삭제 요청 시 완전 삭제 예정 시각 (3일 유예 중일 때만) */
@@ -58,6 +61,7 @@ export interface StackRow {
   description?: string | null;
   logo_path: string | null;
   logo_color: string;
+  banner_path?: string | null;
   deletion_scheduled_for: string | null;
   join_mode: 'open' | 'approval' | 'invite' | 'closed';
   join_questions: JoinQuestion[] | null;

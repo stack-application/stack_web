@@ -5,9 +5,10 @@ import { env } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
 import type { StackRole, StackRow, StackSummary } from './types';
 
-export const STACK_COLUMNS = 'id, slug, name, description, logo_path, logo_color, deletion_scheduled_for, join_mode, join_questions';
+export const STACK_COLUMNS = 'id, slug, name, description, logo_path, logo_color, banner_path, deletion_scheduled_for, join_mode, join_questions';
 
 export const stackLogoUrl = (path: string) => `${env.supabaseUrl}/storage/v1/object/public/stack-logos/${path}`;
+export const stackBannerUrl = (path: string) => `${env.supabaseUrl}/storage/v1/object/public/stack-banners/${path}`;
 
 export const toSummary = (s: StackRow, role?: StackRole): StackSummary => ({
   id: s.id,
@@ -16,6 +17,8 @@ export const toSummary = (s: StackRow, role?: StackRole): StackSummary => ({
   description: s.description ?? null,
   icon: { url: s.logo_path ? stackLogoUrl(s.logo_path) : undefined, color: s.logo_color },
   logoPath: s.logo_path,
+  bannerPath: s.banner_path ?? null,
+  bannerUrl: s.banner_path ? stackBannerUrl(s.banner_path) : null,
   unread: 0,
   mentions: 0,
   role,

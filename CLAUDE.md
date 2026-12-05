@@ -36,7 +36,7 @@
   - 데스크톱(≥1024): 기본/얇은(아이콘) 모드, 폭 조절(아주 좁히면 얇게), 접기(`Ctrl+\`), 가장자리 잠깐 보기
   - 태블릿(768~1023): 얇은 사이드바 고정
   - 휴대폰(<768): 하단 바텀 내비게이션 + 서랍(Stack 탭)
-- Stack 안(`/s/:slug/*`): **같은 사이드바**를 쓰고 내용만 Stack 메뉴로 바뀐다 (`src/layout/sidebar/StackPanel.tsx`) — 나가기 · 로고 · 설정 · 글 검색 · 가입 · 글쓰기 · 기본 항목(전체 글 · 인기 글 · 내가 쓴 글 · 댓글 단 글) · 게시판. 설정 화면에서는 게시판 대신 설정 메뉴. **Stack 안 헤더는 휴대폰에만** (`StackTopBar`: 나가기 · 로고 · 이름 · 지금 보는 곳 · 오른쪽 햄버거 = 서랍). 데스크톱 · 태블릿은 헤더 없음. 반응형(얇게 · 접기 · 서랍 · 바텀 내비)은 일반 화면과 같다.
+- Stack 안(`/s/:slug/*`): **같은 사이드바**를 쓰고 내용만 Stack 메뉴로 바뀐다 (`src/layout/sidebar/StackPanel.tsx`) — 나가기 · 배너 · 로고 · 설정 · 가입 · 글쓰기 · 기본 항목(전체 글 · 인기 글 · 내가 쓴 글 · 댓글 단 글) · 게시판. 글 검색은 사이드바가 아니라 글 목록 머리의 검색 버튼(그 게시판 · 메뉴 안에서 찾기, 다른 곳으로 가면 풀림). 설정 화면에서는 게시판 대신 설정 메뉴. **Stack 안 헤더는 휴대폰에만** (`StackTopBar`: 나가기 · 로고 · 이름 · 지금 보는 곳 · 오른쪽 햄버거 = 서랍). 데스크톱 · 태블릿은 헤더 없음. 반응형(얇게 · 접기 · 서랍 · 바텀 내비)은 일반 화면과 같다.
 - Stack 첫 화면은 **정해진 배치** (편집 모드 없음): 본문은 글 목록 하나 (상자 없이, 내려가면 이어서). 부품 구성 · 연결은 `src/features/stacks/home/parts.ts`.
 - Stack 만들기(`/new`) 같은 집중 화면: 사이드바 · 바텀 내비를 숨기고 얇은 헤더만 (AppShell 의 focus).
 - 사이드바 Stack 목록은 내 Stack(owner) / 함께 운영하는 Stack(admin) / 가입한 Stack(member) 으로 나눈다. 검색은 팝업(`SearchPalette`, Ctrl+K).
@@ -88,9 +88,11 @@
 - **호버해야만 보이는 기능 버튼은 쓰지 않는다** (휴대폰에서 못 씀). 꾸밈(배경)만 호버 OK.
 
 ## 피드 · 탐색 · 알림
-- 탐색 `/explore`: `explore_stacks` (인기 · 활발한 · 새로운, 삭제 예정 제외). 멤버 수 · 글 수는 `private.stack_stats` (트리거가 맞춤). Stack 소개는 `stacks.description` (`update_stack_description`, 기본 정보 설정).
-- 피드 `/`: 가입한 Stack 의 글 (`src/features/feed`). 읽기 권한은 글 정책이 거름.
-- 알림 `notifications`: 트리거로만 만듦 (`private.notify` — 스스로 · 동의 전 · 글을 못 읽는 사람 제외). 새 알림 종류를 늘리면 테이블 check · `push_job` 문구 · `notificationText` · `PUSH_KINDS` 를 같이.
+- Stack 배너: `stacks.banner_path` · `set_stack_banner` (manage_info), 파일은 `stack-banners` 버킷 `<stack id>/<uuid>` (8MB, GIF 는 자르지 않고 그대로). 3:1 로 사이드바 머리 · 탐색 카드 · 링크 미리보기(큰 카드)에 쓰임. Stack 이 지워지면 폴더째 정리.
+- 탐색 `/explore`: `explore_stacks` (인기 · 활발한 · 새로운, 삭제 예정 제외). 검색 안 할 때는 섹션(인기 Stack · 지금 인기 글 · 새로 생긴 Stack · 모든 Stack), Stack 이 적으면 위 섹션은 숨김. 카드 최근 글은 `useRecentTitles`. 멤버 수 · 글 수는 `private.stack_stats` (트리거가 맞춤). Stack 소개는 `stacks.description` (`update_stack_description`, 기본 정보 설정).
+- 피드 `/`: 가입한 Stack 의 글 (`src/features/feed`). 읽기 권한은 글 정책이 거름. 위: 가입한 Stack 로고 줄(새 글 점 — 마지막으로 본 때는 이 기기 localStorage, Stack 에 들어가면 `markStackSeen`) · 최신 / 이번 주 인기 탭. 카드에서 바로 좋아요(`toggleFeedLike`). 넓은 화면(xl) 오른쪽은 추천 Stack · 지금 인기 글, 로그인 전 · 가입한 Stack 이 없으면 본문에 안내 + 인기 글 + 추천 Stack. 탐색과 같이 쓰는 조각은 `src/features/explore/parts.tsx`.
+- 알림 `notifications`: 트리거로만 만듦 (`private.notify` — 스스로 · 동의 전 · 글을 못 읽는 사람 제외). 새 알림 종류를 늘리면 테이블 check(`notifications` · `notification_prefs`) · `set_push_kinds` · `push_job` 문구 · `notificationText` · `PUSH_KINDS` · 알림 화면 `FILTERS`/`KIND_BADGE` 를 같이.
+  종류: 댓글 · 답글 · 언급 · 가입 신청/승인 · 신고 · 좋아요(`post_like`, 안 읽은 같은 글 것은 한 줄로 합침 · `extra` = 나머지 사람 수, 기기 알림은 처음 한 번) · 새 공지(`notice`, 공지가 되는 순간 멤버에게 한 번). 알림 화면은 날짜별 묶음 · 거르기 탭.
 - 기기 알림(백그라운드): **켜기 전에 반드시 동의 화면**(`PushConsent`, 버전 `PUSH_CONSENT_VERSION`). 구독은 `save_push_subscription` (브라우저 알림 서비스 주소만 허용), 로그아웃하면 끔.
   알림이 생기면 pg_net → 서버 함수 `supabase/functions/push` → `push_job`/`push_done`. 비밀(VAPID · 호출 비밀)은 Vault 에만 (`npm run push:setup`), 공개 키만 `.env` 의 `VITE_VAPID_PUBLIC_KEY`.
   서버 함수 배포: `npx supabase functions deploy push --project-ref <ref> --no-verify-jwt --use-api` (사용자가 로그인 후 직접).

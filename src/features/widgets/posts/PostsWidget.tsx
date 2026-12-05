@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Eye, FileText, Heart, ImageIcon, Lock, Megaphone, MessageSquare, PenSquare, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useId, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { pinsNotices, useNotices, usePosts, usePostsRealtime, type PostListItem } from '@/features/posts/api';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -42,13 +42,20 @@ export function PostsWidget({ widget, measureRef }: { widget: WidgetRow; measure
   // 연결된 검색창의 검색어
   const querySource = useLinkedSource(widget, 'inQuery', 'query');
   const query = useSignals((s) => (querySource ? (s.query[querySource.id] ?? '') : ''));
-  const clearQuery = () => querySource && useSignals.getState().setQuery(querySource.id, '');
+  const setQuery = (v: string) => querySource && useSignals.getState().setQuery(querySource.id, v);
   const boards = data?.boards ?? [];
 
   // 보여 줄 게시판: 'all' · 게시판 id · null(아직 안 정함)
   const target = c.source === 'all' ? 'all' : c.source === 'board' ? c.boardId : source ? (signal ?? firstPick(readBoardsConfig(source.config), boards)) : null;
   // 기본 항목(전체 글 · 인기 글 · 내가 쓴 글 · 댓글 단 글)이거나 게시판
   const special = specialOf(target);
+  // 다른 게시판(메뉴)으로 가면 검색어는 풀림 (검색은 그 게시판 안에서)
+  const lastTarget = useRef(target);
+  useEffect(() => {
+    if (lastTarget.current === target) return;
+    lastTarget.current = target;
+    if (querySource && useSignals.getState().query[querySource.id]) useSignals.getState().setQuery(querySource.id, '');
+  }, [target, querySource]);
   const board = target && !special ? boards.find((b) => b.id === target) : undefined;
   const state = !data ? 'loading' : target === null ? 'unset' : !special && !board ? 'hidden' : 'ok';
   // 말머리 거르기: 게시판마다 따로 (다른 게시판으로 가면 풀림 · 지워진 말머리면 풀림)
@@ -103,7 +110,7 @@ export function PostsWidget({ widget, measureRef }: { widget: WidgetRow; measure
         onMore={more}
         fill={fill}
         query={query}
-        onClearQuery={clearQuery}
+        onQuery={querySource ? setQuery : undefined}
         prefixes={prefixes}
         prefix={prefix}
         onPrefix={pickPrefix}
@@ -139,6 +146,110 @@ export function PostsWidget({ widget, measureRef }: { widget: WidgetRow; measure
   );
 }
 
+/**
+ * 글 목록 머리의 검색: 아이콘 버튼 → 누르면 입력 칸이 옆으로 펼쳐짐.
+ * 치는 동안 잠깐 쉬었다가(Enter 면 바로) 보냄. 비운 채로 칸을 떠나거나 Esc · ✕ 면 접힘
+ */
+function HeaderSearch({ query, onQuery, label }: { query: string; onQuery: (v: string) => void; label: string }) {
+  const [open, setOpen] = useState(!!query);
+  const [text, setText] = useState(query);
+  const input = useRef<HTMLInputElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  // 밖에서 바뀌면(게시판을 옮겨 풀림 등) 따라감
+  useEffect(() => {
+    setText(query);
+    if (query) setOpen(true);
+    // 검색어가 풀렸는데 치고 있는 중이 아니면 접음
+    else if (document.activeElement !== input.current) setOpen(false);
+  }, [query]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  // 버튼으로 직접 열었을 때만 커서를 둠 (검색어가 남아 있어 열린 채로 그려질 때는 그대로)
+  const wantFocus = useRef(false);
+  useEffect(() => {
+    if (open && wantFocus.current) {
+      wantFocus.current = false;
+      input.current?.focus();
+    }
+  }, [open]);
+  const send = (v: string) => {
+    window.clearTimeout(timer.current);
+    if (v.trim() !== query) onQuery(v.trim());
+  };
+  const close = () => {
+    setText('');
+    send('');
+    setOpen(false);
+  };
+
+  return (
+    <div className="flex shrink-0 items-center">
+      <AnimatePresence initial={false} mode="popLayout">
+        {open ? (
+          <motion.form
+            key="field"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send(text);
+            }}
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 'auto', opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
+            transition={spring.smooth}
+            className="overflow-hidden"
+          >
+            <div className="flex h-8 w-[min(240px,46cqw)] items-center gap-1.5 rounded-lg border border-border-strong bg-bg pr-1 pl-2.5 transition-colors focus-within:border-accent">
+              <Search className="size-3.5 shrink-0 text-text-subtle" />
+              <input
+                ref={input}
+                value={text}
+                maxLength={100}
+                aria-label={`${label} 안에서 찾기`}
+                placeholder={`${label}에서 찾기`}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setText(v);
+                  window.clearTimeout(timer.current);
+                  timer.current = window.setTimeout(() => send(v), 300);
+                }}
+                onKeyDown={(e) => e.key === 'Escape' && close()}
+                onBlur={() => !text.trim() && close()}
+                className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-text outline-none placeholder:text-text-subtle"
+              />
+              <button
+                type="button"
+                aria-label="검색 닫기"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={close}
+                className="grid size-6 shrink-0 place-items-center rounded-md text-text-subtle transition-colors hover:bg-surface-2 hover:text-text"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          </motion.form>
+        ) : (
+          <motion.button
+            key="button"
+            type="button"
+            aria-label={`${label} 안에서 찾기`}
+            onClick={() => {
+              wantFocus.current = true;
+              setOpen(true);
+            }}
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            transition={spring.snappy}
+            className="grid size-8 place-items-center rounded-lg text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+          >
+            <Search className="size-4" />
+          </motion.button>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 function Body({
   c,
   board,
@@ -148,7 +259,7 @@ function Body({
   onMore,
   fill,
   query,
-  onClearQuery,
+  onQuery,
   prefixes,
   prefix,
   onPrefix,
@@ -163,7 +274,8 @@ function Body({
   onMore: () => void;
   fill: boolean;
   query: string;
-  onClearQuery: () => void;
+  /** 검색어 보내기 (검색이 연결된 목록에서만 — 머리에 검색 버튼) */
+  onQuery?: (v: string) => void;
   /** 이 게시판의 말머리 (있으면 거르기 줄) */
   prefixes: Prefix[];
   prefix: string | null;
@@ -194,6 +306,8 @@ function Body({
               <p className="min-w-0 truncate text-[13px] text-text-subtle">{board ? board.description : special.desc}</p>
             )}
           </div>
+          {/* 이 게시판(메뉴) 안에서 찾기: 버튼을 누르면 칸이 펼쳐짐 */}
+          {onQuery && <HeaderSearch query={query} onQuery={onQuery} label={board?.name ?? special.label} />}
           {/* 글쓰기: 내가 쓸 수 있는 게시판에서만 (누르면 그 게시판이 골라진 채로). 전체 · 인기 글 등 기본 항목에는 없음 */}
           <Pop show={c.showWrite && !!board && !!canWrite} className="shrink-0">
             <Link
@@ -212,28 +326,6 @@ function Body({
         {prefixes.length > 0 && (
           <Collapse initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={spring.smooth}>
             <PrefixFilter prefixes={prefixes} value={prefix} onChange={onPrefix} />
-          </Collapse>
-        )}
-      </AnimatePresence>
-
-      {/* 검색 중: 검색어 · 지우기 */}
-      <AnimatePresence initial={false}>
-        {query && (
-          <Collapse initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={spring.smooth}>
-            <div className="flex items-center gap-2 pt-2 pb-1 text-[13px]">
-              <Search className="size-3.5 shrink-0 text-text-subtle" />
-              <span className="min-w-0 truncate text-text-muted">
-                <span className="font-medium text-text">‘{query}’</span> 검색 결과
-              </span>
-              <button
-                type="button"
-                onClick={onClearQuery}
-                className="ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
-              >
-                <X className="size-3" />
-                지우기
-              </button>
-            </div>
           </Collapse>
         )}
       </AnimatePresence>

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { formatPostDate } from '@/features/widgets/posts/postsConfig';
-import { Activity, ArrowLeft, Check, Crown, FileText, Flag, Search, Settings, ShieldCheck, SquarePen, Users } from 'lucide-react';
+import { Activity, ArrowLeft, Check, Crown, FileText, Flag, Settings, ShieldCheck, SquarePen, Users } from 'lucide-react';
 import { ReportDialog } from '@/features/reports/ReportDialog';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useMatch, useNavigate } from 'react-router';
@@ -24,12 +24,10 @@ import type { StackSummary } from '@/features/stacks/types';
 import { BoardsWidget } from '@/features/widgets/boards/BoardsWidget';
 import { firstPick, readBoardsConfig, specialOf, visibleBoards, visibleSpecials } from '@/features/widgets/boards/boardsConfig';
 import { ButtonWidget } from '@/features/widgets/button/ButtonWidget';
-import { SearchWidget } from '@/features/widgets/search/SearchWidget';
-import { useIsDesktop } from '@/hooks/useMediaQuery';
 import { useSignals, WidgetListContext } from '@/features/widgets/links';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
-import { useDrawer, useLastAppPath, usePeek, useSidebar } from '@/stores/ui';
+import { useDrawer, useLastAppPath, usePeek } from '@/stores/ui';
 import { useSidebarMode } from './context';
 import { NavItem, NavSectionLabel } from './NavItem';
 import { FadeIn } from './PanelSwap';
@@ -204,6 +202,27 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
 
         {/* 이름표: 로고 · 이름 · 내 역할 · 소개 · 숫자 (아이콘은 목록에서 날아와 앉고, 나머지는 떠오르며) */}
         <Link to={`/s/${stack.slug}`} className="mx-2 mt-1 flex flex-col gap-2.5 rounded-xl px-2 py-2 transition-colors hover:bg-surface-2/60">
+          {/* 배너 (있을 때만, GIF 도). 생기거나 없어지면 접히며, 바뀌면 겹쳐 바뀜 */}
+          <AnimatePresence initial={false}>
+            {stack.bannerUrl && (
+              <Collapse
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={spring.smooth}
+                // 접혀 있는 동안 아래 줄과의 간격(gap)이 남지 않게: 간격만큼 당기고 안쪽 아래 여백으로 채움
+                className="-mb-2.5"
+              >
+                <span className="block pb-2.5">
+                  <span className="relative block overflow-hidden rounded-lg bg-surface-2" style={{ aspectRatio: '3 / 1' }}>
+                    <Swap id={stack.bannerUrl} className="absolute inset-0">
+                      <img src={stack.bannerUrl} alt="" draggable={false} className="m-0 size-full max-w-none rounded-none object-cover" />
+                    </Swap>
+                  </span>
+                </span>
+              </Collapse>
+            )}
+          </AnimatePresence>
           <span className="flex min-w-0 items-center gap-3">
             <motion.span
               layoutId={layoutId}
@@ -282,10 +301,6 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
               transition={spring.smooth}
             >
               <FadeIn className="flex flex-col gap-2 px-2 pt-2 pb-3" delay={0.06}>
-                {/* 글 검색: 첫 화면 글 목록이 검색어로 걸러짐 */}
-                <div className="h-8" data-stack-search>
-                  <SearchWidget widget={parts.search} />
-                </div>
                 {/* 가입 · 로그인: 멤버가 아닌 게 확인됐을 때만 (불러오는 동안 자리를 잡았다 사라지며 벌어지지 않게) */}
                 <AnimatePresence initial={false}>
                   {showJoin && (
@@ -384,13 +399,6 @@ export function StackSlimPanel({ stack }: { stack: StackSummary }) {
   const picked = useSignals((s) => s.board[parts.nav.id]) ?? firstPick(navConfig, data?.boards ?? []);
   const pick = (id: string) => useSignals.getState().setBoard(parts.nav.id, id);
   const uid = useUserId();
-  // 얇은 사이드바의 검색: 펼쳐서(태블릿은 옆에 띄워서) 검색칸에 바로 입력
-  const isDesktop = useIsDesktop();
-  const openSearch = () => {
-    if (isDesktop) useSidebar.getState().setSlim(false);
-    else usePeek.getState().show();
-    window.setTimeout(() => document.querySelector<HTMLInputElement>('[data-stack-search] input')?.focus(), 260);
-  };
 
   return (
     <div className="flex w-full flex-col items-center gap-1">
@@ -435,9 +443,6 @@ export function StackSlimPanel({ stack }: { stack: StackSummary }) {
             ))
           ) : (
             <>
-              <SlimButton label="글 검색" onClick={openSearch}>
-                <Search className="size-[18px]" />
-              </SlimButton>
               <SlimButton
                 label={!uid ? '로그인하면 글을 쓸 수 있어요' : !status.data?.role ? '멤버만 글을 쓸 수 있어요' : '글쓰기'}
                 disabled={!status.data?.role}

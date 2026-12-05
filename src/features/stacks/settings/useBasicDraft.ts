@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useUserId } from '@/features/auth/session';
-import { checkStackSlug, isValidSlug, updateStack, updateStackDescription, type SlugStatus } from '../api';
+import { checkStackSlug, isValidSlug, setStackBanner, updateStack, updateStackDescription, type BannerBlob, type SlugStatus } from '../api';
 import type { StackIcon, StackSummary } from '../types';
 
 export const NAME_MAX = 40;
@@ -8,6 +8,8 @@ export const DESC_MAX = 160;
 
 export type Logo =
   { kind: 'keep'; path: string; url: string } | { kind: 'new'; blob: Blob; type: 'image/webp' | 'image/jpeg'; url: string } | { kind: 'letter' };
+/** 배너: 그대로 · 새 사진(자른 사진 또는 GIF) · 없음 */
+export type Banner = { kind: 'keep'; path: string; url: string } | ({ kind: 'new'; url: string } & BannerBlob) | { kind: 'none' };
 export type SlugState = SlugStatus | 'mine' | 'checking' | 'error';
 
 /**
@@ -24,6 +26,8 @@ export function useBasicDraft(stack: StackSummary) {
   const [logo, setLogo] = useState<Logo>(initialLogo);
   const [slugStatus, setSlugStatus] = useState<SlugState>('mine');
   const [description, setDescription] = useState(stack.description ?? '');
+  const initialBanner = (): Banner => (stack.bannerPath && stack.bannerUrl ? { kind: 'keep', path: stack.bannerPath, url: stack.bannerUrl } : { kind: 'none' });
+  const [banner, setBanner] = useState<Banner>(initialBanner);
 
   // 저장됐거나 다른 운영진이 바꾸면 따라감
   useEffect(() => setName(stack.name), [stack.name]);
@@ -51,13 +55,21 @@ export function useBasicDraft(stack: StackSummary) {
     };
   }, [slug, stack.slug]);
 
+  useEffect(
+    () => setBanner(stack.bannerPath && stack.bannerUrl ? { kind: 'keep', path: stack.bannerPath, url: stack.bannerUrl } : { kind: 'none' }),
+    [stack.bannerPath, stack.bannerUrl],
+  );
+
   useEffect(() => () => void (logo.kind === 'new' && URL.revokeObjectURL(logo.url)), [logo]);
+  useEffect(() => () => void (banner.kind === 'new' && URL.revokeObjectURL(banner.url)), [banner]);
 
   const cleanName = name.replace(/\s+/g, ' ').trim();
   const logoChanged = logo.kind === 'new' || (logo.kind === 'keep' ? logo.path !== stack.logoPath : stack.logoPath !== null);
   const cleanDesc = description.replace(/\s+/g, ' ').trim();
   const descChanged = cleanDesc !== (stack.description ?? '');
-  const dirty = cleanName !== stack.name || slug !== stack.slug || color.toUpperCase() !== stack.icon.color.toUpperCase() || logoChanged || descChanged;
+  const bannerChanged = banner.kind === 'new' || (banner.kind === 'keep' ? banner.path !== stack.bannerPath : stack.bannerPath !== null);
+  const dirty =
+    cleanName !== stack.name || slug !== stack.slug || color.toUpperCase() !== stack.icon.color.toUpperCase() || logoChanged || descChanged || bannerChanged;
   const infoChanged = dirty && (cleanName !== stack.name || slug !== stack.slug || color.toUpperCase() !== stack.icon.color.toUpperCase() || logoChanged);
   const problem = !cleanName
     ? '이름을 입력해 주세요'
@@ -84,6 +96,8 @@ export function useBasicDraft(stack: StackSummary) {
     setColor,
     logo,
     setLogo,
+    banner,
+    setBanner,
     slugStatus,
     cleanName,
     icon,
@@ -95,6 +109,7 @@ export function useBasicDraft(stack: StackSummary) {
       setColor(stack.icon.color);
       setLogo(initialLogo());
       setDescription(stack.description ?? '');
+      setBanner(initialBanner());
     },
     /** 저장 → 바뀐 주소 */
     save: async () => {
@@ -109,6 +124,7 @@ export function useBasicDraft(stack: StackSummary) {
           })
         : stack.slug;
       if (descChanged) await updateStackDescription(stack.id, cleanDesc);
+      if (bannerChanged) await setStackBanner(stack.id, banner.kind === 'new' ? { blob: banner.blob, type: banner.type } : null);
       return next;
     },
   };
