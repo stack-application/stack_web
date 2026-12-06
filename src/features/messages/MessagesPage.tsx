@@ -27,6 +27,7 @@ import { useAuth, useUserId } from '@/features/auth/session';
 import { profileHref } from '@/features/profile/publicProfile';
 import { formatPostDate } from '@/features/widgets/posts/postsConfig';
 import { useIsDesktop } from '@/hooks/useMediaQuery';
+import { usePageVisible } from '@/hooks/usePageVisible';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -295,10 +296,12 @@ function Thread({ handle, showBack }: { handle: string; showBack: boolean }) {
   const list = useMemo(() => (msgs.data?.pages.flat() ?? []).slice().reverse(), [msgs.data]);
   const newest = list[list.length - 1]?.id;
 
-  // 열었을 때 · 새 메시지가 올 때 읽음
+  // 열었을 때 · 새 메시지가 올 때 읽음 — 화면이 보일 때만 (다른 탭 · 앱 뒤에 열어 둔 대화는 안 읽음 → 기기 알림이 감).
+  // 보고 있는 대화에 온 메시지는 바로 읽음이 되어 기기 알림이 가지 않음 (push_job 이 잠깐 기다렸다 확인)
+  const visible = usePageVisible();
   useEffect(() => {
-    if (id && newest) void markConversationRead(qc, id);
-  }, [id, newest, qc]);
+    if (id && newest && visible) void markConversationRead(qc, id);
+  }, [id, newest, visible, qc]);
 
   // 스크롤: 처음 · 새 메시지는 맨 아래로 (위에서 예전 것을 보고 있으면 그대로), 예전 것을 불러오면 보던 자리 유지
   const prev = useRef({ height: 0, newest: undefined as string | undefined, count: 0 });

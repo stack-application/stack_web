@@ -116,7 +116,7 @@
 - 메시지(`/messages`, `/messages/:handle`, `src/features/messages`): `conversations`(한 쌍에 하나, user_a < user_b · 각자 읽은 때 · 지운 때) · `messages`. 쓰기는 `send_message` · `mark_conversation_read` · `clear_conversation`(내 쪽만) 함수로만. 목록 · 안 읽은 수는 `my_conversations` · `my_unread_messages`. 대화 안 메시지는 최근 40개씩, 위로 올리면 이어서. 실시간(`useMessagesRealtime`).
 - 친구(`/friends`, `src/features/friends`): `friendships`(pending · accepted, 서로 요청하면 바로 친구) · `friend_request` · `friend_respond` · `friend_remove` · `my_friends`. 알림 `friend_request` · `friend_accepted` (Stack 과 상관없어 `notifications.stack_id` 가 비어 있을 수 있음). 사이드바 '내 Stack' 아래 친구 묶음(누르면 메시지).
 - 메시지 내용: 댓글과 같은 블록 에디터(`PostEditor` variant comment + `enterSubmits` · `upload`). Enter 보내기 · Shift+Enter 줄바꿈(목록 · 코드 · '/' 메뉴 안에서는 원래대로). 서식 없는 글자만이면 `content` 없이 `body` 만. 사진은 `message-media` 버킷 `<uid>/<uuid>` (보낼 때 서버가 보낸 사람 폴더인지 확인, 메시지가 지워지면 사진도 정리). 말풍선 안 내용은 `.message-content` (말풍선 색을 따라감).
-- 메시지 기기 알림: 메시지마다 알림 `message` (기기 알림 전용 — 알림 목록 · 안 읽은 수에서는 뺌, 같은 사람 것은 tag 로 하나로). 대화를 읽거나 지우면 그 사람의 메시지 알림은 지움.
+- 메시지 기기 알림: 메시지마다 알림 `message` (기기 알림 전용 — 알림 목록 · 안 읽은 수에서는 뺌, 같은 사람 것은 tag 로 하나로). 대화를 읽거나 지우면 그 사람의 메시지 알림은 지움. 보고 있는 대화는 화면이 보일 때만 읽음(`usePageVisible`)이 되고, `push_job` 은 메시지 알림을 보낸 뒤 2.5초까지 기다렸다가 아직 안 읽었을 때만 보냄 (대화를 보고 있는 사람에게는 기기 알림이 안 감).
 - 신고 대상에 사람(`user`) · 메시지(`message`, 대화 상대가 보낸 것만): Stack 이 없어 사이트 운영자가 처리. 프로필 · 대화 메뉴 '신고하기', 상대 말풍선을 누르면 '이 메시지 신고'.
 - 차단 `user_blocks` (`block_user` · `unblock_user`): 서로 메시지 · 친구 요청 불가, 친구 관계도 끊김. 화면 이름은 '메시지'.
 - 프로필 버튼: 친구 추가/요청 보냄/받기 · 친구(누르면 친구 삭제) · 메시지 · 더 보기(친구 삭제 · 차단 · 신고). 친구 삭제 · 요청 취소/거절 · 차단/차단 풀기 · 대화 지우기는 **한 번 더 묻고** (`ConfirmDialog`/`AskDialog` + 문구는 `friends/confirms.ts`). 되돌리기 번거로운 새 동작도 같이. 프로필 숫자는 `profile_summary`, Stack 탭은 탐색과 같은 카드.
