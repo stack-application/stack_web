@@ -185,18 +185,28 @@ self.addEventListener('push', (event) => {
       : null;
   const appIcon = new URL('icon-192.png', scope()).href;
   event.waitUntil(
-    (async () => self.registration.showNotification(title, {
-      body,
-      // 보낸 사람 사진(원형) · Stack 로고(둥근 사각형). 못 만들면 원래 그림 → Stack 아이콘
-      icon: (await shapedIcon(data.avatar)) ?? safeHttps(data.icon) ?? appIcon,
-      badge: appIcon,
-      tag,
-      // 같은 글의 알림을 바꿔 끼울 때도 다시 알려 줌
-      renotify: !!tag,
-      lang: 'ko',
-      actions: read ? [{ action: 'read', title: '읽음으로 표시' }] : [],
-      data: { url: safePath(data.url), read },
-    }))(),
+    (async () => {
+      // 사이트를 지금 보고 있으면(창이 앞에 있고 보임) 화면 위 알림으로 대신 → 기기 알림은 안 띄움.
+      // 아이폰 · 사파리는 알림 없이 받은 푸시가 쌓이면 구독을 끊을 수 있어 늘 띄움
+      const ua = self.navigator.userAgent;
+      const strict = /iPhone|iPad|iPod/.test(ua) || (/Safari\//.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox/.test(ua));
+      if (!strict) {
+        const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        if (wins.some((w) => w.focused && w.visibilityState === 'visible' && w.url.startsWith(scope()))) return;
+      }
+      return self.registration.showNotification(title, {
+        body,
+        // 보낸 사람 사진(원형) · Stack 로고(둥근 사각형). 못 만들면 원래 그림 → Stack 아이콘
+        icon: (await shapedIcon(data.avatar)) ?? safeHttps(data.icon) ?? appIcon,
+        badge: appIcon,
+        tag,
+        // 같은 글의 알림을 바꿔 끼울 때도 다시 알려 줌
+        renotify: !!tag,
+        lang: 'ko',
+        actions: read ? [{ action: 'read', title: '읽음으로 표시' }] : [],
+        data: { url: safePath(data.url), read },
+      });
+    })(),
   );
 });
 

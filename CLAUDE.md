@@ -42,6 +42,7 @@
 - Stack 첫 화면은 **정해진 배치** (편집 모드 없음): 본문은 글 목록 하나 (상자 없이, 내려가면 이어서). 부품 구성 · 연결은 `src/features/stacks/home/parts.ts`.
 - Stack 만들기(`/new`) 같은 집중 화면: 사이드바 · 바텀 내비를 숨기고 얇은 헤더만 (AppShell 의 focus).
 - 사이드바 Stack 목록은 내 Stack(owner) / 함께 운영하는 Stack(admin) / 가입한 Stack(member) 으로 나눈다. 검색은 팝업(`SearchPalette`, Ctrl+K).
+- Stack 탈퇴: Stack 사이드바 맨 위 줄 '⋯'(신고 · 멤버면 'Stack 탈퇴하기') → `LeaveStackDialog` (`leave_stack`, 주인은 못 함). 맨 위 '나가기'(←)는 Stack 화면에서 돌아가는 것.
 - 브라우저 탭 제목: 화면마다 `usePageTitle('알림')` → '알림 - Stack', Stack 안은 `useStackTitle(stack.name, '자유게시판')` → '자유게시판 · Stack 이름 - Stack' (`src/hooks/usePageTitle.ts`, 안쪽 · 새로 들어온 화면이 이김). **새 화면을 만들면 제목도 같이.**
 
 ## 로그인 · 계정
@@ -85,6 +86,7 @@
 - 파일 블록 `file` (`editor/blocks/FileBlock.tsx` · `features/posts/files.ts`): 글 · 홈 · 메시지에만 (**댓글은 사진만** — `PostEditor`/`PostContent` 의 `files`, 메시지는 `MESSAGE_NODES` · `MESSAGE_SLASH_ITEMS`). 버킷 `post-files` `<stack>/<uid>/<uuid>.<확장자>` · `message-files` `<uid>/<uuid>.<확장자>`, 25MB, 정해진 확장자만 (저장소 정책 · `files.ts` TYPES · `enqueue_storage_deletion` 정규식 같이). 원래 이름은 블록 속성, 내려받기는 `?download=이름`. 올리기는 사진이면 사진 블록, 아니면 파일 블록. 메시지 보내기는 파일 주소도 보낸 사람 폴더인지 확인.
 - 글 · 댓글 사진은 누르면 `Lightbox` (`src/components/image`) — 제자리에서 커지고 돌아감. 크게 볼 사진은 `img[data-zoomable]` (Image 확장 HTMLAttributes).
 - 블록 손잡이: 마우스는 `DragHandle`(올리면 보임), 손가락 기기(`pointer: coarse`)는 커서가 있는 블록 옆 `TouchGrip`. 에디터 왼쪽 여백은 손가락 기기에서 화면 여백만큼.
+- 손가락 기기 글쓰기 도구 `MobileToolbar` (글 · 홈 · 환영 메시지, 댓글 · 메시지는 없음): 에디터에 포커스가 있는 동안 키보드 바로 위 (`visualViewport` 로 DOM 에 바로). '+' = '/' 메뉴와 같은 블록 목록, 사진 · 갤러리 · 파일 · 서식 · 목록 · 되돌리기 · 키보드 내리기. 버튼은 누르는 순간 기본 동작을 막아 키보드가 내려가지 않게.
 
 ## 프로필
 - `/u/:handle` (`src/features/profile/ProfilePage.tsx` · `publicProfile.ts`): 사진 · 이름 · 아이디 · 가입한 때 · 글/댓글 수 · 운영하는 Stack · 쓴 글 / 댓글(내려가면 이어서). 보는 사람이 읽을 수 있는 글 · 댓글만.
@@ -95,7 +97,7 @@
 - @부르기: 인라인 블록 `mention` (attrs id · handle · label, `editor/mention.tsx`) — 화면에는 프로필 배지(지금 사진 · 이름, 화면에 나온 사람을 한 번에 불러옴). '@' 고르기는 `mention_candidates` (그 Stack 멤버 먼저). 글 · 홈 · 댓글에서 쓰고 메시지는 안 씀(`MESSAGE_NODES`). 글 · 댓글에 넣으면 트리거 `private.on_doc_tagged` 가 알림 `tagged` (새로 부른 사람만, 이미 그 댓글로 알림 받은 사람 제외).
 - 투표 블록 `poll` (`blocks/Poll.tsx`): 질문 · 선택지는 글 내용 attrs, 고른 것 `stack_poll_votes`(나만 보임) · 개수 `stack_poll_counts`('*' = 참여 인원, 실시간). 투표는 `vote_poll` 로만. 글쓰기 '/' 메뉴에만 (`POST_SLASH_ITEMS`), 글 화면이 `PollPostContext` 로 글 id · 투표 가능 여부를 줌. 노드 뷰 안에서는 글의 목록 · 문단 꾸밈이 붙지 않게 `ul/li/p` 대신 `div/span`.
 - 글 올리기 버튼 `PublishButton`(준비되면 포인트 색 · 올리는 중 · 올렸어요), 올리면 쓴 글이 위로 떠나가고 글 화면으로.
-- 갤러리 블록 `gallery` (`blocks/Gallery.tsx`, attrs `images: [{src,width,height}]`, 최대 20장): 글 · 홈 · 환영 메시지의 '/' 메뉴 (댓글 · 메시지는 없음). 보기에서는 칸 사진이 `data-zoomable` 이라 크게 보며 넘기기. 서버에서 사진을 찾는 곳(`post_thumb` · `save_stack_welcome`)은 갤러리 속 사진도 같이 — **사진을 담는 새 블록을 만들면 여기도**.
+- 갤러리 블록 `gallery` (`blocks/Gallery.tsx`, attrs `images: [{src,width,height}]`, 최대 20장): 글 · 홈 · 환영 메시지의 '/' 메뉴. **사진을 한 번에 2장 이상 올리면 어디서든(글 · 댓글 · 메시지) 자동으로 갤러리로 묶음** (`PostEditor` 의 `groupImages`). 보기에서는 칸 사진이 `data-zoomable` 이라 크게 보며 넘기기. 서버에서 사진을 찾는 곳(`post_thumb` · `save_stack_welcome` · `send_message` · `on_message_release_media`)은 갤러리 속 사진도 같이 — **사진을 담는 새 블록을 만들면 여기도**.
 
 ## 글 저장 · 운영 기록 · 댓글 반응 · 환영 메시지
 - 글 저장: `post_bookmarks`(나만) · `toggle_post_bookmark` · `/saved` (`src/features/bookmarks`, 카드는 피드의 `FeedCard`). 저장 버튼 `SaveButton` (글 머리 아이콘 · 좋아요 옆 알약).
@@ -142,6 +144,7 @@
 - 탐색 `/explore`: `explore_stacks` (인기 · 활발한 · 새로운, 삭제 예정 제외). 검색 안 할 때는 섹션(인기 Stack · 지금 인기 글 · 새로 생긴 Stack · 모든 Stack), Stack 이 적으면 위 섹션은 숨김. 카드 최근 글은 `useRecentTitles`. 멤버 수 · 글 수는 `private.stack_stats` (트리거가 맞춤). Stack 소개는 `stacks.description` (`update_stack_description`, 기본 정보 설정).
 - 피드 `/`: 가입한 Stack 의 글 (`src/features/feed`). 읽기 권한은 글 정책이 거름. 위: 가입한 Stack 로고 줄(새 글 점 — 마지막으로 본 때는 이 기기 localStorage, Stack 에 들어가면 `markStackSeen`) · 최신 / 이번 주 인기 탭. 카드에서 바로 좋아요(`toggleFeedLike`). 넓은 화면(xl) 오른쪽은 추천 Stack · 지금 인기 글, 로그인 전 · 가입한 Stack 이 없으면 본문에 안내 + 인기 글 + 추천 Stack. 탐색과 같이 쓰는 조각은 `src/features/explore/parts.tsx`.
 - 알림 `notifications`: 트리거로만 만듦 (`private.notify` — 스스로 · 동의 전 · 글을 못 읽는 사람 제외). 새 알림 종류를 늘리면 테이블 check(`notifications` · `notification_prefs`) · `set_push_kinds` · `push_job` 문구 · `notificationText` · `PUSH_KINDS` · 알림 화면 `FILTERS`/`KIND_BADGE` 를 같이.
+  사이트를 보고 있을 때 새 알림: 화면 위 배너 `InAppNotices` (`announce` — 화면이 보일 때만, 알림 화면 · 그 글 · 메시지 화면에 있으면 안 띄움, 5초 뒤 · 위로 밀기 · X 로 닫힘). 그때 기기 알림은 서비스 워커가 안 띄움 (아이폰 · 사파리는 구독이 끊길 수 있어 늘 띄움).
   글을 열면 그 글의 내 알림을 읽음(`mark_post_notifications_read`, 신고는 그대로). 사이드바 Stack 배지: `my_stack_badges` (새 글 = `stack_reads` 마지막으로 본 뒤 남의 글, 나를 부른 = 안 읽은 댓글 · 답글 · 언급). Stack 에 들어가고 나올 때 `mark_stack_read`, 피드 로고 줄 점도 같은 값.
   종류: 댓글 · 답글 · 언급 · 가입 신청/승인 · 신고 · 좋아요(`post_like`, 안 읽은 같은 글 것은 한 줄로 합침 · `extra` = 나머지 사람 수, 기기 알림은 처음 한 번) · 새 공지(`notice`, 공지가 되는 순간 멤버에게 한 번). 알림 화면은 날짜별 묶음 · 거르기 탭.
 - 기기 알림(백그라운드): **켜기 전에 반드시 동의 화면**(`PushConsent`, 버전 `PUSH_CONSENT_VERSION`). 구독은 `save_push_subscription` (브라우저 알림 서비스 주소만 허용), 로그아웃하면 끔.

@@ -368,7 +368,7 @@ const KIND_BADGE: Record<NotificationKind, { icon: ReactNode; className: string 
   friend_accepted: { icon: <Users className="size-2.5" />, className: 'bg-success text-bg' },
   message: { icon: <MessageSquare className="size-2.5" />, className: 'bg-accent text-on-accent' },
 };
-function KindBadge({ kind }: { kind: NotificationKind }) {
+export function KindBadge({ kind }: { kind: NotificationKind }) {
   const b = KIND_BADGE[kind];
   return <span className={cn('absolute -right-1 -bottom-1 grid size-[18px] place-items-center rounded-full ring-2 ring-bg', b.className)}>{b.icon}</span>;
 }

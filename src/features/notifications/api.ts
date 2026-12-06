@@ -5,6 +5,7 @@ import { avatarOf } from '@/features/stacks/members/api';
 import { stackLogoUrl } from '@/features/stacks/queries';
 import type { StackIcon } from '@/features/stacks/types';
 import { supabase } from '@/lib/supabase';
+import { useInAppNotices } from './inapp';
 
 export type NotificationKind = 'comment' | 'reply' | 'mention' | 'tagged' | 'join_request' | 'join_approved' | 'welcome' | 'report' | 'post_like' | 'notice' | 'friend_request' | 'friend_accepted' | 'message';
 
@@ -157,6 +158,29 @@ export function useUnreadCount() {
   });
 }
 
+/** 지금 주소 (앱 기준 경로) */
+const here = () => {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const p = window.location.pathname;
+  return base && p.startsWith(base) ? p.slice(base.length) || '/' : p;
+};
+
+/**
+ * 새 알림을 화면 위에 띄울지: 화면이 보일 때만, 그리고 이미 그걸 보고 있지 않을 때만
+ * (알림 화면 · 그 글 · 메시지 화면에 있으면 안 띄움)
+ */
+async function announce(id: string) {
+  if (document.visibilityState !== 'visible') return;
+  const { data } = await supabase.from('notifications').select(COLUMNS).eq('id', id).maybeSingle<Row>();
+  if (!data || data.read_at) return;
+  const n = toItem(data);
+  const path = here();
+  if (path === '/notifications') return;
+  if (n.kind === 'message' && path.startsWith('/messages')) return;
+  if (n.postId && n.stack && path === `/s/${n.stack.slug}/p/${n.postId}`) return;
+  useInAppNotices.getState().push(n);
+}
+
 /** 앱에서 한 번만: 새 알림 · 읽음 · 지움을 바로 */
 export function useNotificationsRealtime() {
   const uid = useUserId();
@@ -165,7 +189,9 @@ export function useNotificationsRealtime() {
     if (!uid) return;
     const channel = supabase
       .channel(`notifications:${uid}:${crypto.randomUUID().slice(0, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` }, () => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` }, (payload) => {
+        // 새 알림: 화면 위에 잠깐 띄움
+        if (payload.eventType === 'INSERT' && typeof (payload.new as { id?: unknown }).id === 'string') void announce((payload.new as { id: string }).id);
         void qc.invalidateQueries({ queryKey: notificationsKey });
         // 사이드바의 '나를 부른 수' 배지
         void qc.invalidateQueries({ queryKey: ['stacks', 'badges', uid] });
