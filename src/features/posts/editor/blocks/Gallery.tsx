@@ -111,7 +111,8 @@ function GalleryView({ node, editor, updateAttributes, deleteNode, selected }: N
     if (!pick.length) return;
     setPending((n) => n + pick.length);
     const uid = ctx.uid;
-    const got = await uploadImages(pick, (f) => uploadPostImage(ctx.stackId, uid, f), () => setPending((n) => n - 1));
+    const up = ctx.uploadImage ?? ((f: File) => uploadPostImage(ctx.stackId, uid, f));
+    const got = await uploadImages(pick, up, () => setPending((n) => n - 1));
     if (got.length && !editor.isDestroyed) updateAttributes({ images: [...latest.current, ...got].slice(0, GALLERY_MAX) });
   };
 
@@ -121,7 +122,7 @@ function GalleryView({ node, editor, updateAttributes, deleteNode, selected }: N
   const one = images[0];
 
   return (
-    <NodeViewWrapper className="my-3" contentEditable={false}>
+    <NodeViewWrapper className="gallery-block my-3" contentEditable={false}>
       <div className={cn('rounded-xl transition-shadow', selected && editing && 'ring-2 ring-accent ring-offset-2 ring-offset-bg')}>
         <div className="gallery-grid grid gap-1 overflow-hidden rounded-xl" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
           <AnimatePresence initial={false} mode="popLayout">
@@ -146,7 +147,7 @@ function GalleryView({ node, editor, updateAttributes, deleteNode, selected }: N
                   decoding="async"
                   draggable={false}
                   {...(editing ? {} : { 'data-zoomable': '' })}
-                  className={single ? 'object-contain' : 'object-cover'}
+                  className={cn('gallery-img', single ? 'object-contain' : 'object-cover')}
                 />
                 {editing && (
                   <div className="absolute inset-x-1.5 top-1.5 flex items-center justify-between gap-1">

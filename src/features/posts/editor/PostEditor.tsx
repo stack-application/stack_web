@@ -17,7 +17,9 @@ import { BlockHandle } from './BlockHandle';
 import { BlockContext, useBlockCtx } from './blocks/context';
 import { bgColor, COLOR_NAME, isBgColor, isTextColor, PALETTE, textColor } from './colors';
 import { baseExtensions, COMMENT_MARKS, COMMENT_NODES, commentExtensions, MESSAGE_NODES, dropAutoTrailing, isSafeHref, sanitizeDoc } from './extensions';
-import { COMMENT_SLASH_ITEMS, MESSAGE_SLASH_ITEMS, SlashCommand, slashFile, slashGallery, slashImage, SlashMenu, type SlashItem } from './slash';
+import { COMMENT_SLASH_ITEMS, MESSAGE_SLASH_ITEMS, SLASH_ITEMS, SlashCommand, slashFile, slashGallery, slashImage, SlashMenu, type SlashItem } from './slash';
+import { MobileToolbar } from './MobileToolbar';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { GALLERY_MAX, uploadImages } from './blocks/Gallery';
 import { TableMenu } from './TableMenu';
 import { MentionMenu, MentionSuggest } from './mention';
@@ -84,8 +86,9 @@ export function PostEditor({
   const galleryRef = useRef<HTMLInputElement>(null);
   // 블록(배너 사진 올리기 등)이 쓰는 정보. 홈처럼 위에서 주소(slug)를 주면 그대로
   const parent = useBlockCtx();
-  const ctx = { stackId, uid, slug: parent?.slug ?? '' };
+  const ctx = { stackId, uid, slug: parent?.slug ?? '', uploadImage };
   const [uploading, setUploading] = useState(0);
+  const coarse = useMediaQuery('(pointer: coarse)');
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
 
@@ -120,7 +123,10 @@ export function PostEditor({
       }
     };
     await Promise.all(Array.from({ length: Math.min(3, files.length) }, worker));
-    const blocks = results.filter((b): b is JSONContent => !!b);
+    const blocks = groupImages(
+      editor,
+      results.filter((b): b is JSONContent => !!b),
+    );
     if (blocks.length && !editor.isDestroyed) insertBlocks(editor, blocks, at);
     return true;
   };
@@ -243,6 +249,8 @@ export function PostEditor({
         {!comment && <TableMenu editor={editor} />}
         <EditorContent editor={editor} />
         <SlashMenu editor={editor} />
+        {/* 손가락 기기: 키보드 위 글쓰기 도구 ('/' 를 치기 어려워서 — 블록 넣기 · 사진 · 서식) */}
+        {!comment && coarse && <MobileToolbar editor={editor} items={slashItems ?? SLASH_ITEMS} files={allowFiles} />}
         {allowMentions && <MentionMenu editor={editor} />}
 
         <input
@@ -305,6 +313,24 @@ export function PostEditor({
 }
 
 const BUBBLE_OPTIONS = { placement: 'top', offset: 8 } as const;
+/**
+ * 한 번에 올린 사진이 2장 이상이면 갤러리 하나로 묶음 (20장씩, 첫 사진 자리에). 파일은 그대로.
+ * 갤러리를 못 쓰는 에디터면 그대로 사진 블록들
+ */
+function groupImages(editor: Editor, blocks: JSONContent[]): JSONContent[] {
+  const images = blocks.filter((b) => b.type === 'image');
+  if (images.length < 2 || !editor.schema.nodes.gallery) return blocks;
+  const galleries: JSONContent[] = [];
+  for (let i = 0; i < images.length; i += GALLERY_MAX)
+    galleries.push({
+      type: 'gallery',
+      attrs: { images: images.slice(i, i + GALLERY_MAX).map((b) => ({ src: b.attrs!.src, width: b.attrs!.width ?? null, height: b.attrs!.height ?? null })) },
+    });
+  const first = blocks.indexOf(images[0]!);
+  const rest = blocks.filter((b) => b.type !== 'image');
+  return [...rest.slice(0, first), ...galleries, ...rest.slice(first)];
+}
+
 /**
  * 올린 사진 · 파일 블록들을 커서 자리(또는 at)에 넣고, 커서를 바로 아래 줄로.
  * 블록이 통째로 골라진 채로 넣거나 남겨 두면 다음에 넣는 것이 그 블록을 덮어써서 하나만 남음.

@@ -15,7 +15,7 @@ import { isAlign, isBgColor, isTextColor } from './colors';
 import { isSafeHref } from './safe';
 import { HANDLE_RE, Mention, UUID_RE } from './mention';
 import { cleanPollAttrs } from './blocks/Poll';
-import { cleanGalleryImages } from './blocks/Gallery';
+import { cleanGalleryImages, Gallery } from './blocks/Gallery';
 
 export { isSafeHref };
 
@@ -31,7 +31,7 @@ const linkOptions = (editable: boolean) => ({
 const imageExt = () => Image.configure({ inline: false, allowBase64: false, HTMLAttributes: { loading: 'lazy', decoding: 'async', 'data-zoomable': '' } });
 
 /** 댓글에서 쓰는 것만 (블록 · 글자 모양). 보기 전에 이 밖의 것은 뺌 */
-export const COMMENT_NODES = new Set(['doc', 'paragraph', 'text', 'hardBreak', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'codeBlock', 'image', 'mention']);
+export const COMMENT_NODES = new Set(['doc', 'paragraph', 'text', 'hardBreak', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'codeBlock', 'image', 'gallery', 'mention']);
 /** 메시지: 댓글 틀 + 파일 (댓글에는 파일 없음), @부르기는 없음 (1:1 대화라서) */
 export const MESSAGE_NODES = new Set([...[...COMMENT_NODES].filter((n) => n !== 'mention'), 'file']);
 export const COMMENT_MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'link']);
@@ -49,6 +49,8 @@ export function commentExtensions({ editable, placeholder = '' }: { editable: bo
       trailingNode: editable ? {} : false,
     }),
     imageExt(),
+    // 사진 여러 장을 한 번에 올리면 갤러리로 묶임
+    Gallery,
     FileBlock,
     Mention,
     ...(editable ? [Placeholder.configure({ placeholder, showOnlyWhenEditable: true, includeChildren: false })] : []),

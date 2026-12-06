@@ -370,14 +370,19 @@
     border-radius: 0;
     object-fit: cover;
   }
-  /* 갤러리 칸 사진: 글 사진 규칙 대신 칸을 꽉 채움 (맞추는 방식은 칸마다 object-cover/contain) */
-  .post-content .gallery-grid img {
+  /* 갤러리 칸 사진: 글 · 댓글 · 메시지 사진 규칙 대신 칸을 꽉 채움 (맞추는 방식은 칸마다 object-cover/contain) */
+  .post-content .gallery-grid img.gallery-img {
     display: block;
     width: 100%;
     height: 100%;
     max-width: none;
+    max-height: none;
     margin: 0;
     border-radius: 0;
+  }
+  /* 댓글 속 갤러리는 너무 크지 않게 */
+  .post-content.comment-content .gallery-grid {
+    max-width: 420px;
   }
   .post-content .mention-chip-name {
     overflow: hidden;
@@ -751,6 +756,13 @@
   .message-content .post-content img {
     max-height: 280px;
     border-radius: 10px;
+  }
+  /* 말풍선 속 갤러리: 정해진 폭의 바둑판 (말풍선이 내용 폭이라 안 정하면 좁아짐), 칸 사진은 칸에 맞춤 */
+  .message-content .gallery-block {
+    margin: 0.25em 0;
+  }
+  .message-content .gallery-grid {
+    width: min(280px, 64vw);
   }
   /* 파일 상자: 말풍선 색을 따라감 (내 말풍선 · 상대 말풍선 모두) */
   .message-content .file-card {

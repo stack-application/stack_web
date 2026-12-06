@@ -6,6 +6,8 @@ export interface BlockCtx {
   slug: string;
   /** 사진을 올릴 사람 (쓰는 중일 때) */
   uid: string | null;
+  /** 이 에디터의 사진 올리기 (메시지처럼 저장소가 다른 곳 — 없으면 이 Stack 의 글 사진) */
+  uploadImage?: (file: File) => Promise<{ src: string; width: number; height: number }>;
 }
 export const BlockContext = createContext<BlockCtx | null>(null);
 export const useBlockCtx = () => useContext(BlockContext);
