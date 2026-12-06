@@ -56,7 +56,7 @@ export function SidebarFooter({ compact = false }: { compact?: boolean }) {
   return (
     <div
       className={compact ? 'flex w-full shrink-0 justify-center border-t border-border py-2' : 'flex shrink-0 items-center gap-1 border-t border-border px-3 py-3'}
-      style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+      style={{ paddingBottom: compact ? 'max(0.5rem, env(safe-area-inset-bottom))' : 'max(0.75rem, env(safe-area-inset-bottom))' }}
     >
       {compact ? (
         <Tooltip label={profile ? profile.displayName : '내 메뉴'}>
