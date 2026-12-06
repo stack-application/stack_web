@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { LoadMore } from '@/components/ui/LoadMore';
 import { Swap } from '@/components/ui/Swap';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NameTag } from '@/features/looks/NameTag';
 import { profileHref } from '@/features/profile/publicProfile';
 import { avatarOf } from '@/features/stacks/members/api';
 import { formatPostDate } from '@/features/widgets/posts/postsConfig';
@@ -17,7 +18,7 @@ import { supabase } from '@/lib/supabase';
  * 운영 기록 (Stack 설정 > 운영 기록): 운영진이 한 일 — 누가 · 언제 · 무엇을.
  * 기록은 서버 트리거가 남김 (stack_audit_log). 1년 지나면 지워짐
  */
-type Person = { name: string; handle: string; avatarUrl: string | null } | null;
+type Person = { id: string; name: string; handle: string; avatarUrl: string | null } | null;
 interface Entry {
   id: number;
   action: string;
@@ -26,8 +27,8 @@ interface Entry {
   actor: Person;
   target: Person;
 }
-type PRow = { display_name: string; handle: string; avatar_url: string | null; avatar_path: string | null } | null;
-const person = (p: PRow): Person => (p ? { name: p.display_name, handle: p.handle, avatarUrl: avatarOf(p) } : null);
+type PRow = { id: string; display_name: string; handle: string; avatar_url: string | null; avatar_path: string | null } | null;
+const person = (p: PRow): Person => (p ? { id: p.id, name: p.display_name, handle: p.handle, avatarUrl: avatarOf(p) } : null);
 
 type Filter = 'all' | 'member' | 'post' | 'comment' | 'stack';
 const FILTERS: { id: Filter; label: string; icon: LucideIcon; prefix: string[] }[] = [
@@ -48,7 +49,7 @@ function useAuditLog(stackId: string, filter: Filter) {
     queryFn: async ({ pageParam, signal }) => {
       let q = supabase
         .from('stack_audit_log')
-        .select('id, action, detail, created_at, actor:profiles!actor_id(display_name, handle, avatar_url, avatar_path), target:profiles!target_user(display_name, handle, avatar_url, avatar_path)')
+        .select('id, action, detail, created_at, actor:profiles!actor_id(id, display_name, handle, avatar_url, avatar_path), target:profiles!target_user(id, display_name, handle, avatar_url, avatar_path)')
         .eq('stack_id', stackId);
       const prefixes = FILTERS.find((f) => f.id === filter)!.prefix;
       if (prefixes.length) q = q.or(prefixes.map((p) => `action.like.${p}*`).join(','));
@@ -206,8 +207,8 @@ function sentence(e: Entry, slug: string): ReactNode {
 function Name({ p, fallback }: { p: Person; fallback: string }) {
   if (!p) return <span className="font-medium text-text-muted">{fallback}</span>;
   return (
-    <Link to={profileHref(p.handle)} className="font-medium text-text hover:underline">
-      {p.name}
+    <Link to={profileHref(p.handle)} className="inline-flex max-w-full font-medium text-text hover:underline">
+      <NameTag userId={p.id} name={p.name} />
     </Link>
   );
 }
@@ -283,7 +284,7 @@ export function AuditLogPanel({ stackId, slug }: { stackId: string; slug: string
                         <p className={cn('px-4 pt-3 pb-1 text-[11.5px] font-medium text-text-subtle', i > 0 && 'mt-1 border-t border-border')}>{day}</p>
                       )}
                       <div className="flex items-start gap-3 px-4 py-2.5">
-                        <UserAvatar name={e.actor?.name ?? '?'} url={e.actor?.avatarUrl ?? null} className="mt-0.5 size-7 text-[11px]" />
+                        <UserAvatar userId={e.actor?.id} name={e.actor?.name ?? '?'} url={e.actor?.avatarUrl ?? null} className="mt-0.5 size-7 text-[11px]" />
                         <p className="min-w-0 flex-1 text-[13.5px] leading-relaxed break-words text-text-muted">
                           <Name p={e.actor} fallback="(탈퇴한 사용자)" />
                           님이 {sentence(e, slug)}
