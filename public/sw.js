@@ -184,6 +184,8 @@ self.addEventListener('push', (event) => {
       ? { endpoint: data.read.endpoint, id: data.read.id, token: data.read.token }
       : null;
   const appIcon = new URL('icon-192.png', scope()).href;
+  // 상태 표시줄 · 알림 귀퉁이의 작은 아이콘: 안드로이드는 투명 바탕의 흰 모양만 쓰므로 로고 모양 그대로 (색이 있는 앱 아이콘이면 네모로 보임)
+  const badgeIcon = new URL('badge-96.png', scope()).href;
   event.waitUntil(
     (async () => {
       // 사이트를 지금 보고 있으면(창이 앞에 있고 보임) 화면 위 알림으로 대신 → 기기 알림은 안 띄움.
@@ -198,7 +200,7 @@ self.addEventListener('push', (event) => {
         body,
         // 보낸 사람 사진(원형) · Stack 로고(둥근 사각형). 못 만들면 원래 그림 → Stack 아이콘
         icon: (await shapedIcon(data.avatar)) ?? safeHttps(data.icon) ?? appIcon,
-        badge: appIcon,
+        badge: badgeIcon,
         tag,
         // 같은 글의 알림을 바꿔 끼울 때도 다시 알려 줌
         renotify: !!tag,
