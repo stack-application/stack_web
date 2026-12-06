@@ -844,7 +844,7 @@
 }
 
 /* ── 상점 꾸미기: 사진 둘레 스티커 장식 (src/features/looks/decos.tsx) · 닉네임 효과 ──────────────
-   장식 크기 · 자리는 사진 칸 기준 % → 사진 크기를 따라감. 사진이 아주 작으면(21px 이하 — 목록 속 작은 아이콘) 장식을 숨김.
+   장식 크기 · 자리는 사진 칸 기준 % → 사진 크기를 따라감. 사진이 아주 작으면(17px 이하 — 16px 아이콘) 장식을 숨김.
    스티커 그림 색은 그림 전용 (테마와 따로 — 모든 테마에서 같은 스티커). 그림자 · 빛 번짐 없음 */
 @property --look-angle {
   syntax: '<angle>';
@@ -997,7 +997,7 @@
     animation: deco-orbit 12s linear infinite;
     will-change: transform;
   }
-  @container (max-width: 21px) {
+  @container (max-width: 17px) {
     .deco-layer {
       display: none;
     }
