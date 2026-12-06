@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { Bell, Bookmark, ChevronsRight, Clock3, Compass, MessageCircle, Newspaper, Plus, Search, ShieldCheck } from 'lucide-react';
+import { Bell, Bookmark, ChevronsRight, Clock3, Compass, MessageCircle, Newspaper, PanelLeft, Plus, Search, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/features/auth/session';
 import { useContext, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
@@ -56,6 +56,48 @@ export function SlimSidebar({ canExpand }: { canExpand: boolean }) {
                 <StackLogo className="h-[22px] w-auto" />
               </Link>
             </Tooltip>
+          </div>
+
+          {/* 넓게 보기(데스크톱) · 전체 메뉴(태블릿): 로고 바로 아래 (넓은 사이드바의 '얇게 보기' 와 같은 자리쯤 — 아래 끝에 있으면 못 찾음) */}
+          <div className="flex shrink-0 flex-col items-center">
+            {canExpand ? (
+              <Tooltip label="사이드바 넓게 보기">
+                <button
+                  type="button"
+                  aria-label="사이드바 넓게 보기"
+                  onClick={() => setSlim(false)}
+                  className="grid size-10 place-items-center rounded-lg text-text-subtle transition-colors hover:bg-surface-2 hover:text-text"
+                >
+                  <PanelLeft className="size-[18px]" />
+                </button>
+              </Tooltip>
+            ) : (
+              <Tooltip label="전체 메뉴">
+                <button
+                  type="button"
+                  data-flyout-trigger
+                  aria-label="전체 메뉴 보기"
+                  aria-expanded={peekOpen}
+                  onPointerDown={(e) => (lastPointer.current = e.pointerType)}
+                  onClick={() => {
+                    // 마우스: 올리는 순간 이미 열리므로 클릭은 항상 '열기'. 터치/키보드: 열기·닫기 전환
+                    if (lastPointer.current === 'mouse' || !peekOpen) usePeek.getState().show();
+                    else usePeek.getState().hide();
+                    lastPointer.current = '';
+                  }}
+                  onPointerEnter={(e) => e.pointerType === 'mouse' && usePeek.getState().show()}
+                  onPointerLeave={(e) => e.pointerType === 'mouse' && usePeek.getState().hideSoon()}
+                  className={cn(
+                    'grid size-10 place-items-center rounded-lg transition-colors hover:bg-surface-2 hover:text-text',
+                    peekOpen ? 'bg-surface-2 text-text' : 'text-text-subtle',
+                  )}
+                >
+                  <motion.span animate={{ rotate: peekOpen ? 180 : 0 }} transition={spring.snappy} className="grid">
+                    <ChevronsRight className="size-[18px]" />
+                  </motion.span>
+                </button>
+              </Tooltip>
+            )}
           </div>
 
           <motion.div className="no-scrollbar flex w-full min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto pt-1 pb-3">
@@ -176,46 +218,6 @@ export function SlimSidebar({ canExpand }: { canExpand: boolean }) {
             </PanelSwap>
           </motion.div>
 
-          {/* 태블릿: 옆에 전체 사이드바를 띄워 보기 (마우스면 올리기만 해도) */}
-          {!canExpand && (
-            <Tooltip label="전체 메뉴">
-              <button
-                type="button"
-                data-flyout-trigger
-                aria-label="전체 메뉴 보기"
-                aria-expanded={peekOpen}
-                onPointerDown={(e) => (lastPointer.current = e.pointerType)}
-                onClick={() => {
-                  // 마우스: 올리는 순간 이미 열리므로 클릭은 항상 '열기'. 터치/키보드: 열기·닫기 전환
-                  if (lastPointer.current === 'mouse' || !peekOpen) usePeek.getState().show();
-                  else usePeek.getState().hide();
-                  lastPointer.current = '';
-                }}
-                onPointerEnter={(e) => e.pointerType === 'mouse' && usePeek.getState().show()}
-                onPointerLeave={(e) => e.pointerType === 'mouse' && usePeek.getState().hideSoon()}
-                className={cn(
-                  'mb-1 grid size-8 place-items-center rounded-lg transition-colors hover:bg-surface-2 hover:text-text',
-                  peekOpen ? 'bg-surface-2 text-text' : 'text-text-subtle',
-                )}
-              >
-                <motion.span animate={{ rotate: peekOpen ? 180 : 0 }} transition={spring.snappy} className="grid">
-                  <ChevronsRight className="size-4" />
-                </motion.span>
-              </button>
-            </Tooltip>
-          )}
-          {canExpand && (
-            <Tooltip label="사이드바 넓게 보기">
-              <button
-                type="button"
-                aria-label="사이드바 넓게 보기"
-                onClick={() => setSlim(false)}
-                className="mb-1 grid size-8 place-items-center rounded-lg text-text-subtle transition-colors hover:bg-surface-2 hover:text-text"
-              >
-                <ChevronsRight className="size-4" />
-              </button>
-            </Tooltip>
-          )}
           <motion.div className="w-full">
             <SidebarFooter compact />
           </motion.div>
