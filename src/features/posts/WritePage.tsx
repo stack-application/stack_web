@@ -25,6 +25,7 @@ import { EMPTY_DOC, summarize } from './editor/extensions';
 import { PostEditor } from './editor/PostEditor';
 import { POST_SLASH_ITEMS } from './editor/slash';
 import { PageNotice } from './PageNotice';
+import { useStackTitle } from '@/hooks/usePageTitle';
 
 /**
  * 글쓰기 (/s/:slug/write?board= · 고치기 /s/:slug/write/:postId).
@@ -33,6 +34,7 @@ import { PageNotice } from './PageNotice';
 export function WritePage() {
   const { stackSlug, postId } = useParams();
   const { data: stack, isPending } = useStack(stackSlug);
+  useStackTitle(stack?.name, postId ? '글 고치기' : '글쓰기');
   if (isPending) return null;
   if (!stack || stack.deletionScheduledFor) return <NotFoundPage />;
   // 새 글 ↔ 고치기 · 다른 글 사이에서는 처음부터

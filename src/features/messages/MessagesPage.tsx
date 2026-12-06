@@ -29,6 +29,7 @@ import { formatPostDate } from '@/features/widgets/posts/postsConfig';
 import { useIsDesktop } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import {
   clearConversation,
   markConversationRead,
@@ -50,6 +51,7 @@ import {
  * 대화창은 본문 칸 높이에 꽉 맞춤 (메시지는 안쪽에서 스크롤, 입력 칸은 늘 아래)
  */
 export function MessagesPage() {
+  usePageTitle('메시지');
   const { handle } = useParams();
   const uid = useUserId();
   const ready = useAuth((s) => s.ready);
@@ -274,6 +276,7 @@ function Thread({ handle, showBack }: { handle: string; showBack: boolean }) {
   const navigate = useNavigate();
   const me = useUserId()!;
   const peer = usePeer(handle);
+  usePageTitle(peer.data?.person.name, '메시지');
   const [convId, setConvId] = useState<string | null>(null);
   const id = convId ?? peer.data?.conversationId ?? null;
   const msgs = useMessages(id);

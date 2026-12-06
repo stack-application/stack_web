@@ -4,10 +4,12 @@ import { Link } from 'react-router';
 import { LegalContent } from '@/legal/LegalContent';
 import { PRIVACY, TERMS } from '@/legal/documents';
 import { spring } from '@/lib/motion';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 /** /terms, /privacy — 로그인 없이 누구나 볼 수 있는 단독 페이지 */
 export function LegalPage({ kind }: { kind: 'terms' | 'privacy' }) {
   const doc = kind === 'terms' ? TERMS : PRIVACY;
+  usePageTitle(doc.title);
   return (
     <div className="min-h-dvh bg-bg text-text">
       <header className="sticky top-0 z-10 border-b border-border bg-bg/85 backdrop-blur-md" style={{ paddingTop: 'env(safe-area-inset-top)' }}>

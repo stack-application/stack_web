@@ -10,6 +10,7 @@ import { safeNext, signInWithGoogle } from '@/features/auth/api';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { useSession } from '@/features/auth/session';
 import { spring } from '@/lib/motion';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 const rise = (delay: number) => ({
   initial: { opacity: 0, y: 10, filter: 'blur(4px)' },
@@ -18,6 +19,7 @@ const rise = (delay: number) => ({
 });
 
 export function LoginPage() {
+  usePageTitle('로그인');
   const session = useSession();
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));

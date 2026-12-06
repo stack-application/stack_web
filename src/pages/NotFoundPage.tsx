@@ -1,8 +1,10 @@
 import { motion } from 'motion/react';
 import { Link } from 'react-router';
 import { spring } from '@/lib/motion';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 export function NotFoundPage() {
+  usePageTitle('페이지를 찾을 수 없어요');
   return (
     <div className="grid flex-1 place-items-center px-6 py-20 text-center">
       <motion.div initial={{ opacity: 0, y: 10, filter: 'blur(4px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }} transition={spring.gentle}>

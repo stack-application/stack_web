@@ -14,6 +14,7 @@ import { suspendUser, useIsSiteAdmin, useSuspensions } from '@/features/reports/
 import { ReportsPanel } from '@/features/reports/ReportsPanel';
 import { spring } from '@/lib/motion';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { useDocumentTitle } from '@/hooks/usePageTitle';
 
 type Tab = 'reports' | 'suspensions';
 
@@ -21,6 +22,8 @@ type Tab = 'reports' | 'suspensions';
 export function AdminPage() {
   const ready = useAuth((s) => s.ready);
   const admin = useIsSiteAdmin();
+  // 운영자가 아니면 없는 화면처럼 (제목도)
+  useDocumentTitle(admin.data ? '운영 - Stack' : null);
   const [tab, setTab] = useState<Tab>('reports');
   if (!ready || admin.isPending) return null;
   if (!admin.data) return <NotFoundPage />;

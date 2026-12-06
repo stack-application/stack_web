@@ -24,6 +24,7 @@ import { cn } from '@/lib/cn';
 import { SaveButton } from '@/features/bookmarks/SaveButton';
 import { spring } from '@/lib/motion';
 import { toggleFeedLike, useFeed, useFeedRealtime, type FeedItem, type FeedSort } from './api';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 /**
  * 피드 (/): 가입한 Stack 들의 글을 한곳에
@@ -33,6 +34,7 @@ import { toggleFeedLike, useFeed, useFeedRealtime, type FeedItem, type FeedSort 
  * - 로그인 전 · 가입한 Stack 이 없으면: 안내와 함께 인기 글 · 추천 Stack 을 바로
  */
 export function FeedPage() {
+  usePageTitle('피드');
   const uid = useUserId();
   const ready = useAuth((s) => s.ready);
   const mine = useMyStacks();

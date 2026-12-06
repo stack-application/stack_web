@@ -38,6 +38,7 @@ import { ReportsPanel } from '@/features/reports/ReportsPanel';
 import { AuditLogPanel } from './AuditLog';
 import { WelcomeSettings } from './WelcomeSettings';
 import { Collapse } from '@/components/ui/Collapse';
+import { useStackTitle } from '@/hooks/usePageTitle';
 
 const stackUrl = (slug: string) => `${window.location.host}${import.meta.env.BASE_URL}s/${slug}`;
 
@@ -45,6 +46,7 @@ const stackUrl = (slug: string) => `${window.location.host}${import.meta.env.BAS
 export function StackSettingsPage() {
   const { stackSlug, section } = useParams();
   const { data: stack, isPending } = useStack(stackSlug);
+  useStackTitle(stack?.name, '설정');
   const status = useMyStatus(stack?.id);
   const uid = useUserId();
   // 로그인 안 했으면 권한 조회 없이 바로 안내
@@ -65,6 +67,7 @@ function SettingsBody({ stack, status, sections, current }: { stack: StackSummar
   const role = status.role;
   const can = (p: Permission) => status.permissions.includes(p);
   const serverClasses = useClasses(stack.id);
+  useStackTitle(stack.name, current.label, '설정');
   const serverBoards = useBoards(stack.id);
   const qc = useQueryClient();
   const navigate = useNavigate();

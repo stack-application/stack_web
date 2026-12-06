@@ -19,6 +19,7 @@ import { cn } from '@/lib/cn';
 import { LogoColorSwatches } from '../LogoColorSwatches';
 import { checkStackSlug, createStack, isValidSlug, STACK_COLORS, suggestSlug, type SlugStatus } from '../api';
 import type { StackIcon } from '../types';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 const NAME_MAX = 40;
 const STEPS = ['이름', '주소', '로고', '확인'] as const;
@@ -39,6 +40,7 @@ type Logo = { blob: Blob; type: 'image/webp' | 'image/jpeg'; url: string };
  * Stack 만들기: 이름 → 주소 → 로고 → 확인. 오른쪽에서 실시간 미리보기.
  */
 export function CreateStackPage() {
+  usePageTitle('Stack 만들기');
   const signedIn = useAuth((s) => !!s.session);
   const ready = useAuth((s) => s.ready);
   if (!ready) return null;

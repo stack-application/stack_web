@@ -21,11 +21,13 @@ import { useMyStacks } from '@/features/stacks/queries';
 import { NotificationSettingsDialog } from './NotificationSettings';
 import { useIsSiteAdmin } from '@/features/reports/api';
 import { pushSupport, usePushDevices } from './push';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 const HIDE_PROMPT = 'stack:push-prompt-hidden';
 
 /** 알림 (/notifications) */
 export function NotificationsPage() {
+  usePageTitle('알림');
   const uid = useUserId();
   const ready = useAuth((s) => s.ready);
   const qc = useQueryClient();

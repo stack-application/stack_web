@@ -7,9 +7,11 @@ import { useAuth, useUserId } from '@/features/auth/session';
 import { FeedCard } from '@/features/feed/FeedPage';
 import { spring } from '@/lib/motion';
 import { useSavedPosts } from './api';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 /** 저장한 글 (/saved): 최근에 저장한 것부터, 카드의 저장 버튼으로 바로 빼기 */
 export function SavedPage() {
+  usePageTitle('저장한 글');
   const uid = useUserId();
   const ready = useAuth((s) => s.ready);
   const list = useSavedPosts();

@@ -42,6 +42,7 @@
 - Stack 첫 화면은 **정해진 배치** (편집 모드 없음): 본문은 글 목록 하나 (상자 없이, 내려가면 이어서). 부품 구성 · 연결은 `src/features/stacks/home/parts.ts`.
 - Stack 만들기(`/new`) 같은 집중 화면: 사이드바 · 바텀 내비를 숨기고 얇은 헤더만 (AppShell 의 focus).
 - 사이드바 Stack 목록은 내 Stack(owner) / 함께 운영하는 Stack(admin) / 가입한 Stack(member) 으로 나눈다. 검색은 팝업(`SearchPalette`, Ctrl+K).
+- 브라우저 탭 제목: 화면마다 `usePageTitle('알림')` → '알림 - Stack', Stack 안은 `useStackTitle(stack.name, '자유게시판')` → '자유게시판 · Stack 이름 - Stack' (`src/hooks/usePageTitle.ts`, 안쪽 · 새로 들어온 화면이 이김). **새 화면을 만들면 제목도 같이.**
 
 ## 로그인 · 계정
 - Google 로그인만. 가입 트리거가 이메일/전화 가입을 DB 에서 거부한다.

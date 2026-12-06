@@ -16,6 +16,7 @@ import { spring } from '@/lib/motion';
 import { respondFriend, useFriends, type Friend, type FriendState } from './api';
 import { AskDialog, type ConfirmAsk } from '@/components/ui/ConfirmDialog';
 import { askCancelRequest, askRejectRequest, askRemoveFriend } from './confirms';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 type Tab = FriendState;
 const TABS: { id: Tab; label: string; empty: string }[] = [
@@ -26,6 +27,7 @@ const TABS: { id: Tab; label: string; empty: string }[] = [
 
 /** 친구 (/friends): 친구 · 받은 요청 · 보낸 요청 */
 export function FriendsPage() {
+  usePageTitle('친구');
   const uid = useUserId();
   const ready = useAuth((s) => s.ready);
   const all = useFriends();

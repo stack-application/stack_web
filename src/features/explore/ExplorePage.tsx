@@ -8,6 +8,7 @@ import { useMyStacks } from '@/features/stacks/queries';
 import { spring } from '@/lib/motion';
 import { useExplore, usePopularPosts, useRecentTitles, type ExploreSort } from './api';
 import { Appear, PopularPosts, Section, StackCard, StackRow } from './parts';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 const SORTS = [
   { value: 'popular' as ExploreSort, label: '인기순', icon: <Flame className="size-4" /> },
@@ -23,6 +24,7 @@ const SORTS = [
  *   Stack 이 적을 때는 같은 Stack 이 여러 번 나오지 않게 위 섹션을 숨김
  */
 export function ExplorePage() {
+  usePageTitle('Stack 탐색');
   const [text, setText] = useState('');
   const query = useDebounced(text.trim(), 250);
   const mine = new Set((useMyStacks().data ?? []).map((s) => s.id));

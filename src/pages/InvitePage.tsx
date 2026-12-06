@@ -12,6 +12,7 @@ import { useUserId } from '@/features/auth/session';
 import { getInvite, joinStack, refreshMembers, useMyStatus } from '@/features/stacks/members/api';
 import { stackLogoUrl } from '@/features/stacks/queries';
 import { spring } from '@/lib/motion';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 const REASON: Record<string, string> = {
   revoked: '취소된 초대 링크예요.',
@@ -33,6 +34,7 @@ export function InvitePage() {
   const [busy, setBusy] = useState(false);
 
   const inv = invite.data;
+  usePageTitle(inv ? `${inv.name} 초대` : '초대');
   const state = invite.isPending
     ? 'loading'
     : !inv

@@ -14,6 +14,9 @@ import { PostsWidget } from '@/features/widgets/posts/PostsWidget';
 import { useRecordVisit } from '@/features/widgets/profile/profileConfig';
 import { spring } from '@/lib/motion';
 import { NotFoundPage } from './NotFoundPage';
+import { useStackTitle } from '@/hooks/usePageTitle';
+import { useBoards } from '@/features/stacks/boards/api';
+import { specialOf } from '@/features/widgets/boards/boardsConfig';
 
 // 홈은 글 에디터를 쓰므로 필요할 때 불러옴 (첫 접속을 가볍게)
 const loadHome = () => import('@/features/home/HomeView');
@@ -30,6 +33,7 @@ export function StackPage() {
   const { stackSlug } = useParams();
   const { data: stack, isPending } = useStack(stackSlug);
   const role = useMyRole(stackSlug);
+  useStackTitle(stack?.name);
   // 들어오면 오늘 방문 기록 (내 정보의 방문 횟수)
   useRecordVisit(stack && !stack.deletionScheduledFor ? stack.id : undefined);
 
@@ -52,6 +56,11 @@ function Home({ stack }: { stack: StackSummary }) {
   const parts = useStackParts(stack);
   const picked = useSignals((s) => s.board[parts.nav.id]);
   const home = useHomeEntry(stack.id);
+  // 탭 제목: 고른 게시판 · 기본 항목 (처음 항목(홈 · 없으면 전체 글)은 Stack 이름만)
+  const boards = useBoards(stack.id).data?.boards;
+  const first = home.show ? 'home' : 'all';
+  const pickedLabel = !picked || picked === first ? null : (specialOf(picked)?.label ?? boards?.find((b) => b.id === picked)?.name);
+  useStackTitle(stack.name, pickedLabel);
   // 들어와서 봤다고 기록 (사이드바 새 글 배지 · 피드 로고 줄의 점이 꺼짐. 나올 때도 한 번 더)
   useMarkStackRead(stack.id);
   // 홈이 보이는 Stack 이면 미리 받아 둠 (홈을 누르는 순간 바로 뜨게)

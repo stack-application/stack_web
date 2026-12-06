@@ -19,6 +19,7 @@ import { ProfileActions } from './ProfileActions';
 import { StackCard } from '@/features/explore/parts';
 import { useRecentTitles } from '@/features/explore/api';
 import { useMyStacks } from '@/features/stacks/queries';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 /**
  * 프로필 (/u/:handle): 사진 · 이름 · 아이디 · 가입한 때 · 숫자 · 운영하는 Stack · 쓴 글 / 댓글 (내려가면 이어서).
@@ -28,6 +29,7 @@ export function ProfilePage() {
   const { handle } = useParams();
   const profile = usePublicProfile(handle);
   const p = profile.data;
+  usePageTitle(p ? `${p.displayName} (@${p.handle})` : '프로필');
   const me = useUserId();
   const counts = useProfileSummary(p?.id).data;
   const stacks = useProfileStacks(p?.id).data ?? [];

@@ -1,8 +1,10 @@
 import { motion } from 'motion/react';
 import { isRouteErrorResponse, useRouteError } from 'react-router';
 import { spring } from '@/lib/motion';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 export function ErrorPage() {
+  usePageTitle('오류');
   const error = useRouteError();
   // 내부 오류 내용은 콘솔에만 남기고 화면에는 노출하지 않는다
   if (import.meta.env.DEV) console.error(error);

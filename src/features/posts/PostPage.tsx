@@ -32,6 +32,7 @@ import { SaveButton } from '@/features/bookmarks/SaveButton';
 import { findPrefix, PrefixChip } from '@/features/stacks/boards/PrefixChip';
 import { CommentsSection } from '@/features/comments/CommentsSection';
 import { profileHref } from '@/features/profile/publicProfile';
+import { useStackTitle } from '@/hooks/usePageTitle';
 
 const two = (n: number) => String(n).padStart(2, '0');
 const fullDate = (iso: string) => {
@@ -53,6 +54,7 @@ export function PostPage() {
     if (uid && openedId) void markPostNotificationsRead(qc, uid, openedId);
   }, [uid, openedId, qc]);
   usePostsRealtime(stack?.id);
+  useStackTitle(stack?.name, post.data?.title);
 
   if (isPending) return null;
   if (!stack || stack.deletionScheduledFor) return <NotFoundPage />;

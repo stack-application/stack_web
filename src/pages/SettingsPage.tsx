@@ -23,8 +23,10 @@ import { cn } from '@/lib/cn';
 import { Collapse } from '@/components/ui/Collapse';
 import { isIosBrowser, promptInstall, useInstall } from '@/features/pwa/install';
 import { Download, Share } from 'lucide-react';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 export function SettingsPage() {
+  usePageTitle('설정');
   return (
     <div className="mx-auto w-full max-w-3xl px-5 pt-6 pb-10 lg:px-10 lg:pt-8 lg:pb-12">
       <h1 className="text-2xl font-semibold tracking-tight">설정</h1>

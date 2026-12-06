@@ -11,6 +11,7 @@ import { useMe } from '@/features/auth/useMe';
 import { useIntro, type LogoBox } from '@/layout/intro';
 import { spring } from '@/lib/motion';
 import { useSidebar } from '@/stores/ui';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 /**
  * 앱에 들어갔을 때 로고 아이콘이 놓일 자리 (기본 사이드바 / 얇은 사이드바 / 휴대폰 상단 바).
@@ -40,6 +41,7 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
  * 성공하면 "환영해요" → 아이콘이 앱의 로고 자리로 날아가 겹치고 → 앱이 나타난다.
  */
 export function AuthCallbackPage() {
+  usePageTitle('로그인');
   const navigate = useNavigate();
   const session = useAuth((s) => s.session);
   const ready = useAuth((s) => s.ready);
