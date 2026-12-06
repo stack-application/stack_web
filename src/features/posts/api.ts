@@ -420,7 +420,7 @@ export async function uploadPostImage(stackId: string, uid: string, file: File):
 export function useWritableBoards(stackId: string | undefined) {
   const uid = useUserId();
   const { data } = useBoards(stackId);
-  const ids = data?.boards.map((b) => b.id) ?? [];
+  const ids = data?.boards.filter((b) => b.kind === 'posts').map((b) => b.id) ?? [];
   return useQuery({
     queryKey: ['writable-boards', stackId, uid, ids.join(',')],
     enabled: !!stackId && !!uid && !!data,
@@ -432,7 +432,8 @@ export function useWritableBoards(stackId: string | undefined) {
           return !error && !!can;
         }),
       );
-      return data!.boards.filter((_, i) => ok[i]);
+      const posts = data!.boards.filter((b) => b.kind === 'posts');
+      return posts.filter((_, i) => ok[i]);
     },
   });
 }

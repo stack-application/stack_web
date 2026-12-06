@@ -11,6 +11,8 @@ import { useSignals, WidgetListContext } from '@/features/widgets/links';
 import { useHomeEntry } from '@/features/home/api';
 import { WelcomeCard } from '@/features/stacks/WelcomeCard';
 import { PostsWidget } from '@/features/widgets/posts/PostsWidget';
+import { ChatRoom } from '@/features/chat/ChatRoom';
+import { cn } from '@/lib/cn';
 import { useRecordVisit } from '@/features/widgets/profile/profileConfig';
 import { spring } from '@/lib/motion';
 import { NotFoundPage } from './NotFoundPage';
@@ -70,16 +72,21 @@ function Home({ stack }: { stack: StackSummary }) {
   // 주소에서 고를 항목(홈 · 게시판)을 정하기 전에는 비워 둠 (다른 목록이 잠깐 보였다 바뀌지 않게)
   if (picked === undefined) return null;
   const showHome = picked === 'home' && home.show;
+  // 채팅방을 고르면 글 목록 대신 대화 (본문 높이에 꽉 맞춤, 입력 칸은 늘 아래)
+  const chat = boards?.find((b) => b.id === picked && b.kind === 'chat');
+  const view = chat ? `chat:${chat.id}` : showHome ? 'home' : 'posts';
 
   return (
     <WidgetListContext.Provider value={parts.list}>
-      <div className="mx-auto flex w-full max-w-[960px] flex-1 flex-col px-4 pb-16 sm:px-6 lg:px-8">
+      <div className={cn('mx-auto flex w-full max-w-[960px] flex-1 flex-col px-4 sm:px-6 lg:px-8', !chat && 'pb-16')}>
         {/* 새 멤버: 운영진이 쓴 환영 메시지 (확인하면 사라짐) */}
         <WelcomeCard stack={stack} />
         {/* 홈(꾸민 첫 화면) 또는 글 목록(상자 없이, 내려가면 이어서) */}
         <Rise i={0} className="grid min-h-[min(560px,64dvh)] flex-1 grid-cols-[minmax(0,1fr)] pt-4 lg:pt-6">
-          <Swap id={showHome ? 'home' : 'posts'} className="flex flex-col" fill>
-            {showHome ? (
+          <Swap id={view} className="flex flex-col" fill>
+            {chat ? (
+              <ChatRoom stack={stack} board={chat} />
+            ) : showHome ? (
               <Suspense fallback={null}>
                 <HomeView stack={stack} />
               </Suspense>

@@ -105,11 +105,18 @@
 - 글 저장: `post_bookmarks`(나만) · `toggle_post_bookmark` · `/saved` (`src/features/bookmarks`, 카드는 피드의 `FeedCard`). 저장 버튼 `SaveButton` (글 머리 아이콘 · 좋아요 옆 알약).
 - 투표 마감 시간: poll attrs `endsAt` (ISO) — 지나면 `vote_poll` 이 막고 화면은 `useDeadline` 으로 저절로 '마감됨'.
 - 운영 기록 `stack_audit_log`: **함수가 아니라 표 트리거가 남김** (`private.audit` · `audit_*`). 새 운영 기능(표)을 만들면 트리거도 같이. 본인 일 · 로그인 없는 일 · Stack 을 만드는 순간의 기본 설정은 안 남김. 내보내기 · 거절은 커밋 때(deferred) 판단. 보기는 운영 권한이 하나라도 있으면(`can_view_stack_audit`), 1년 뒤 지움. 화면 문장은 `settings/AuditLog.tsx` 의 `sentence` (새 action 을 넣으면 여기도).
-- 댓글 반응: `stack_comment_reactions`(나만) + `stack_comments.reaction_counts`(트리거) · `toggle_comment_reaction` (메시지와 같은 6개).
+- 댓글 반응: `stack_comment_reactions`(나만) + `stack_comments.reaction_counts`(트리거) · `toggle_comment_reaction` (모든 이모지 — 아래 반응 참고).
 - 환영 메시지: `stack_welcomes` · `save_stack_welcome`(manage_info, 블록 에디터 내용 · 사진은 그 Stack 저장소만) · `dismiss_stack_welcome`. 새 멤버에게 알림 `welcome`(보낸 사람 없음 = Stack) + 첫 화면 `WelcomeCard`(가입 14일 · 닫으면 끝). 사진 정리 함수가 `stack_welcomes` 도 찾음.
 
+## Stack 채팅방
+- 게시판의 한 종류 `stack_boards.kind = 'chat'` (만든 뒤 못 바꿈): 그룹 · 순서 · 사이드바 · 읽기/쓰기 권한(멤버 · 특정 클래스 · 관리자만)을 게시판과 같이 씀. 설정 > 게시판의 '새 채팅방'. 채팅방은 '누구나 읽기' 없음 (check · `save_stack_boards`). 읽기 권한 'managers' 는 게시판에도.
+- 메시지 `stack_chat_messages` (읽을 수 있는 사람만 · 실시간) · `send_stack_chat` (사진 · 파일은 그 Stack 저장소의 내 폴더) · `delete_stack_chat` (쓴 사람 · manage_boards, 지운 자리는 남김). 운영진이 남의 것을 지우면 운영 기록 `chat.delete`. 사진 정리 함수가 채팅도 찾음. 글은 채팅방에 못 올림 (트리거 · `useWritableBoards`).
+- 화면 `src/features/chat` (`ChatRoom` — 사이드바에서 채팅방을 고르면 Stack 첫 화면 본문이 대화로). 입력 칸 · 내용 보기는 메시지와 같은 `messages/Composer.tsx`. 메시지 오른쪽 '⋯'(늘 보임): 고치기(`edit_stack_chat`, 내 것) · 답장 · 텍스트 복사 · 지우기.
+- 이름은 일반 색 + 옆에 배지 (소유자 · 운영진 · 클래스 높은 것 2개): `stack_chat_people` (그 Stack 멤버에게만 역할 · 클래스 id). 작성 중: 비공개 방송 채널 `chat-typing:<채팅방 id>` (`useChatTyping`, 읽을 수 있는 사람만 듣고 쓸 수 있는 사람만 보냄 — `realtime.messages` 정책).
+
 ## 메시지 반응 · 답장 · 입력 중
-- 반응: `messages.reactions` (이모지 → 누른 사람, 정해진 6개 `REACTIONS`) · `toggle_message_reaction`. 실시간은 메시지 UPDATE.
+- 반응: `messages.reactions` (이모지 → 누른 사람) · `toggle_message_reaction`. 실시간은 메시지 UPDATE. **반응은 모든 이모지** (서버 `private.is_reaction_emoji` — 이모지 문자만, 한 메시지 · 댓글에 20가지까지). 고르기는 `ReactionPicker` (자주 쓰는 6개 + '모든 이모지' = `EmojiFinder`).
+- 고치기 · 지우기 (내 메시지만): `edit_message` · `delete_message` (`edited_at` · `deleted_at`, 지운 것은 자리만 남고 내용 · 반응 비움). 빠지거나 지운 메시지 사진 · 파일은 `private.release_message_media` 로 정리 목록에. 입력 칸 `Composer` 의 `editing` 으로 그 내용을 칸에 넣고 고침.
 - 답장: `messages.reply_to` · `send_message(..., p_reply_to)`. 말풍선을 누르면 반응 · 답장 · (상대 것) 신고.
 - 입력 중: 비공개 방송 채널 `typing:<대화 id>` (`useTyping`), `realtime.messages` 정책 + `can_use_typing_topic` (두 사람 · 차단 없을 때만).
 

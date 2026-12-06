@@ -34,7 +34,7 @@ const FILTERS: { id: Filter; label: string; icon: LucideIcon; prefix: string[] }
   { id: 'all', label: '전체', icon: History, prefix: [] },
   { id: 'member', label: '멤버', icon: Users, prefix: ['member.', 'join.'] },
   { id: 'post', label: '글', icon: FileText, prefix: ['post.'] },
-  { id: 'comment', label: '댓글', icon: MessageSquare, prefix: ['comment.'] },
+  { id: 'comment', label: '댓글 · 채팅', icon: MessageSquare, prefix: ['comment.', 'chat.'] },
   { id: 'stack', label: '설정', icon: Settings2, prefix: ['stack.', 'class.', 'board.', 'home.', 'invite.', 'welcome.'] },
 ];
 const PAGE = 40;
@@ -176,6 +176,12 @@ function sentence(e: Entry, slug: string): ReactNode {
       return (
         <>
           {who}님의 댓글 {post(d.excerpt)}을(를) 지웠어요
+        </>
+      );
+    case 'chat.delete':
+      return (
+        <>
+          {who}님의 채팅 메시지 {q(d.excerpt || '사진')}을(를) {q(d.board)} 에서 지웠어요
         </>
       );
     case 'home.update':

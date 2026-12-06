@@ -1,5 +1,5 @@
 import { animate, AnimatePresence, motion, Reorder, useDragControls, useMotionValue, type MotionValue } from 'motion/react';
-import { ChevronDown, FolderPlus, GripVertical, Lock, Plus, Trash2, Users } from 'lucide-react';
+import { ChevronDown, FolderPlus, GripVertical, Lock, MessagesSquare, Plus, Trash2, Users } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { AutoHeight } from '@/components/ui/AutoHeight';
@@ -18,6 +18,7 @@ import { Collapse } from '@/components/ui/Collapse';
 const norm = (b: Board) =>
   JSON.stringify([
     b.id,
+    b.kind,
     b.groupId,
     b.slug,
     b.name.trim(),
@@ -66,8 +67,8 @@ export function useBoardsDraft(stackId: string, server: { groups: BoardGroup[]; 
           ? '말머리 이름을 입력해 주세요'
           : null;
 
-  const nextSlug = () => {
-    for (let n = boards.length + 1; ; n++) if (!slugs.includes(`board-${n}`)) return `board-${n}`;
+  const nextSlug = (base: string) => {
+    for (let n = boards.length + 1; ; n++) if (!slugs.includes(`${base}-${n}`)) return `${base}-${n}`;
   };
 
   return {
@@ -87,17 +88,20 @@ export function useBoardsDraft(stackId: string, server: { groups: BoardGroup[]; 
       setBoards((b) => b.map((x) => (x.groupId === id ? { ...x, groupId: null } : x)));
     },
     setGroupOrder: setGroups,
-    addBoard: (groupId: string | null) => {
+    /** 새 게시판 · 채팅방 (채팅방은 Stack 사람들끼리 — 처음엔 멤버) */
+    addBoard: (groupId: string | null, kind: Board['kind'] = 'posts') => {
       const id = crypto.randomUUID();
+      const chat = kind === 'chat';
       const board: Board = {
         id,
+        kind,
         groupId,
-        slug: nextSlug(),
-        name: '새 게시판',
+        slug: nextSlug(chat ? 'chat' : 'board'),
+        name: chat ? '새 채팅방' : '새 게시판',
         description: null,
-        icon: 'list',
+        icon: chat ? 'messages-square' : 'list',
         layout: 'list',
-        readAccess: 'everyone',
+        readAccess: chat ? 'members' : 'everyone',
         writeAccess: 'members',
         readClasses: [],
         writeClasses: [],
@@ -253,6 +257,14 @@ export function BoardsSettings({ stackSlug, draft, classes, disabled }: { stackS
           </Button>
           <Button variant="secondary" icon={<Plus className="size-4" />} onClick={() => setOpen(draft.addBoard(null))} disabled={draft.boards.length >= 100}>
             새 게시판
+          </Button>
+          <Button
+            variant="secondary"
+            icon={<MessagesSquare className="size-4" />}
+            onClick={() => setOpen(draft.addBoard(null, 'chat'))}
+            disabled={draft.boards.length >= 100}
+          >
+            새 채팅방
           </Button>
         </div>
 
@@ -516,10 +528,16 @@ function RowHeader({
       </span>
       <button type="button" tabIndex={onToggle ? undefined : -1} className="flex min-w-0 flex-1 items-center gap-2 text-left">
         <span className="truncate text-[14px] font-medium">{b.name || '이름 없음'}</span>
+        {b.kind === 'chat' && (
+          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent">
+            <MessagesSquare className="size-2.5" />
+            채팅방
+          </span>
+        )}
         {b.readAccess !== 'everyone' && (
           <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-muted">
             {b.readAccess === 'members' ? <Users className="size-2.5" /> : <Lock className="size-2.5" />}
-            {b.readAccess === 'members' ? '멤버만' : '클래스만'}
+            {b.readAccess === 'members' ? '멤버만' : b.readAccess === 'managers' ? '관리자만' : '클래스만'}
           </span>
         )}
       </button>
@@ -552,46 +570,56 @@ function RowHeader({
 
 function BoardEditor({ b, draft, classes }: { b: Board; draft: BoardsDraft; classes: DraftClass[]; stackSlug: string }) {
   const set = (patch: Partial<Board>) => draft.updateBoard(b.id, patch);
+  const chat = b.kind === 'chat';
   return (
     <div className="flex flex-col gap-4 border-t border-border px-4 py-4">
       <Field label="이름" value={<span className="text-[11px] font-normal text-text-subtle">{[...b.name].length}/30</span>}>
-        <TextField label="게시판 이름" value={b.name} maxLength={30} onChange={(name) => set({ name: name.replace(/[\u0000-\u001f\u007f]/g, '') })} />
+        <TextField
+          label={chat ? '채팅방 이름' : '게시판 이름'}
+          value={b.name}
+          maxLength={30}
+          onChange={(name) => set({ name: name.replace(/[\u0000-\u001f\u007f]/g, '') })}
+        />
       </Field>
       <Field label="설명 (선택)">
         <TextField
-          label="게시판 설명"
+          label={chat ? '채팅방 설명' : '게시판 설명'}
           value={b.description ?? ''}
           maxLength={200}
-          placeholder="이 게시판이 어떤 곳인지 한 줄로"
+          placeholder={chat ? '이 채팅방에서 어떤 이야기를 나누는지 한 줄로' : '이 게시판이 어떤 곳인지 한 줄로'}
           onChange={(v) => set({ description: v.replace(/[\u0000-\u001f\u007f]/g, '') })}
         />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="아이콘">
-          <IconPicker value={b.icon} onChange={(icon) => set({ icon })} label="게시판 아이콘" />
+          <IconPicker value={b.icon} onChange={(icon) => set({ icon })} label={chat ? '채팅방 아이콘' : '게시판 아이콘'} />
         </Field>
-        <Field label="보기 형태">
-          <Chips
-            label="보기 형태"
-            cols={3}
-            value={b.layout}
-            onChange={(layout) => set({ layout })}
-            options={[
-              { id: 'list', label: '목록' },
-              { id: 'gallery', label: '갤러리' },
-              { id: 'feed', label: '피드' },
-            ]}
-          />
-        </Field>
+        {!chat && (
+          <Field label="보기 형태">
+            <Chips
+              label="보기 형태"
+              cols={3}
+              value={b.layout}
+              onChange={(layout) => set({ layout })}
+              options={[
+                { id: 'list', label: '목록' },
+                { id: 'gallery', label: '갤러리' },
+                { id: 'feed', label: '피드' },
+              ]}
+            />
+          </Field>
+        )}
       </div>
       <AccessField
         label="읽기"
         value={b.readAccess}
         onChange={(readAccess) => set({ readAccess })}
+        // 채팅방은 Stack 사람들끼리 (누구나 없음)
         options={[
-          { id: 'everyone', label: '누구나' },
+          ...(chat ? [] : [{ id: 'everyone' as const, label: '누구나' }]),
           { id: 'members', label: '멤버' },
           { id: 'classes', label: '특정 클래스' },
+          { id: 'managers', label: '관리자만' },
         ]}
         classes={classes}
         selected={b.readClasses}
@@ -610,9 +638,11 @@ function BoardEditor({ b, draft, classes }: { b: Board; draft: BoardsDraft; clas
         selected={b.writeClasses}
         onClasses={(writeClasses) => set({ writeClasses })}
       />
-      <PrefixesField b={b} set={set} />
+      {!chat && <PrefixesField b={b} set={set} />}
       <p className="text-[11px] leading-relaxed text-text-subtle">
-        소유자 · 운영진은 언제나 읽고 쓸 수 있어요. "관리자만" 은 게시판 관리 권한이 있는 사람이에요. 읽을 수 없는 사람에게는 게시판이 목록에도 보이지 않아요.
+        소유자 · 운영진은 언제나 읽고 쓸 수 있어요. "관리자만" 은 게시판 관리 권한이 있는 사람이에요. 읽을 수 없는 사람에게는 {chat ? '채팅방' : '게시판'}이
+        목록에도 보이지 않아요.
+        {chat && ' 쓰기 권한이 없으면 대화를 볼 수만 있어요.'}
       </p>
     </div>
   );

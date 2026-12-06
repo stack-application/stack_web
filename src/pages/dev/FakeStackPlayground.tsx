@@ -126,6 +126,7 @@ export function FakeStackPlayground() {
       qc.setQueryDefaults(['board-can-write'], { staleTime: Infinity });
       const board = (id: string, groupId: string | null, slug: string, name: string, icon: string, extra = {}) => ({
         id,
+        kind: 'posts',
         groupId,
         slug,
         name,
@@ -153,6 +154,7 @@ export function FakeStackPlayground() {
         board('b3', 'g2', 'gallery', '사진첩', 'image', { layout: 'gallery' }),
         board('b4', 'g2', 'staff', '스태프 방', 'coffee', { readAccess: 'classes', readClasses: ['c1'], writeAccess: 'classes', writeClasses: ['c1'] }),
         board('b5', null, 'hello', '가입 인사', 'hand', { description: '새로 오신 분들 인사 나눠요', layout: 'feed' }),
+        board('b6', 'g2', 'chat', '수다방', 'messages-square', { kind: 'chat', readAccess: 'members', description: '멤버끼리 편하게 이야기해요' }),
       ];
       qc.setQueryData(['stack-boards', fake.id, uid], {
         groups: [
@@ -164,6 +166,48 @@ export function FakeStackPlayground() {
       // 글쓰기 화면: 쓸 수 있는 게시판 (가짜라 저장 · 올리기는 실패)
       qc.setQueryData(['writable-boards', fake.id, uid, boards.map((b) => b.id).join(',')], boards);
       qc.setQueryData(['board-can-write', 'b2', uid], true);
+      // 채팅방 (b6): 가짜 대화
+      qc.setQueryData(['board-can-write', 'b6', uid], true);
+      qc.setQueryDefaults(['stack-chat'], { staleTime: Infinity });
+      const who = (id: string, name: string) => ({ id, name, handle: id, avatarUrl: null });
+      const chat = (id: string, a: ReturnType<typeof who>, body: string, mins: number, extra = {}) => ({
+        id,
+        boardId: 'b6',
+        author: a,
+        body,
+        content: null,
+        replyTo: null,
+        createdAt: new Date(Date.now() - mins * 60e3).toISOString(),
+        deleted: false,
+        ...extra,
+      });
+      const meP = who(uid, '마카롱');
+      const ddal = who('u-ddal', '딸기');
+      const choco = who('u-choco', '초코');
+      qc.setQueryData(['stack-chat', 'b6'], {
+        pages: [
+          [
+            chat('m7', meP, '좋아요! 그럼 토요일에 봐요', 2, { replyTo: 'm5' }),
+            chat('m6', choco, '저도 갈래요 🙌', 4),
+            chat('m5', ddal, '이번 주말에 디저트 카페 같이 가실 분?', 6),
+            chat('m4', ddal, '', 9, { deleted: true }),
+            chat('m3', choco, '오늘 구운 마카롱 진짜 잘 나왔어요', 70),
+            chat('m2', choco, '꼬끄가 하나도 안 갈라졌어요', 69),
+            chat('m1', meP, '안녕하세요 다들!', 60 * 26),
+          ],
+        ],
+        pageParams: [null],
+      });
+      // 이름 옆 배지 (역할 · 클래스)
+      qc.setQueryDefaults(['stack-chat-people'], { staleTime: Infinity });
+      qc.setQueryData(
+        ['stack-chat-people', fake.id, [uid, 'u-ddal', 'u-choco'].sort().join(',')],
+        new Map([
+          [uid, { role: 'owner', classes: [] }],
+          ['u-ddal', { role: 'admin', classes: ['c1'] }],
+          ['u-choco', { role: 'member', classes: ['c2', 'c3'] }],
+        ]),
+      );
       useAuth.setState({ session: { user: { id: uid } } as Session, ready: true });
       // 알림 · 신고 · 운영자 (화면 확인용)
       const ago = (m: number) => new Date(Date.now() - m * 60e3).toISOString();

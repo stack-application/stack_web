@@ -8,7 +8,9 @@ import { friendly } from '../members/api';
 export type BoardIcon = string;
 
 export type BoardLayout = 'list' | 'gallery' | 'feed';
-export type ReadAccess = 'everyone' | 'members' | 'classes';
+export type ReadAccess = 'everyone' | 'members' | 'classes' | 'managers';
+/** 글 게시판 · 채팅방 (만든 뒤 못 바꿈) */
+export type BoardKind = 'posts' | 'chat';
 export type WriteAccess = 'members' | 'classes' | 'managers';
 
 export interface BoardGroup {
@@ -28,6 +30,7 @@ export interface Prefix {
 
 export interface Board {
   id: string;
+  kind: BoardKind;
   groupId: string | null;
   slug: string;
   name: string;
@@ -50,6 +53,7 @@ export const boardsKey = (stackId: string, uid: string | null) => ['stack-boards
 
 type BoardRow = {
   id: string;
+  kind: BoardKind;
   group_id: string | null;
   slug: string;
   name: string;
@@ -70,7 +74,7 @@ async function fetchBoards(stackId: string) {
     supabase.from('stack_board_groups').select('id, name').eq('stack_id', stackId).order('position').returns<BoardGroup[]>(),
     supabase
       .from('stack_boards')
-      .select('id, group_id, slug, name, description, icon, layout, read_access, write_access, read_classes, write_classes, prefixes, prefix_required')
+      .select('id, kind, group_id, slug, name, description, icon, layout, read_access, write_access, read_classes, write_classes, prefixes, prefix_required')
       .eq('stack_id', stackId)
       .order('position')
       .returns<BoardRow[]>(),
@@ -80,6 +84,7 @@ async function fetchBoards(stackId: string) {
     groups: g.data,
     boards: b.data.map((r): Board => ({
       id: r.id,
+      kind: r.kind ?? 'posts',
       groupId: r.group_id,
       slug: r.slug,
       name: r.name,
@@ -148,6 +153,7 @@ export async function saveBoards(stackId: string, groups: BoardGroup[], boards: 
     p_groups: groups.map((g) => ({ id: g.id, name: g.name.trim() })),
     p_boards: boards.map((b) => ({
       id: b.id,
+      kind: b.kind,
       group_id: b.groupId,
       slug: b.slug.trim().toLowerCase(),
       name: b.name.trim(),
