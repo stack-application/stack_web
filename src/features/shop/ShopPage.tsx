@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, ChevronDown, Crown, Flame, History, RotateCcw, Sparkles, Tag, type LucideIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Award, Check, ChevronDown, Crown, Flame, History, PencilLine, Sparkles, Tag, type LucideIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { Button } from '@/components/ui/Button';
 import { Collapse } from '@/components/ui/Collapse';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { Dialog } from '@/components/ui/Dialog';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Spinner } from '@/components/ui/Spinner';
@@ -26,7 +26,10 @@ import {
   buyItem,
   equipItem,
   REASON_LABEL,
+  setBadgeHidden,
   setTitleText,
+  useMyBadges,
+  type MyBadge,
   useLedger,
   useMyItems,
   useShopItems,
@@ -36,19 +39,29 @@ import {
   type ShopItem,
 } from './api';
 import { PurchaseCelebration } from './Celebration';
+import { SaveBar } from '@/features/stacks/settings/SaveBar';
+import { BADGE_INFO, BADGE_LOOK } from '@/features/looks/catalog';
+import { refreshLooks } from '@/features/looks/looks';
+import { Switch } from '@/features/widgets/inspector/fields';
+import { useQueryClient } from '@tanstack/react-query';
 import { TIER_LOOK, tierOf } from './tiers';
 
-type Tab = ItemKind | 'history';
+type Tab = ItemKind | 'badges' | 'history';
 const TABS: { value: Tab; label: string; icon: LucideIcon }[] = [
   { value: 'frame', label: '테두리', icon: Crown },
   { value: 'effect', label: '닉네임 효과', icon: Sparkles },
   { value: 'title', label: '칭호', icon: Tag },
+  { value: 'badges', label: '배지', icon: Award },
   { value: 'history', label: '내역', icon: History },
 ];
 const KIND_NAME: Record<ItemKind, string> = { frame: '테두리', effect: '닉네임 효과', title: '칭호' };
 const won = (n: number) => n.toLocaleString('ko-KR');
 
-/** 상점 (/shop): 포인트로 테두리 · 닉네임 효과 · 칭호를 사고 착용. 물건을 누르면 위 무대에 입혀 봄 */
+/**
+ * 상점 (/shop): 포인트로 테두리 · 닉네임 효과 · 칭호를 사고 고름.
+ * - 가진 물건: 누르면 '선택됨' → 위 무대에 미리 보이고, 아래 저장 막대에서 저장해야 착용 (배지 보이기도 같은 막대)
+ * - 안 가진 물건: 누르면 미리보기 창 (내 모습에 입혀 보고 그 자리에서 사기)
+ */
 export function ShopPage() {
   usePageTitle('상점');
   const uid = useUserId();
@@ -57,46 +70,77 @@ export function ShopPage() {
   const items = useShopItems();
   const mine = useMyItems().data;
   const looks = useLooks(me?.id);
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const refresh = useShopRefresh();
   const [tab, setTab] = useState<Tab>('frame');
-  const [trying, setTrying] = useState<Partial<Record<ItemKind, string | null>>>({});
-  const [buying, setBuying] = useState<ShopItem | null>(null);
+  // 고른 것 (저장 전): 종류마다 물건 id · null = 벗기
+  const [draft, setDraft] = useState<Partial<Record<ItemKind, string | null>>>({});
+  const [previewing, setPreviewing] = useState<ShopItem | null>(null);
+  const [titling, setTitling] = useState<{ item: ShopItem; mode: 'buy' | 'text'; select?: boolean } | null>(null);
   const [won_, setWon] = useState<ShopItem | null>(null);
   const [howOpen, setHowOpen] = useState(false);
-  const refresh = useShopRefresh();
-  // 칭호: 고를 때(사기 · 착용 · 글자 바꾸기) 창에서 글자를 정함
-  const [titling, setTitling] = useState<{ item: ShopItem; mode: 'buy' | 'equip' | 'edit' } | null>(null);
-  const navigate = useNavigate();
+  const [saving, setSaving] = useState(false);
   const savedTitle = mine?.titleText ?? '';
   const all = items.data ?? [];
   const balance = wallet?.balance ?? 0;
 
-  const pick = (kind: ItemKind) => (kind in trying ? trying[kind] : (mine?.equipped[kind] ?? null)) ?? null;
+  // 배지 보이기 (저장 전): id → 숨김
+  const myBadges = useMyBadges().data ?? [];
+  const [badgeDraft, setBadgeDraft] = useState<Record<string, boolean>>({});
+  const badgeChanged = myBadges.filter((b) => b.id in badgeDraft && badgeDraft[b.id] !== b.hidden);
+  const stageBadges = uid ? myBadges.filter((b) => !(badgeDraft[b.id] ?? b.hidden)).map((b) => b.id) : looks.badges;
+
+  const equipped = (kind: ItemKind) => mine?.equipped[kind] ?? null;
+  const pick = (kind: ItemKind) => (kind in draft ? (draft[kind] ?? null) : equipped(kind));
+  const changedKinds = (['frame', 'effect', 'title'] as ItemKind[]).filter((k) => k in draft && (draft[k] ?? null) !== equipped(k));
+  const dirty = changedKinds.length > 0 || badgeChanged.length > 0;
   const previewFrame = pick('frame');
   const previewEffect = pick('effect');
   const previewTitle = pick('title');
-  const tryingAny = Object.keys(trying).length > 0;
   const name = me?.displayName ?? '내 이름';
 
   const forget = (kind: ItemKind) =>
-    setTrying((t) => {
+    setDraft((t) => {
       const n = { ...t };
       delete n[kind];
       return n;
     });
 
-  const equip = async (it: ShopItem, on: boolean) => {
+  /** 가진 물건 고르기 · 다시 누르면 빼기 (칭호는 글자가 없으면 먼저 글자) */
+  const toggle = (it: ShopItem) => {
+    const on = pick(it.kind) !== it.id;
+    if (on && it.kind === 'title' && !savedTitle) return setTitling({ item: it, mode: 'text', select: true });
+    setDraft((d) => ({ ...d, [it.kind]: on ? it.id : null }));
+  };
+
+  const saveAll = async () => {
+    if (saving || !uid) return;
+    setSaving(true);
     try {
-      await equipItem(it.kind, on ? it.id : null);
-      await refresh();
-      forget(it.kind);
-      toast(on ? `‘${it.name}’ 착용했어요` : `‘${it.name}’ 벗었어요`, 'success');
+      for (const k of changedKinds) await equipItem(k, draft[k] ?? null);
+      for (const b of badgeChanged) await setBadgeHidden(b.id, badgeDraft[b.id]!);
+      await Promise.all([refresh(), qc.invalidateQueries({ queryKey: ['my-badges', uid] }), refreshLooks(qc, uid)]);
+      setDraft({});
+      setBadgeDraft({});
+      toast('저장했어요', 'success');
     } catch (e) {
       toast((e as Error).message, 'danger');
+    } finally {
+      setSaving(false);
     }
   };
 
+  const buy = async (it: ShopItem) => {
+    await buyItem(it.id);
+    await refresh();
+    forget(it.kind);
+    setPreviewing(null);
+    setWon(it);
+  };
+
   return (
-    <div className="mx-auto w-full max-w-4xl px-5 pt-6 pb-16 lg:px-10 lg:pt-8">
+    <div className="mx-auto w-full max-w-4xl px-5 pt-6 pb-28 lg:px-10 lg:pt-8">
       <div className="flex items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">상점</h1>
@@ -114,7 +158,7 @@ export function ShopPage() {
         )}
       </div>
 
-      {/* 무대: 지금 내 모습 (물건을 누르면 입혀 봄) */}
+      {/* 무대: 내 모습 (고른 것이 있으면 저장 전 모습) */}
       <section className="mt-6 overflow-hidden rounded-3xl border border-border bg-surface">
         <div className="relative flex flex-col items-center gap-4 px-6 pt-8 pb-6 sm:flex-row sm:items-center sm:gap-6 sm:px-8">
           <motion.div layout transition={spring.smooth} className="grid size-28 shrink-0 place-items-center">
@@ -122,16 +166,16 @@ export function ShopPage() {
           </motion.div>
           <div className="flex min-w-0 flex-1 flex-col items-center sm:items-start">
             <AnimatePresence initial={false}>
-              {tryingAny && (
+              {dirty && (
                 <motion.span
-                  key="trying"
+                  key="draft"
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 4 }}
                   transition={spring.snappy}
                   className="mb-1.5 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent"
                 >
-                  입혀 보는 중
+                  저장 전 미리 보기
                 </motion.span>
               )}
             </AnimatePresence>
@@ -139,7 +183,7 @@ export function ShopPage() {
               <Swap id={previewEffect ?? 'none'} inline className="min-w-0">
                 <span className={cn('block truncate', previewEffect && `name-fx ${EFFECT_CLASS[previewEffect]}`)}>{name}</span>
               </Swap>
-              <BadgeRow ids={looks.badges} />
+              <BadgeRow ids={stageBadges} />
             </div>
             <div className="mt-2 flex min-h-8 items-center gap-2 text-[20px]">
               <TitleChip design={previewTitle} text={previewTitle ? savedTitle || '나만의 칭호' : null} />
@@ -155,23 +199,6 @@ export function ShopPage() {
               )}
             </div>
           </div>
-          <AnimatePresence initial={false}>
-            {tryingAny && (
-              <motion.button
-                key="reset"
-                type="button"
-                onClick={() => setTrying({})}
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                transition={spring.snappy}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border-strong px-3.5 text-[13px] text-text-muted transition-colors hover:bg-surface-2 hover:text-text sm:absolute sm:top-5 sm:right-5"
-              >
-                <RotateCcw className="size-3.5" />
-                원래대로
-              </motion.button>
-            )}
-          </AnimatePresence>
         </div>
 
         {/* 아래 줄: 출석 · 모으는 법 */}
@@ -234,145 +261,150 @@ export function ShopPage() {
         label="상점 메뉴"
         value={tab}
         onChange={setTab}
-        segments={TABS.filter((t) => t.value !== 'history' || uid).map((t) => ({ value: t.value, label: t.label, icon: <t.icon className="size-4" /> }))}
+        segments={TABS.filter((t) => (t.value !== 'history' && t.value !== 'badges') || uid).map((t) => ({
+          value: t.value,
+          label: t.label,
+          icon: <t.icon className="size-4" />,
+        }))}
       />
 
       <div className="mt-4">
         <Swap id={tab}>
           {tab === 'history' ? (
             <Ledger names={new Map(all.map((i) => [i.id, i.name]))} />
+          ) : tab === 'badges' ? (
+            <BadgesPanel badges={myBadges} draft={badgeDraft} onChange={(id, hidden) => setBadgeDraft((d) => ({ ...d, [id]: hidden }))} />
           ) : items.isPending ? (
             <div className="grid place-items-center py-16">
               <Spinner className="size-6 text-text-subtle" />
             </div>
           ) : (
-            <>
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                {all
-                  .filter((i) => i.kind === tab)
-                  .map((it, i) => {
-                    const owned = !!mine?.owned.has(it.id);
-                    const worn = mine?.equipped[it.kind] === it.id;
-                    const tried = pick(it.kind) === it.id;
-                    const short = balance < it.price;
-                    const tier = TIER_LOOK[tierOf(it.price)];
-                    return (
-                      <motion.li
-                        key={it.id}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        whileHover={{ y: -3 }}
-                        transition={{ ...spring.smooth, delay: Math.min(i, 8) * 0.03 }}
-                        className={cn(
-                          'relative flex flex-col overflow-hidden rounded-2xl border bg-surface transition-[border-color,box-shadow] duration-200',
-                          tried ? 'border-accent shadow-[0_0_0_1px_var(--c-accent)]' : tier.ring,
-                        )}
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {all
+                .filter((i) => i.kind === tab)
+                .map((it, i) => {
+                  const owned = !!mine?.owned.has(it.id);
+                  const worn = equipped(it.kind) === it.id;
+                  const picked = owned && pick(it.kind) === it.id;
+                  const tier = TIER_LOOK[tierOf(it.price)];
+                  const state = !uid ? 'guest' : !owned ? 'buy' : picked ? (worn ? 'worn' : 'picked') : 'owned';
+                  return (
+                    <motion.li
+                      key={it.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      whileHover={{ y: -3 }}
+                      transition={{ ...spring.smooth, delay: Math.min(i, 8) * 0.03 }}
+                      className={cn(
+                        'relative flex flex-col overflow-hidden rounded-2xl border bg-surface transition-[border-color,box-shadow] duration-200',
+                        picked ? 'border-accent shadow-[0_0_0_1px_var(--c-accent)]' : tier.ring,
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => (!uid ? navigate('/login') : owned ? toggle(it) : setPreviewing(it))}
+                        aria-pressed={owned ? picked : undefined}
+                        aria-label={owned ? `${it.name} ${picked ? '빼기' : '고르기'}` : `${it.name} 미리 보기`}
+                        className={cn('relative grid h-32 place-items-center px-3 text-center', tier.stage)}
                       >
-                        <button
-                          type="button"
-                          onClick={() => setTrying((t) => ({ ...t, [it.kind]: tried && it.kind in t ? (mine?.equipped[it.kind] ?? null) : it.id }))}
-                          aria-pressed={tried}
-                          aria-label={`${it.name} 입혀 보기`}
-                          className={cn('relative grid h-32 place-items-center px-3 text-center', tier.stage)}
-                        >
-                          <span className={cn('absolute top-2 left-2 rounded-full px-1.5 py-px text-[10px] font-bold', tier.chip)}>{tier.label}</span>
-                          {(ANIMATED_FRAMES.has(it.id) || ANIMATED_TITLES.has(it.id)) && (
-                            <span className="absolute top-2 right-2 rounded-full bg-surface px-1.5 py-px text-[10px] font-medium text-text-muted">움직임</span>
+                        <span className={cn('absolute top-2 left-2 rounded-full px-1.5 py-px text-[10px] font-bold', tier.chip)}>{tier.label}</span>
+                        {(ANIMATED_FRAMES.has(it.id) || ANIMATED_TITLES.has(it.id)) && (
+                          <span className="absolute top-2 right-2 rounded-full bg-surface px-1.5 py-px text-[10px] font-medium text-text-muted">움직임</span>
+                        )}
+                        <AnimatePresence>
+                          {owned && (
+                            <motion.span
+                              initial={{ scale: 0 }}
+                              animate={{ scale: 1 }}
+                              exit={{ scale: 0 }}
+                              transition={spring.snappy}
+                              className="absolute right-2 bottom-2 rounded-full bg-success px-1.5 py-px text-[10px] font-bold text-bg"
+                            >
+                              보유
+                            </motion.span>
                           )}
-                          <AnimatePresence>
-                            {owned && (
-                              <motion.span
-                                initial={{ scale: 0 }}
-                                animate={{ scale: 1 }}
-                                exit={{ scale: 0 }}
-                                transition={spring.snappy}
-                                className="absolute right-2 bottom-2 grid size-5 place-items-center rounded-full bg-success text-bg"
-                                aria-label="가지고 있음"
-                              >
-                                <Check className="size-3" strokeWidth={3} />
-                              </motion.span>
-                            )}
-                          </AnimatePresence>
-                          {it.kind === 'frame' ? (
-                            <UserAvatar name={name} url={me?.avatarUrl ?? null} frame={it.id} className="size-14 text-[20px]" />
-                          ) : it.kind === 'effect' ? (
-                            <span className={cn('max-w-full truncate text-[18px] font-bold', `name-fx ${EFFECT_CLASS[it.id] ?? ''}`)}>{name}</span>
-                          ) : (
-                            <TitleChip design={it.id} text="나만의 칭호" className="text-[16px]" />
-                          )}
-                        </button>
-                        <div className="flex flex-1 flex-col gap-2.5 px-3 pt-2.5 pb-3">
-                          <div className="min-w-0">
-                            <p className="truncate text-[14px] font-semibold">{it.name}</p>
-                            {it.description && <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-text-subtle">{it.description}</p>}
-                          </div>
-                          <div className="mt-auto">
-                            <Swap id={!uid ? 'guest' : worn ? 'worn' : owned ? 'owned' : 'buy'}>
-                              {!uid ? (
-                                <Link
-                                  to="/login"
-                                  className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border-strong text-[13px] font-semibold text-text-muted"
-                                >
-                                  <PointCoin3D className="size-4" />
-                                  {won(it.price)}
-                                </Link>
-                              ) : worn ? (
-                                <Button
-                                  variant="ghost"
-                                  className="h-9 w-full text-[13px]"
-                                  icon={<Check className="size-3.5" />}
-                                  onClick={() => (it.kind === 'title' ? setTitling({ item: it, mode: 'edit' }) : void equip(it, false))}
-                                >
-                                  {it.kind === 'title' ? '착용 중 · 글자 바꾸기' : '착용 중'}
-                                </Button>
-                              ) : owned ? (
-                                <Button
-                                  variant="secondary"
-                                  className="h-9 w-full text-[13px]"
-                                  onClick={() => (it.kind === 'title' ? setTitling({ item: it, mode: 'equip' }) : void equip(it, true))}
-                                >
-                                  착용하기
-                                </Button>
-                              ) : (
-                                <Button
-                                  variant={short ? 'secondary' : 'primary'}
-                                  disabled={short}
-                                  className="h-9 w-full text-[13px] font-semibold"
-                                  icon={<PointCoin3D className="size-4" />}
-                                  onClick={() => (it.kind === 'title' ? setTitling({ item: it, mode: 'buy' }) : setBuying(it))}
-                                >
-                                  {won(it.price)}
-                                </Button>
-                              )}
-                            </Swap>
-                          </div>
+                        </AnimatePresence>
+                        {it.kind === 'frame' ? (
+                          <UserAvatar name={name} url={me?.avatarUrl ?? null} frame={it.id} className="size-14 text-[20px]" />
+                        ) : it.kind === 'effect' ? (
+                          <span className={cn('max-w-full truncate text-[18px] font-bold', `name-fx ${EFFECT_CLASS[it.id] ?? ''}`)}>{name}</span>
+                        ) : (
+                          <TitleChip design={it.id} text="나만의 칭호" className="text-[16px]" />
+                        )}
+                      </button>
+                      <div className="flex flex-1 flex-col gap-2.5 px-3 pt-2.5 pb-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-[14px] font-semibold">{it.name}</p>
+                          {it.description && <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-text-subtle">{it.description}</p>}
                         </div>
-                      </motion.li>
-                    );
-                  })}
-              </ul>
-            </>
+                        <div className="mt-auto flex gap-1.5">
+                          <Swap id={state} className="min-w-0 flex-1">
+                            {state === 'guest' ? (
+                              <Link
+                                to="/login"
+                                className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border-strong text-[13px] font-semibold text-text-muted"
+                              >
+                                <PointCoin3D className="size-4" />
+                                {won(it.price)}
+                              </Link>
+                            ) : state === 'buy' ? (
+                              <Button
+                                variant="primary"
+                                className="h-9 w-full text-[13px] font-semibold"
+                                icon={<PointCoin3D className="size-4" />}
+                                onClick={() => setPreviewing(it)}
+                              >
+                                {won(it.price)}
+                              </Button>
+                            ) : state === 'owned' ? (
+                              <Button variant="secondary" className="h-9 w-full text-[13px]" onClick={() => toggle(it)}>
+                                고르기
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                className="h-9 w-full text-[13px] text-accent"
+                                icon={<Check className="size-3.5" />}
+                                onClick={() => toggle(it)}
+                              >
+                                {state === 'worn' ? '착용 중' : '골랐어요'}
+                              </Button>
+                            )}
+                          </Swap>
+                          {owned && it.kind === 'title' && (
+                            <Tooltip label="칭호 글자 바꾸기" side="top">
+                              <button
+                                type="button"
+                                aria-label="칭호 글자 바꾸기"
+                                onClick={() => setTitling({ item: it, mode: 'text' })}
+                                className="grid size-9 shrink-0 place-items-center rounded-xl border border-border-strong text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+                              >
+                                <PencilLine className="size-4" />
+                              </button>
+                            </Tooltip>
+                          )}
+                        </div>
+                      </div>
+                    </motion.li>
+                  );
+                })}
+            </ul>
           )}
         </Swap>
       </div>
 
-      <ConfirmDialog
-        open={!!buying}
-        onClose={() => setBuying(null)}
-        title={buying ? `‘${buying.name}’ ${KIND_NAME[buying.kind]}을(를) 살까요?` : ''}
-        description={buying ? `${won(buying.price)} 포인트를 쓰고 바로 착용해요. 남는 포인트는 ${won(Math.max(0, balance - buying.price))}이에요.` : undefined}
-        confirmLabel="사기"
-        onConfirm={async () => {
-          if (!buying) return;
-          const it = buying;
-          try {
-            await buyItem(it.id);
-            await refresh();
-            forget(it.kind);
-            setWon(it);
-          } catch (e) {
-            toast((e as Error).message, 'danger');
+      <PreviewDialog
+        item={previewing}
+        me={{ name, avatarUrl: me?.avatarUrl ?? null, frame: pick('frame'), effect: pick('effect') }}
+        balance={balance}
+        onClose={() => setPreviewing(null)}
+        onBuy={async (it) => {
+          if (it.kind === 'title') {
+            setPreviewing(null);
+            setTitling({ item: it, mode: 'buy' });
+            return;
           }
+          await buy(it);
         }}
       />
       <TitleDialog
@@ -381,23 +413,101 @@ export function ShopPage() {
         balance={balance}
         onClose={() => setTitling(null)}
         onDone={async (it, mode, text) => {
-          // 사기: 산 뒤(바로 착용됨) 글자 → 연출 / 착용 · 바꾸기: 글자 → 착용
+          // 사기: 산 뒤(바로 착용됨) 글자 → 연출 / 글자만: 바로 저장 (고르던 중이면 그 칭호를 고름)
           if (mode === 'buy') await buyItem(it.id);
           await setTitleText(text);
-          if (mode === 'equip') await equipItem('title', it.id);
           await refresh();
-          forget('title');
+          if (titling?.select) setDraft((d) => ({ ...d, title: it.id }));
           setTitling(null);
-          if (mode === 'buy') setWon(it);
-          else toast(mode === 'equip' ? `‘${text}’ 칭호를 달았어요` : '칭호를 바꿨어요', 'success');
+          if (mode === 'buy') {
+            forget('title');
+            setWon(it);
+          } else toast('칭호 글자를 바꿨어요', 'success');
         }}
-        onUnequip={async (it) => {
-          await equip(it, false);
-          setTitling(null);
+      />
+      <SaveBar
+        show={dirty}
+        labels={[...changedKinds.map((k) => KIND_NAME[k]), ...(badgeChanged.length ? ['배지'] : [])]}
+        problem={null}
+        saving={saving}
+        nudge={0}
+        onSave={() => void saveAll()}
+        onReset={() => {
+          setDraft({});
+          setBadgeDraft({});
         }}
       />
       <PurchaseCelebration item={won_} me={{ name, avatarUrl: me?.avatarUrl ?? null, titleText: savedTitle || null }} onClose={() => setWon(null)} />
     </div>
+  );
+}
+
+/** 안 가진 물건 미리보기: 지금 내 모습에 이 물건만 입혀 크게 → 그 자리에서 사기 */
+function PreviewDialog({
+  item,
+  me,
+  balance,
+  onClose,
+  onBuy,
+}: {
+  item: ShopItem | null;
+  me: { name: string; avatarUrl: string | null; frame: string | null; effect: string | null };
+  balance: number;
+  onClose: () => void;
+  onBuy: (it: ShopItem) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const last = useRef<ShopItem | null>(null);
+  if (item) last.current = item;
+  const it = item ?? last.current;
+  const tier = it ? TIER_LOOK[tierOf(it.price)] : null;
+  const short = it ? balance < it.price : false;
+  return (
+    <Dialog open={!!item} onClose={onClose} title={it ? `‘${it.name}’ ${KIND_NAME[it.kind]}` : ''} description={it?.description || undefined}>
+      {it && tier && (
+        <>
+          <div className={cn('relative flex flex-col items-center gap-3 rounded-2xl px-4 pt-8 pb-6', tier.stage)}>
+            <span className={cn('absolute top-3 left-3 rounded-full px-2 py-0.5 text-[11px] font-bold', tier.chip)}>{tier.label}</span>
+            <UserAvatar name={me.name} url={me.avatarUrl} frame={it.kind === 'frame' ? it.id : me.frame} className="size-20 text-[28px]" />
+            <span
+              className={cn(
+                'max-w-full truncate text-[22px] font-bold',
+                (it.kind === 'effect' ? it.id : me.effect) && `name-fx ${EFFECT_CLASS[it.kind === 'effect' ? it.id : me.effect!]}`,
+              )}
+            >
+              {me.name}
+            </span>
+            {it.kind === 'title' && <TitleChip design={it.id} text="나만의 칭호" className="text-[18px]" />}
+          </div>
+          <p className={cn('mt-3 text-center text-[13px]', short ? 'text-danger' : 'text-text-muted')}>
+            {short ? `포인트가 ${won(it.price - balance)} 모자라요` : `사면 남는 포인트 ${won(balance - it.price)} · 바로 착용해요`}
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="ghost" onClick={onClose}>
+              닫기
+            </Button>
+            <Button
+              variant="primary"
+              loading={busy}
+              disabled={short}
+              icon={<PointCoin3D className="size-4" />}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await onBuy(it);
+                } catch (e) {
+                  toast((e as Error).message, 'danger');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {won(it.price)} 사기
+            </Button>
+          </div>
+        </>
+      )}
+    </Dialog>
   );
 }
 
@@ -429,21 +539,19 @@ function Ledger({ names }: { names: Map<string, string> }) {
   );
 }
 
-/** 칭호 고르기 창: 글자를 정하며 미리 보고 → 사기 · 착용 · 바꾸기 (착용 중이면 벗기도) */
+/** 칭호 글자 창: 글자를 정하며 미리 보고 → 사기(글자와 함께) · 글자만 바꾸기 */
 function TitleDialog({
   open,
   saved,
   balance,
   onClose,
   onDone,
-  onUnequip,
 }: {
-  open: { item: ShopItem; mode: 'buy' | 'equip' | 'edit' } | null;
+  open: { item: ShopItem; mode: 'buy' | 'text'; select?: boolean } | null;
   saved: string;
   balance: number;
   onClose: () => void;
-  onDone: (it: ShopItem, mode: 'buy' | 'equip' | 'edit', text: string) => Promise<void>;
-  onUnequip: (it: ShopItem) => Promise<void>;
+  onDone: (it: ShopItem, mode: 'buy' | 'text', text: string) => Promise<void>;
 }) {
   const [text, setText] = useState(saved);
   const [busy, setBusy] = useState(false);
@@ -454,7 +562,7 @@ function TitleDialog({
   const it = open?.item;
   const clean = text.trim().replace(/\s+/g, ' ');
   const len = [...clean].length;
-  const ok = len >= 1 && len <= 12 && (open?.mode !== 'edit' || clean !== saved);
+  const ok = len >= 1 && len <= 12 && (open?.mode === 'buy' || !!open?.select || clean !== saved);
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -470,7 +578,7 @@ function TitleDialog({
     <Dialog
       open={!!open}
       onClose={onClose}
-      title={open?.mode === 'buy' ? `‘${it?.name}’ 칭호 사기` : open?.mode === 'edit' ? '칭호 글자 바꾸기' : `‘${it?.name}’ 칭호 달기`}
+      title={open?.mode === 'buy' ? `‘${it?.name}’ 칭호 사기` : '칭호 글자 정하기'}
       description={
         open?.mode === 'buy'
           ? `칭호에 쓸 글자를 정해요. ${won(it?.price ?? 0)} 포인트를 쓰고 바로 달아요. (남는 포인트 ${won(Math.max(0, balance - (it?.price ?? 0)))})`
@@ -502,19 +610,66 @@ function TitleDialog({
           className="mt-1.5 h-11 w-full rounded-xl border border-border-strong bg-bg px-3.5 text-[15px] outline-none transition-colors focus:border-accent"
         />
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
-          {open?.mode === 'edit' && it && (
-            <Button type="button" variant="ghost" className="mr-auto" disabled={busy} onClick={() => void run(() => onUnequip(it))}>
-              칭호 벗기
-            </Button>
-          )}
           <Button type="button" variant="ghost" onClick={onClose}>
             취소
           </Button>
           <Button type="submit" variant="primary" loading={busy} disabled={!ok} icon={open?.mode === 'buy' ? <PointCoin3D className="size-4" /> : undefined}>
-            {open?.mode === 'buy' ? `${won(it?.price ?? 0)} 사기` : open?.mode === 'edit' ? '바꾸기' : '달기'}
+            {open?.mode === 'buy' ? `${won(it?.price ?? 0)} 사기` : '저장'}
           </Button>
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** 받은 배지: 이름 옆에 보이기 (저장 막대로 저장) */
+function BadgesPanel({ badges, draft, onChange }: { badges: MyBadge[]; draft: Record<string, boolean>; onChange: (id: string, hidden: boolean) => void }) {
+  const known = badges.filter((b) => BADGE_LOOK[b.id]);
+  if (known.length === 0)
+    return (
+      <div className="flex flex-col items-center rounded-2xl border border-dashed border-border-strong px-6 py-12 text-center">
+        <p className="text-[14px] font-medium">아직 받은 배지가 없어요</p>
+        <p className="mt-1 text-[13px] text-text-muted">이벤트에 참여하면 기념 배지를 받을 수 있어요.</p>
+        <Link to="/events" className="mt-4 rounded-xl bg-accent px-4 py-2 text-[14px] font-medium text-on-accent transition-colors hover:bg-accent-hover">
+          이벤트 보기
+        </Link>
+      </div>
+    );
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {known.map((b, i) => {
+        const Icon = BADGE_LOOK[b.id]!.icon;
+        const info = BADGE_INFO[b.id];
+        const hidden = draft[b.id] ?? b.hidden;
+        return (
+          <motion.li
+            key={b.id}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...spring.smooth, delay: i * 0.04 }}
+            className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4"
+          >
+            <div className="flex items-center gap-3.5">
+              <motion.span animate={{ opacity: hidden ? 0.4 : 1, scale: hidden ? 0.92 : 1 }} transition={spring.smooth} className="grid shrink-0">
+                <Icon className="size-12" />
+              </motion.span>
+              <div className="min-w-0">
+                <p className="text-[15px] font-semibold">{info?.name ?? b.id}</p>
+                {info?.description && <p className="mt-0.5 text-[12.5px] leading-snug text-text-muted">{info.description}</p>}
+                <p className="mt-1 text-[11.5px] text-text-subtle">{new Date(b.awardedAt).toLocaleDateString('ko-KR')} 받음</p>
+              </div>
+            </div>
+            <div className="border-t border-border pt-3">
+              <Switch
+                label="이름 옆에 보이기"
+                description="끄면 이름 옆에서만 사라지고, 받은 기록은 남아요"
+                checked={!hidden}
+                onChange={(v) => onChange(b.id, !v)}
+              />
+            </div>
+          </motion.li>
+        );
+      })}
+    </ul>
   );
 }

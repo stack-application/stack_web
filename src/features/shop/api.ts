@@ -39,6 +39,7 @@ const MESSAGES: Record<string, string> = {
   item_not_found: '지금은 살 수 없는 물건이에요.',
   item_not_owned: '가지고 있지 않은 물건이에요.',
   invalid_title: '칭호는 12자까지 쓸 수 있어요.',
+  badge_not_found: '받은 배지가 아니에요.',
   forbidden: '지금은 할 수 없어요.',
 };
 const friendly = (e: { message: string }) => new Error(MESSAGES[e.message] ?? '처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
@@ -124,6 +125,38 @@ export function useMyItems() {
       };
     },
   });
+}
+
+export interface MyBadge {
+  id: string;
+  hidden: boolean;
+  awardedAt: string;
+}
+
+/** 내가 받은 배지 (숨긴 것 포함) */
+export function useMyBadges() {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: ['my-badges', uid],
+    enabled: !!uid,
+    staleTime: 30_000,
+    queryFn: async (): Promise<MyBadge[]> => {
+      const { data, error } = await supabase
+        .from('user_badges')
+        .select('badge_id, hidden, awarded_at')
+        .eq('user_id', uid!)
+        .order('awarded_at')
+        .returns<{ badge_id: string; hidden: boolean; awarded_at: string }[]>();
+      if (error) throw new Error('배지를 불러오지 못했어요.');
+      return data.map((r) => ({ id: r.badge_id, hidden: r.hidden, awardedAt: r.awarded_at }));
+    },
+  });
+}
+
+/** 이름 옆에 보이기 · 숨기기 */
+export async function setBadgeHidden(id: string, hidden: boolean) {
+  const { error } = await supabase.rpc('set_badge_hidden', { p_badge: id, p_hidden: hidden });
+  if (error) throw friendly(error);
 }
 
 /** 사고 바로 착용 → 남은 포인트 */
