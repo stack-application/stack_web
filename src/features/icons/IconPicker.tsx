@@ -379,7 +379,8 @@ const GROUPS: [number, string, string][] = [
   [9, '🏳️', '깃발'],
 ];
 
-function EmojiFinder({ value, onPick }: { value: string; onPick: (emoji: string) => void }) {
+/** 이모지 찾기 · 고르기 (아이콘 고르기 · 반응 달기에서 같이 씀) */
+export function EmojiFinder({ value, onPick, autoFocus = true }: { value?: string | string[]; onPick: (emoji: string) => void; autoFocus?: boolean }) {
   const [q, setQ] = useState('');
   const [group, setGroup] = useState(0);
   const [list, setList] = useState<Emoji[] | null>(null);
@@ -422,7 +423,7 @@ function EmojiFinder({ value, onPick }: { value: string; onPick: (emoji: string)
       <label className="flex h-9 items-center gap-2 rounded-lg border border-border-strong bg-bg px-2.5 focus-within:border-accent">
         <Search className="size-4 shrink-0 text-text-subtle" />
         <input
-          autoFocus
+          autoFocus={autoFocus}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="찾기 (예: 케이크, 하트, 고양이)"
@@ -469,7 +470,7 @@ function EmojiFinder({ value, onPick }: { value: string; onPick: (emoji: string)
         ) : (
           <div className="grid grid-cols-8 gap-0.5">
             {shown.map(([e, label]) => {
-              const on = e === value;
+              const on = Array.isArray(value) ? value.includes(e) : e === value;
               return (
                 <button
                   key={e}

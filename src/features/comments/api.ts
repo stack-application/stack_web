@@ -161,6 +161,8 @@ export function useCommentsRealtime(postId: string | undefined) {
 const MESSAGES: Record<string, string> = {
   forbidden: '권한이 없어요.',
   not_member: '멤버만 댓글을 달 수 있어요.',
+  too_many_reactions: '반응은 20가지까지 달 수 있어요.',
+  invalid_reaction: '쓸 수 없는 반응이에요.',
   post_not_found: '지워졌거나 볼 수 없는 글이에요.',
   comment_not_found: '이미 지워진 댓글이에요.',
   invalid_comment: '댓글 내용을 확인해 주세요.',

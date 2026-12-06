@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { QUICK_REACTIONS, ReactionPicker } from '@/components/ReactionPicker';
 import type { JSONContent } from '@tiptap/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronDown, CornerDownRight, Ellipsis, EyeOff, Flag, MessageSquare, Pencil, SmilePlus, ThumbsUp, Trash2 } from 'lucide-react';
@@ -12,7 +13,6 @@ import { Button } from '@/components/ui/Button';
 import { Collapse } from '@/components/ui/Collapse';
 import { Dialog } from '@/components/ui/Dialog';
 import { Menu, MenuItem } from '@/components/ui/Menu';
-import { Popover } from '@/components/ui/Popover';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Swap } from '@/components/ui/Swap';
@@ -27,7 +27,7 @@ import { useCan, useMyStatus } from '@/features/stacks/members/api';
 import { formatPostDate } from '@/features/widgets/posts/postsConfig';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
-import { addComment, COMMENT_REACTIONS, commentsKey, deleteComment, editComment, toggleCommentLike, toggleCommentReaction, useComments, useCommentsRealtime, type Comment, type CommentOrder, type CommentsData, type Thread } from './api';
+import { addComment, commentsKey, deleteComment, editComment, toggleCommentLike, toggleCommentReaction, useComments, useCommentsRealtime, type Comment, type CommentOrder, type CommentsData, type Thread } from './api';
 import { LoadMore } from '@/components/ui/LoadMore';
 import { profileHref } from '@/features/profile/publicProfile';
 
@@ -615,11 +615,19 @@ function patchComment(qc: ReturnType<typeof useQueryClient>, postId: string, id:
  * 이모지 반응: 누른 반응은 작은 칩(이모지 · 수, 내가 누른 것은 포인트 색), 옆 버튼으로 반응 고르기.
  * 멤버가 아니면 칩만 (누를 수 없음)
  */
+const rank = (e: string) => {
+  const i = (QUICK_REACTIONS as readonly string[]).indexOf(e);
+  return i < 0 ? QUICK_REACTIONS.length : i;
+};
+
 function Reactions({ ctx, c }: { ctx: Ctx; c: Comment }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
-  const list = COMMENT_REACTIONS.filter((e) => (c.reactions[e] ?? 0) > 0);
+  // 자주 쓰는 6개는 늘 같은 순서로 먼저, 나머지는 그 뒤에 (모든 이모지 가능)
+  const list = Object.keys(c.reactions)
+    .filter((e) => (c.reactions[e] ?? 0) > 0)
+    .sort((x, y) => rank(x) - rank(y) || x.localeCompare(y));
   const toggle = async (emoji: string) => {
     if (!ctx.canWrite) return;
     const before = { reactions: c.reactions, myReactions: c.myReactions };
@@ -684,27 +692,7 @@ function Reactions({ ctx, c }: { ctx: Ctx; c: Comment }) {
               <SmilePlus className="size-3.5" />
             </button>
           </Tooltip>
-          <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label="반응 고르기" width={236} placement="top-start">
-            <div className="flex items-center gap-0.5 p-1">
-              {COMMENT_REACTIONS.map((e) => (
-                <motion.button
-                  key={e}
-                  type="button"
-                  whileTap={{ scale: 0.85 }}
-                  transition={spring.snappy}
-                  aria-label={`${e} 반응`}
-                  aria-pressed={c.myReactions.includes(e)}
-                  onClick={() => {
-                    setOpen(false);
-                    void toggle(e);
-                  }}
-                  className={cn('grid size-9 place-items-center rounded-lg text-[19px] transition-colors hover:bg-surface-2', c.myReactions.includes(e) && 'bg-accent-soft')}
-                >
-                  {e}
-                </motion.button>
-              ))}
-            </div>
-          </Popover>
+          <ReactionPicker open={open} onClose={() => setOpen(false)} anchor={anchor} mine={c.myReactions} onPick={(e) => void toggle(e)} />
         </>
       )}
     </>
