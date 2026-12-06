@@ -249,7 +249,8 @@ export function FakeStackPlayground() {
       ]],
       pageParams: [0],
     });
-    qc.setQueryData(['stack-posts', fake.id, 'notices', 'b3', me], []);
+    // 공지도 게시판 보기 형태(갤러리 · 피드)대로 보이는지
+    qc.setQueryData(['stack-posts', fake.id, 'notices', 'b3', me], [post(10, '사진첩 올리는 방법', { boardId: 'b3', notice: true, hasImage: true, thumbUrl: sun })]);
     qc.setQueryData(['stack-posts', fake.id, 'b5', '', me], {
       pages: [[
         post(4, '안녕하세요 새로 왔어요!', { boardId: 'b5', excerpt: '디저트 좋아하는 대학생이에요. 마카롱 만드는 법 배우고 싶어서 가입했어요. 잘 부탁드려요!', hasImage: true, thumbUrl: sun }),
@@ -257,7 +258,7 @@ export function FakeStackPlayground() {
       ]],
       pageParams: [0],
     });
-    qc.setQueryData(['stack-posts', fake.id, 'notices', 'b5', me], []);
+    qc.setQueryData(['stack-posts', fake.id, 'notices', 'b5', me], [post(11, '가입 인사는 이렇게 남겨 주세요', { boardId: 'b5', notice: true, excerpt: '어떻게 알고 오셨는지, 좋아하는 디저트를 적어 주세요.' })]);
     for (const id of ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'])
       qc.setQueryData(['stack-posts', fake.id, 'b2', '', me, id], { pages: [freePosts.filter((p) => p.prefixId === id)], pageParams: [0] });
     // 글 보기 (p3) · 댓글 (답글 줄기 포함)

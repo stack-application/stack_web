@@ -334,7 +334,14 @@ function Body({
       <AnimatePresence initial={false}>
         {pinned.length > 0 && (
           <Collapse initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={spring.smooth}>
-            <Pinned c={c} posts={pinned} open={open} />
+            {/* 게시판 보기 형태를 따름 (표는 머리 줄이 두 번 나오지 않게 공지 줄 상자로) */}
+            {view === 'table' || !(view === 'gallery' || view === 'feed' || view === 'cards' || view === 'list') ? (
+              <Pinned c={c} posts={pinned} open={open} />
+            ) : (
+              <div className={view === 'gallery' ? 'pb-5' : 'pb-3'}>
+                <PostView view={view} c={cv} posts={pinned} open={open} />
+              </div>
+            )}
           </Collapse>
         )}
       </AnimatePresence>
@@ -364,17 +371,7 @@ function Body({
           )
         ) : (
           <>
-            {view === 'gallery' ? (
-              <Gallery c={cv} posts={posts} open={open} />
-            ) : view === 'feed' ? (
-              <FeedList c={cv} posts={posts} open={open} />
-            ) : view === 'cards' ? (
-              <Cards c={cv} posts={posts} open={open} />
-            ) : view === 'list' ? (
-              <List c={cv} posts={posts} open={open} />
-            ) : (
-              <Table c={cv} posts={posts} open={open} />
-            )}
+            <PostView view={view} c={cv} posts={posts} open={open} />
             {/* 무한 스크롤: 목록 끝이 보이면 다음 글 */}
             {c.paging === 'infinite' && <LoadMore onReach={onMore} />}
           </>
@@ -430,6 +427,21 @@ function PrefixFilter({ prefixes, value, onChange }: { prefixes: Prefix[]; value
 }
 
 type Opener = (id: string) => void;
+
+/** 보기 형태대로 글 목록 (공지 · 일반 글 같이 씀) */
+function PostView({ view, c, posts, open }: { view: string; c: PostsConfig; posts: PostItem[]; open: Opener }) {
+  return view === 'gallery' ? (
+    <Gallery c={c} posts={posts} open={open} />
+  ) : view === 'feed' ? (
+    <FeedList c={c} posts={posts} open={open} />
+  ) : view === 'cards' ? (
+    <Cards c={c} posts={posts} open={open} />
+  ) : view === 'list' ? (
+    <List c={c} posts={posts} open={open} />
+  ) : (
+    <Table c={c} posts={posts} open={open} />
+  );
+}
 /** 목록 한 줄: 누르거나 Enter 로 글 열기 */
 const rowProps = (p: PostItem, open: Opener) => ({
   role: 'link' as const,
