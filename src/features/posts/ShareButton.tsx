@@ -10,6 +10,28 @@ import { spring } from '@/lib/motion';
 /** 글 주소 (링크 미리보기가 붙는 주소 그대로) */
 export const postUrl = (slug: string, postId: string) => `${window.location.origin}${import.meta.env.BASE_URL}s/${slug}/p/${postId}`;
 
+/** 글 공유: 손가락 기기는 기기 공유 창, 아니면 링크 복사 (복사했으면 true) — 글 머리 '⋯' 메뉴에서도 씀 */
+export async function sharePost(slug: string, postId: string, title: string) {
+  const url = postUrl(slug, postId);
+  if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+    try {
+      await navigator.share({ title, url });
+      return false;
+    } catch (e) {
+      // 공유 창을 닫은 것이면 그대로, 안 되면 복사로
+      if ((e as Error).name === 'AbortError') return false;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('글 링크를 복사했어요', 'success');
+    return true;
+  } catch {
+    toast('복사하지 못했어요. 주소창의 주소를 복사해 주세요.', 'danger');
+    return false;
+  }
+}
+
 /**
  * 글 공유: 링크 복사 (복사되면 잠깐 체크). 손가락 기기에서 기기 공유 창이 있으면 그것으로 (거기서도 복사 · 메신저로 보내기).
  * - pill: 글 아래 좋아요 · 저장 옆 / icon: 글 머리
@@ -19,24 +41,10 @@ export function ShareButton({ slug, postId, title, variant = 'icon' }: { slug: s
   const timer = useRef(0);
 
   const share = async () => {
-    const url = postUrl(slug, postId);
-    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-      try {
-        await navigator.share({ title, url });
-        return;
-      } catch (e) {
-        // 공유 창을 닫은 것이면 그대로, 안 되면 복사로
-        if ((e as Error).name === 'AbortError') return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      toast('글 링크를 복사했어요', 'success');
+    if (await sharePost(slug, postId, title)) {
       setCopied(true);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      toast('복사하지 못했어요. 주소창의 주소를 복사해 주세요.', 'danger');
     }
   };
 

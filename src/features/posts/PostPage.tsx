@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { ArrowLeft, EyeOff, Eye, FileX, Flag, Heart, Megaphone, MessageSquare, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bookmark, EyeOff, Eye, FileX, Flag, Heart, Link2, Megaphone, MessageSquare, MoreHorizontal, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
 import { ReportDialog } from '@/features/reports/ReportDialog';
 import { moderate } from '@/features/reports/api';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { markPostNotificationsRead } from '@/features/notifications/api';
 import { Link, useNavigate, useParams } from 'react-router';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -29,7 +29,10 @@ import { PageNotice } from './PageNotice';
 import { PostContent } from './PostContent';
 import { PollPostContext } from './editor/blocks/Poll';
 import { SaveButton } from '@/features/bookmarks/SaveButton';
-import { ShareButton } from './ShareButton';
+import { sharePost, ShareButton } from './ShareButton';
+import { toggleSaved, useIsSaved } from '@/features/bookmarks/api';
+import { Menu, MenuItem } from '@/components/ui/Menu';
+import { IconButton } from '@/components/ui/IconButton';
 import { findPrefix, PrefixChip } from '@/features/stacks/boards/PrefixChip';
 import { CommentsSection } from '@/features/comments/CommentsSection';
 import { profileHref } from '@/features/profile/publicProfile';
@@ -89,6 +92,8 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
   const mine = !!uid && post.author.id === uid;
   const canDelete = mine || can('manage_boards');
   const canPin = can('manage_boards');
+  // 머리 버튼 수 (4개 이상이면 좁은 화면에서 '⋯' 로)
+  const many = [!!uid && !mine, canPin, true, true, mine, canDelete].filter(Boolean).length > 3;
   const [confirm, setConfirm] = useState(false);
   const [pinning, setPinning] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -140,7 +145,7 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
   };
 
   return (
-    <article className="mx-auto w-full max-w-[820px] px-5 pt-5 pb-32 sm:px-10 lg:px-16 lg:pt-8">
+    <article className="@container mx-auto w-full max-w-[820px] px-5 pt-5 pb-32 sm:px-10 lg:px-16 lg:pt-8">
       <motion.div {...rise(0)} className="flex items-center gap-1">
         <Tooltip label="목록으로" side="bottom">
           <button
@@ -209,6 +214,23 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
             </span>
           </p>
         </div>
+        {/* 버튼이 많은데 자리가 좁으면(휴대폰) '⋯' 하나로 묶음 */}
+        {many && (
+          <div className="shrink-0 @md:hidden">
+            <PostMenu
+              slug={stack.slug}
+              post={post}
+              uid={uid}
+              mine={mine}
+              canPin={canPin}
+              canDelete={canDelete}
+              onPin={() => void togglePin()}
+              onDelete={() => setConfirm(true)}
+              onReport={() => setReporting(true)}
+            />
+          </div>
+        )}
+        <div className={cn('shrink-0 items-center gap-1', many ? 'hidden @md:flex' : 'flex')}>
         {!!uid && !mine && (
           <Tooltip label="신고" side="bottom">
             <button
@@ -263,6 +285,7 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
             </button>
           </Tooltip>
         )}
+        </div>
       </motion.div>
 
       {/* 운영진이 가린 글: 작성자 · 운영진에게만 보이며 안내 */}
@@ -365,5 +388,82 @@ function LikeButton({ stack, post, onPatch }: { stack: StackSummary; post: Post;
       좋아요
       <AnimatedNumber value={post.likes} />
     </motion.button>
+  );
+}
+
+/** 좁은 화면의 글 머리 '⋯': 공유 · 저장 · 공지 · 고치기 · 지우기 · 신고 */
+function PostMenu({
+  slug,
+  post,
+  uid,
+  mine,
+  canPin,
+  canDelete,
+  onPin,
+  onDelete,
+  onReport,
+}: {
+  slug: string;
+  post: Post;
+  uid: string | null;
+  mine: boolean;
+  canPin: boolean;
+  canDelete: boolean;
+  onPin: () => void;
+  onDelete: () => void;
+  onReport: () => void;
+}) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const ref = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const saved = useIsSaved(post.id).data ?? false;
+  const run = (f: () => void) => () => {
+    setOpen(false);
+    f();
+  };
+  const toggleSave = async () => {
+    if (!uid) return toast('로그인하면 글을 저장할 수 있어요.');
+    try {
+      const now = await toggleSaved(qc, uid, post.id, saved);
+      toast(now ? '저장했어요. 사이드바 ‘저장한 글’에서 볼 수 있어요.' : '저장에서 뺐어요.');
+    } catch (e) {
+      toast((e as Error).message, 'danger');
+    }
+  };
+  return (
+    <>
+      <IconButton ref={ref} aria-label="글 메뉴" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="size-8 text-text-subtle">
+        <MoreHorizontal className="size-4" />
+      </IconButton>
+      <Menu open={open} onClose={() => setOpen(false)} anchor={ref} placement="bottom-end" width={200} label="글 메뉴">
+        <MenuItem icon={<Link2 className="size-4" />} onSelect={run(() => void sharePost(slug, post.id, post.title))}>
+          링크 공유
+        </MenuItem>
+        <MenuItem icon={<Bookmark className={cn('size-4', saved && 'fill-current')} />} onSelect={run(() => void toggleSave())}>
+          {saved ? '저장 취소' : '저장'}
+        </MenuItem>
+        {canPin && (
+          <MenuItem icon={post.notice ? <PinOff className="size-4" /> : <Pin className="size-4" />} onSelect={run(onPin)}>
+            {post.notice ? '공지에서 내리기' : '공지로 고정'}
+          </MenuItem>
+        )}
+        {mine && (
+          <MenuItem icon={<Pencil className="size-4" />} onSelect={run(() => navigate(`/s/${slug}/write/${post.id}`))}>
+            고치기
+          </MenuItem>
+        )}
+        {canDelete && (
+          <MenuItem icon={<Trash2 className="size-4" />} danger onSelect={run(onDelete)}>
+            지우기
+          </MenuItem>
+        )}
+        {!!uid && !mine && (
+          <MenuItem icon={<Flag className="size-4" />} danger onSelect={run(onReport)}>
+            신고
+          </MenuItem>
+        )}
+      </Menu>
+    </>
   );
 }
