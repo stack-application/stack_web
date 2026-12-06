@@ -41,6 +41,8 @@ const MESSAGES: Record<string, string> = {
   invalid_class: '클래스 이름 · 색을 확인해 주세요.',
   duplicate_class: '같은 이름의 클래스가 있어요.',
   class_limit: '클래스는 30개까지 만들 수 있어요.',
+  invalid_promotion: '등업 조건을 확인해 주세요. (0 이상의 정수)',
+  duplicate_promotion: '한 클래스에는 등업 규칙을 하나만 둘 수 있어요.',
   invite_limit: '쓸 수 있는 초대 링크는 50개까지예요.',
   invalid_board: '게시판 이름 · 주소를 확인해 주세요.',
   invalid_group: '그룹 이름을 확인해 주세요.',

@@ -47,7 +47,7 @@ function Card({ n }: { n: Notification }) {
   const admin = useIsSiteAdmin().data ?? false;
   const timer = useRef(0);
   const said = n.kind === 'comment' || n.kind === 'reply' || n.kind === 'mention' || n.kind === 'tagged' || n.kind === 'message';
-  const line = said ? n.excerpt || '(사진)' : n.excerpt || n.postTitle || n.stack?.name || '';
+  const line = said ? n.excerpt || '(사진)' : n.kind === 'promoted' ? (n.stack?.name ?? '') : n.excerpt || n.postTitle || n.stack?.name || '';
 
   const close = () => remove(n.id);
   const start = () => {

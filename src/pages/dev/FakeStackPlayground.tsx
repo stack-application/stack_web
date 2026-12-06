@@ -62,8 +62,9 @@ export function FakeStackPlayground() {
       // 멤버 · 클래스 · 참여 화면용
       for (const k of ['stack-status', 'stack-classes', 'stack-members', 'stack-join-requests', 'stack-bans', 'stack-invites'])
         qc.setQueryDefaults([k], { staleTime: Infinity });
+      // ?role=member : 일반 멤버로 보기 (등업 조건 창 등)
       qc.setQueryData(['stack-status', fake.id, uid], {
-        role: 'owner',
+        role: params.get('role') === 'member' ? 'member' : 'owner',
         permissions: ['manage_boards', 'manage_classes', 'manage_home', 'manage_info', 'manage_joins', 'manage_members'],
         rank: 1000002,
         requested: false,
@@ -75,6 +76,20 @@ export function FakeStackPlayground() {
         { id: 'c3', name: '새싹', color: '#6ECF9A', position: 1, permissions: [], hoist: false },
       ];
       qc.setQueryData(['stack-classes', fake.id], cls);
+      // 자동 등업: 새싹(가입하면 바로) → 디자이너(조건) · 등업 조건 창의 내 진행
+      qc.setQueryDefaults(['stack-promotions'], { staleTime: Infinity });
+      qc.setQueryDefaults(['promotion-progress'], { staleTime: Infinity });
+      qc.setQueryData(['stack-promotions', fake.id], [
+        { classId: 'c3', minDays: 0, minVisits: 0, minPosts: 0, minComments: 0, replaceLower: true },
+        { classId: 'c2', minDays: 7, minVisits: 5, minPosts: 3, minComments: 10, replaceLower: true },
+      ]);
+      qc.setQueryData(['promotion-progress', fake.id, uid], {
+        joinedAt: new Date(Date.now() - 4 * 864e5).toISOString(),
+        visits: 5,
+        posts: 1,
+        comments: 6,
+        done: ['c3'],
+      });
       const person = (n: number, name: string) => ({
         userId: `00000000-0000-0000-0000-0000000000${String(n).padStart(2, '0')}`,
         handle: `user${n}`,
@@ -208,6 +223,10 @@ export function FakeStackPlayground() {
       });
       qc.setQueryData(['messages', 'thread', 'conv1'], {
         pages: [[
+          // 이어서 보낸 말풍선 (맨 아래만 꼬리 모서리)
+          dm('d8', uid, '게시판 및 채팅방', 0.2),
+          dm('d7', uid, '그게 나음', 0.4),
+          dm('d6', uid, '그렇게 해 그럼', 0.6),
           dm('d5', jh.id, '좋아요 그럼 내일 봬요', 1, { replyTo: 'd4' }),
           dm('d4', uid, '안녕하슈', 2, { replyTo: 'd3', reactions: { '🫠': [jh.id] } }),
           dm('d3', jh.id, '하유', 4),

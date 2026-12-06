@@ -108,6 +108,11 @@
 - 댓글 반응: `stack_comment_reactions`(나만) + `stack_comments.reaction_counts`(트리거) · `toggle_comment_reaction` (모든 이모지 — 아래 반응 참고).
 - 환영 메시지: `stack_welcomes` · `save_stack_welcome`(manage_info, 블록 에디터 내용 · 사진은 그 Stack 저장소만) · `dismiss_stack_welcome`. 새 멤버에게 알림 `welcome`(보낸 사람 없음 = Stack) + 첫 화면 `WelcomeCard`(가입 14일 · 닫으면 끝). 사진 정리 함수가 `stack_welcomes` 도 찾음.
 
+## 자동 등업
+- 규칙 `stack_promotion_rules` (클래스마다 하나: 가입 며칠 · 방문한 날 · 글 · 댓글 수, 0 = 안 봄 · 모두 채워야, `replace_lower` = 등업 규칙이 있는 더 낮은 클래스는 뺌) · `save_stack_promotions` (manage_classes, 운영진이 아니면 내 최고 클래스 이상 규칙은 그대로). 설정 > 자동 등업 (`settings/PromotionSettings.tsx`, 저장 막대에서 클래스 다음에 저장). 운영 권한이 있는 클래스는 조건 없이 못 줌(화면에서 막음).
+- 검사 `private.apply_promotions(stack, user?)`: 글 · 댓글 쓸 때 · 가입할 때 · 방문한 날이 늘 때(`mark_stack_read`, 한국 날짜 하루 한 번 → `stack_member_visits`) 그 사람만, 규칙 저장 때 모든 멤버. **일반 멤버(role member)만**. 한 번 준 클래스는 `private.stack_promotion_done` 에 남겨 운영진이 빼도 다시 안 줌. 저절로 준 클래스는 운영 기록에 안 남김(`stack.auto_promotion` 설정), 규칙 바꾸기는 `promotion.*`.
+- 등업하면 알림 `promoted` (excerpt = 클래스 이름, 한 번에 여럿이면 가장 높은 것만). 멤버는 Stack 사이드바 '⋯' → 등업 조건(`PromotionProgressDialog`, `my_promotion_progress`)으로 진행을 봄.
+
 ## Stack 채팅방
 - 게시판의 한 종류 `stack_boards.kind = 'chat'` (만든 뒤 못 바꿈): 그룹 · 순서 · 사이드바 · 읽기/쓰기 권한(멤버 · 특정 클래스 · 관리자만)을 게시판과 같이 씀. 설정 > 게시판의 '새 채팅방'. 채팅방은 '누구나 읽기' 없음 (check · `save_stack_boards`). 읽기 권한 'managers' 는 게시판에도.
 - 메시지 `stack_chat_messages` (읽을 수 있는 사람만 · 실시간) · `send_stack_chat` (사진 · 파일은 그 Stack 저장소의 내 폴더) · `delete_stack_chat` (쓴 사람 · manage_boards, 지운 자리는 남김). 운영진이 남의 것을 지우면 운영 기록 `chat.delete`. 사진 정리 함수가 채팅도 찾음. 글은 채팅방에 못 올림 (트리거 · `useWritableBoards`).

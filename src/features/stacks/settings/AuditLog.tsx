@@ -35,7 +35,7 @@ const FILTERS: { id: Filter; label: string; icon: LucideIcon; prefix: string[] }
   { id: 'member', label: '멤버', icon: Users, prefix: ['member.', 'join.'] },
   { id: 'post', label: '글', icon: FileText, prefix: ['post.'] },
   { id: 'comment', label: '댓글 · 채팅', icon: MessageSquare, prefix: ['comment.', 'chat.'] },
-  { id: 'stack', label: '설정', icon: Settings2, prefix: ['stack.', 'class.', 'board.', 'home.', 'invite.', 'welcome.'] },
+  { id: 'stack', label: '설정', icon: Settings2, prefix: ['stack.', 'class.', 'promotion.', 'board.', 'home.', 'invite.', 'welcome.'] },
 ];
 const PAGE = 40;
 
@@ -132,6 +132,12 @@ function sentence(e: Entry, slug: string): ReactNode {
       return <>{q(d.name)} 클래스를 고쳤어요</>;
     case 'class.delete':
       return <>{q(d.name)} 클래스를 지웠어요</>;
+    case 'promotion.add':
+      return <>{q(d.class)} 클래스로 자동 등업하는 규칙을 만들었어요</>;
+    case 'promotion.update':
+      return <>{q(d.class)} 클래스의 자동 등업 조건을 바꿨어요</>;
+    case 'promotion.remove':
+      return <>{q(d.class)} 클래스의 자동 등업 규칙을 지웠어요</>;
     case 'board.create':
       return <>{q(d.name)} 게시판을 만들었어요</>;
     case 'board.update':

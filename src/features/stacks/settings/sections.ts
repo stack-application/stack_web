@@ -1,7 +1,7 @@
-import { DoorOpen, Flag, HandHeart, History, Info, LayoutList, Tags, Trash2, Users, type LucideIcon } from 'lucide-react';
+import { ChevronsUp, DoorOpen, Flag, HandHeart, History, Info, LayoutList, Tags, Trash2, Users, type LucideIcon } from 'lucide-react';
 import type { Permission } from '../members/api';
 
-export type SectionId = 'general' | 'boards' | 'members' | 'classes' | 'join' | 'welcome' | 'reports' | 'audit' | 'delete';
+export type SectionId = 'general' | 'boards' | 'members' | 'classes' | 'promotion' | 'join' | 'welcome' | 'reports' | 'audit' | 'delete';
 
 export interface SettingsSection {
   id: SectionId;
@@ -41,6 +41,14 @@ export const SECTIONS: SettingsSection[] = [
     icon: Tags,
     group: '사람',
     desc: '이름과 색이 있는 클래스를 만들어 멤버에게 주고, 권한을 나눠요.',
+    need: ['manage_classes'],
+  },
+  {
+    id: 'promotion',
+    label: '자동 등업',
+    icon: ChevronsUp,
+    group: '사람',
+    desc: '가입 기간 · 방문 · 글 · 댓글 조건을 채운 멤버에게 클래스를 저절로 줘요.',
     need: ['manage_classes'],
   },
   { id: 'join', label: '참여', icon: DoorOpen, group: '사람', desc: '누가 어떻게 Stack 에 들어올 수 있는지 정해요.', need: ['manage_joins'] },

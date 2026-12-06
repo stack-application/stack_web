@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { formatPostDate } from '@/features/widgets/posts/postsConfig';
-import { Activity, ArrowLeft, Check, ChevronsDownUp, ChevronsUpDown, Crown, FileText, Flag, LogOut, MoreHorizontal, Settings, ShieldCheck, SquarePen, Users } from 'lucide-react';
+import { Activity, ArrowLeft, Check, ChevronsDownUp, ChevronsUp, ChevronsUpDown, Crown, FileText, Flag, LogOut, MoreHorizontal, Settings, ShieldCheck, SquarePen, Users } from 'lucide-react';
 import { ReportDialog } from '@/features/reports/ReportDialog';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useMatch, useNavigate } from 'react-router';
@@ -17,6 +17,8 @@ import { useBoards } from '@/features/stacks/boards/api';
 import { useStackParts } from '@/features/stacks/home/parts';
 import { useMyStatus, useMyStatusRealtime } from '@/features/stacks/members/api';
 import { JoinControls, LeaveStackDialog } from '@/features/stacks/members/JoinControls';
+import { PromotionProgressDialog } from '@/features/stacks/members/PromotionProgress';
+import { usePromotionRules } from '@/features/stacks/members/promotions';
 import { Menu, MenuItem } from '@/components/ui/Menu';
 import { useStack, useStackCounts } from '@/features/stacks/queries';
 import { useHomeEntry, useStackHomeRealtime } from '@/features/home/api';
@@ -152,6 +154,9 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
   const [reporting, setReporting] = useState(false);
   const [more, setMore] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [ranks, setRanks] = useState(false);
+  // 등업 규칙이 있으면 멤버에게 '등업 조건'
+  const hasRules = (usePromotionRules(stack.id).data ?? []).length > 0;
   const moreRef = useRef<HTMLButtonElement>(null);
   useCloseOnPick(parts.nav.id);
   const uid = useUserId();
@@ -205,6 +210,17 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
                 >
                   Stack 신고
                 </MenuItem>
+                {status.data.role === 'member' && hasRules && (
+                  <MenuItem
+                    icon={<ChevronsUp className="size-4" />}
+                    onSelect={() => {
+                      setMore(false);
+                      setRanks(true);
+                    }}
+                  >
+                    등업 조건
+                  </MenuItem>
+                )}
                 {!!status.data.role && (
                   <MenuItem
                     icon={<LogOut className="size-4" />}
@@ -220,6 +236,7 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
               </Menu>
               <ReportDialog open={reporting} onClose={() => setReporting(false)} type="stack" target={stack.id} />
               <LeaveStackDialog stack={stack} open={leaving} onClose={() => setLeaving(false)} />
+              <PromotionProgressDialog stackId={stack.id} open={ranks} onClose={() => setRanks(false)} />
             </FadeIn>
           )}
           <FadeIn className="shrink-0" delay={0.05}>

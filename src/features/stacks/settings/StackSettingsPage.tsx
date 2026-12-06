@@ -37,6 +37,8 @@ import { BannerField } from './BannerField';
 import { ReportsPanel } from '@/features/reports/ReportsPanel';
 import { AuditLogPanel } from './AuditLog';
 import { WelcomeSettings } from './WelcomeSettings';
+import { PromotionSettings, usePromotionsDraft } from './PromotionSettings';
+import { usePromotionRules } from '../members/promotions';
 import { Collapse } from '@/components/ui/Collapse';
 import { useStackTitle } from '@/hooks/usePageTitle';
 
@@ -80,10 +82,12 @@ function SettingsBody({ stack, status, sections, current }: { stack: StackSummar
   const classes = useClassesDraft(stack.id, serverClasses.data, status);
   const memberEdits = useMemberEditsDraft(stack.id);
   const boards = useBoardsDraft(stack.id, serverBoards.data);
+  const serverPromotions = usePromotionRules(stack.id);
+  const promotions = usePromotionsDraft(stack.id, serverPromotions.data, classes.list, serverClasses.data, status);
   const drafts = [
     ...(can('manage_info') ? [basic] : []),
     ...(can('manage_joins') ? [join] : []),
-    ...(can('manage_classes') ? [classes] : []),
+    ...(can('manage_classes') ? [classes, promotions] : []),
     ...(can('manage_boards') ? [boards] : []),
     ...(can('manage_classes') || role === 'owner' ? [memberEdits] : []),
   ];
@@ -121,9 +125,12 @@ function SettingsBody({ stack, status, sections, current }: { stack: StackSummar
       if (basic.dirty && can('manage_info')) newSlug = await basic.save();
       if (join.dirty && can('manage_joins')) await join.save();
       if (classes.dirty && can('manage_classes')) await classes.save();
+      // 등업 규칙은 클래스 다음 (새 클래스에 규칙을 걸 수 있게)
+      if (promotions.dirty && can('manage_classes')) await promotions.save();
       if (boards.dirty && can('manage_boards')) await boards.save();
       if (memberEdits.dirty) await memberEdits.save();
       await qc.invalidateQueries({ queryKey: ['stack-classes', stack.id] });
+      await qc.invalidateQueries({ queryKey: ['stack-promotions', stack.id] });
       await qc.invalidateQueries({ queryKey: ['stack-boards', stack.id] });
       await qc.invalidateQueries({ queryKey: ['stack-status', stack.id] });
       if (newSlug !== stack.slug) {
@@ -173,6 +180,8 @@ function SettingsBody({ stack, status, sections, current }: { stack: StackSummar
               />
             ) : current.id === 'classes' ? (
               <ClassesSettings draft={classes} disabled={scheduled} />
+            ) : current.id === 'promotion' ? (
+              <PromotionSettings draft={promotions} classes={classes.list} slug={stack.slug} disabled={scheduled} />
             ) : current.id === 'join' ? (
               <JoinSettings stack={stack} draft={join} locked={scheduled} />
             ) : current.id === 'reports' ? (

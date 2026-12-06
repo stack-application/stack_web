@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { AtSign, Bell, HandHeart, BellRing, CheckCheck, FileText, Flag, Heart, LogIn, Megaphone, MessageSquare, MoreHorizontal, Settings, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { AtSign, Bell, HandHeart, BellRing, CheckCheck, ChevronsUp, FileText, Flag, Heart, LogIn, Megaphone, MessageSquare, MoreHorizontal, Settings, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -211,7 +211,8 @@ function Row({ n, onOpen, onDelete }: { n: Notification; onOpen: () => void; onD
           {said ? (
             <span className="mt-0.5 line-clamp-2 block text-[13px] text-text-muted">{n.excerpt || <span className="text-text-subtle">(사진)</span>}</span>
           ) : (
-            n.excerpt && <span className="mt-0.5 line-clamp-2 block text-[13px] text-text-muted">{n.excerpt}</span>
+            // 등업: 클래스 이름은 위 문장에 이미 있음
+            n.excerpt && n.kind !== 'promoted' && <span className="mt-0.5 line-clamp-2 block text-[13px] text-text-muted">{n.excerpt}</span>
           )}
           <span className="mt-1 flex items-center gap-1.5 text-[11px] text-text-subtle">
             {n.stack && (
@@ -363,6 +364,7 @@ const KIND_BADGE: Record<NotificationKind, { icon: ReactNode; className: string 
   join_request: { icon: <UserPlus className="size-2.5" />, className: 'bg-success text-bg' },
   join_approved: { icon: <UserPlus className="size-2.5" />, className: 'bg-success text-bg' },
   welcome: { icon: <HandHeart className="size-2.5" />, className: 'bg-success text-bg' },
+  promoted: { icon: <ChevronsUp className="size-2.5" />, className: 'bg-success text-bg' },
   report: { icon: <Flag className="size-2.5" />, className: 'bg-danger text-bg' },
   friend_request: { icon: <Users className="size-2.5" />, className: 'bg-accent text-on-accent' },
   friend_accepted: { icon: <Users className="size-2.5" />, className: 'bg-success text-bg' },

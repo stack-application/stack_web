@@ -644,7 +644,9 @@ function Bubbles({
                         : mine
                           ? 'bg-accent text-on-accent'
                           : 'bg-surface-2 text-text',
-                      mine ? 'rounded-2xl rounded-br-md' : 'rounded-2xl rounded-bl-md',
+                      // 이어진 말풍선은 맨 아래 것만 꼬리 모서리 (위 것들은 둥글게)
+                      'rounded-2xl',
+                      !joinNext && (mine ? 'rounded-br-md' : 'rounded-bl-md'),
                       m.pending && 'opacity-60',
                       (open || flash === m.id) && 'ring-2 ring-border-strong',
                     )}

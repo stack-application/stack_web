@@ -17,6 +17,7 @@ export const PUSH_KINDS: { kind: NotificationKind; label: string; desc: string }
   { kind: 'message', label: '메시지', desc: '누군가 나에게 메시지를 보내면 (같은 사람 것은 하나로)' },
   { kind: 'join_request', label: '가입 신청', desc: '내가 가입을 받는 Stack 에 신청이 오면' },
   { kind: 'welcome', label: '환영 메시지', desc: '가입한 Stack 의 운영진이 환영 메시지를 켜 두었으면' },
+  { kind: 'promoted', label: '자동 등업', desc: '가입한 Stack 에서 조건을 채워 새 클래스가 되면' },
   { kind: 'join_approved', label: '가입 승인', desc: '내 가입 신청이 승인되면' },
   { kind: 'report', label: '신고 (운영진)', desc: '내가 처리하는 곳에 신고가 들어오면' },
 ];
