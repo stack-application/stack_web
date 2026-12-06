@@ -28,7 +28,25 @@ const linkOptions = (editable: boolean) => ({
   isAllowedUri: (url: string) => isSafeHref(url),
   HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' },
 });
-const imageExt = () => Image.configure({ inline: false, allowBase64: false, HTMLAttributes: { loading: 'lazy', decoding: 'async', 'data-zoomable': '' } });
+/** 사진 폭 (글 칸 폭의 %, 10~99 — 없으면 원래대로). 끌어서 바꿈 (ImageResize) */
+export const isImageSize = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 10 && v < 100;
+const PostImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      size: {
+        default: null,
+        parseHTML: (el) => {
+          const n = Number(el.getAttribute('data-size'));
+          return isImageSize(n) ? n : null;
+        },
+        // 정렬(text-align) style 과 합쳐짐
+        renderHTML: (a) => (isImageSize(a.size) ? { 'data-size': String(a.size), style: `width: ${a.size}%` } : {}),
+      },
+    };
+  },
+});
+const imageExt = () => PostImage.configure({ inline: false, allowBase64: false, HTMLAttributes: { loading: 'lazy', decoding: 'async', 'data-zoomable': '' } });
 
 /** 댓글에서 쓰는 것만 (블록 · 글자 모양). 보기 전에 이 밖의 것은 뺌 */
 export const COMMENT_NODES = new Set(['doc', 'paragraph', 'text', 'hardBreak', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'codeBlock', 'image', 'gallery', 'mention']);
@@ -88,7 +106,7 @@ export function baseExtensions({ editable, extra = [] }: { editable: boolean; ex
     BackgroundColor,
     // 정렬: 글 · 제목 · 사진 (Ctrl+Shift+L/E/R)
     TextAlign.configure({ types: ['heading', 'paragraph', 'image'], alignments: ['left', 'center', 'right'] }),
-    Image.configure({ inline: false, allowBase64: false, HTMLAttributes: { loading: 'lazy', decoding: 'async', 'data-zoomable': '' } }),
+    imageExt(),
     ...(editable
       ? [
           Placeholder.configure({
@@ -155,7 +173,7 @@ export function sanitizeDoc(doc: JSONContent, only?: { nodes: Set<string>; marks
       const size = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= 10000 ? v : null);
       const width = size(n.attrs.width);
       const height = size(n.attrs.height);
-      n = { ...n, attrs: { ...n.attrs, width: width && height ? width : null, height: width && height ? height : null } };
+      n = { ...n, attrs: { ...n.attrs, width: width && height ? width : null, height: width && height ? height : null, size: isImageSize(n.attrs.size) ? n.attrs.size : null } };
     }
     // 정렬 · 색은 정해진 값만 (그대로 style 로 들어가므로)
     if (n.attrs && 'textAlign' in n.attrs && n.attrs.textAlign != null && !isAlign(n.attrs.textAlign)) n = { ...n, attrs: { ...n.attrs, textAlign: null } };

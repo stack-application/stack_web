@@ -83,6 +83,7 @@
 - 글 좋아요: `stack_post_likes` · `toggle_post_like` (내 것만 보임, 개수는 트리거). 공지: `set_post_notice` (manage_boards) → 게시판 · 전체 글 맨 위 고정 (`useNotices`, 일반 목록에서는 빠짐).
 - 게시판 보기 형태(`stack_boards.layout`): list → 표/목록, gallery → 대표 사진 바둑판, feed → 앞부분 카드. 대표 사진은 `stack_posts.thumb_path` (첫 우리 저장소 사진, 트리거가 채움).
 - 글 · 댓글 사진은 올릴 때 가로 · 세로 크기(`width` · `height` 속성)도 저장 → 받기 전에 비율대로 자리를 잡아 아래 글이 밀리지 않음 (`sanitizeDoc` 이 알맞은 숫자만 남김). 사진을 넣는 새 기능도 크기를 같이 넣는다.
+- 사진 크기: 쓸 때 사진을 고르면 양옆 손잡이를 끌어서 (`ImageResize`, 글 · 홈 · 환영 메시지). 글 칸 폭의 % 로 `size` 속성(10~99, 없으면 원래 크기) → `style="width: N%"`. `sanitizeDoc` 이 정수만 남김. 손잡이를 두 번 누르면 원래 크기, 가운데 정렬이면 양쪽으로 함께.
 - 파일 블록 `file` (`editor/blocks/FileBlock.tsx` · `features/posts/files.ts`): 글 · 홈 · 메시지에만 (**댓글은 사진만** — `PostEditor`/`PostContent` 의 `files`, 메시지는 `MESSAGE_NODES` · `MESSAGE_SLASH_ITEMS`). 버킷 `post-files` `<stack>/<uid>/<uuid>.<확장자>` · `message-files` `<uid>/<uuid>.<확장자>`, 25MB, 정해진 확장자만 (저장소 정책 · `files.ts` TYPES · `enqueue_storage_deletion` 정규식 같이). 원래 이름은 블록 속성, 내려받기는 `?download=이름`. 올리기는 사진이면 사진 블록, 아니면 파일 블록. 메시지 보내기는 파일 주소도 보낸 사람 폴더인지 확인.
 - 글 · 댓글 사진은 누르면 `Lightbox` (`src/components/image`) — 제자리에서 커지고 돌아감. 크게 볼 사진은 `img[data-zoomable]` (Image 확장 HTMLAttributes).
 - 블록 손잡이: 마우스는 `DragHandle`(올리면 보임), 손가락 기기(`pointer: coarse`)는 커서가 있는 블록 옆 `TouchGrip`. 에디터 왼쪽 여백은 손가락 기기에서 화면 여백만큼.

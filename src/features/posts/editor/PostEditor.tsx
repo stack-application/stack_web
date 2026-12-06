@@ -19,6 +19,7 @@ import { bgColor, COLOR_NAME, isBgColor, isTextColor, PALETTE, textColor } from 
 import { baseExtensions, COMMENT_MARKS, COMMENT_NODES, commentExtensions, MESSAGE_NODES, dropAutoTrailing, isSafeHref, sanitizeDoc } from './extensions';
 import { COMMENT_SLASH_ITEMS, MESSAGE_SLASH_ITEMS, SLASH_ITEMS, SlashCommand, slashFile, slashGallery, slashImage, SlashMenu, type SlashItem } from './slash';
 import { MobileToolbar } from './MobileToolbar';
+import { ImageResize } from './ImageResize';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { GALLERY_MAX, uploadImages } from './blocks/Gallery';
 import { TableMenu } from './TableMenu';
@@ -247,6 +248,8 @@ export function PostEditor({
 
         <Toolbar editor={editor} colors={!comment} />
         {!comment && <TableMenu editor={editor} />}
+        {/* 사진을 고르면 양옆 손잡이로 크기 바꾸기 */}
+        {!comment && <ImageResize editor={editor} />}
         <EditorContent editor={editor} />
         <SlashMenu editor={editor} />
         {/* 손가락 기기: 키보드 위 글쓰기 도구 ('/' 를 치기 어려워서 — 블록 넣기 · 사진 · 서식) */}
