@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { AppWindow, Download, Ellipsis, EllipsisVertical, ExternalLink, Link2, Menu, MonitorDown, Share, SquarePlus } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
+import { IosPointer, IosSteps, iosKind, type IosKind } from './IosGuide';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { toast } from '@/components/ui/Toaster';
@@ -111,6 +112,28 @@ export function InstallGuide({ open, onClose, env }: { open: boolean; onClose: (
   const steps = STEPS[env];
   const canOpen = env === 'inapp-kakao' || env === 'inapp-android';
   const canCopy = env.startsWith('inapp') || env === 'unsupported';
+  // 아이폰 · 아이패드: 그림으로 한 단계씩 + 실제 화면에 화살표
+  const ios = env === 'ios';
+  const [kind] = useState<IosKind>(() => (typeof navigator !== 'undefined' ? iosKind() : 'safari'));
+  const [pointing, setPointing] = useState(false);
+  const stopPointing = useCallback(() => setPointing(false), []);
+  if (ios)
+    return (
+      <>
+        <Dialog open={open} onClose={onClose} title="홈 화면에 Stack 추가하기" description="세 번만 누르면 앱처럼 쓸 수 있어요.">
+          <IosSteps
+            key={open ? 'open' : 'closed'}
+            kind={kind}
+            onClose={onClose}
+            onTry={() => {
+              onClose();
+              setPointing(true);
+            }}
+          />
+        </Dialog>
+        <IosPointer kind={kind} show={pointing} onDone={stopPointing} />
+      </>
+    );
   return (
     <Dialog open={open} onClose={onClose} title="Stack 앱 설치" description={DESC[env]}>
       {steps && (
