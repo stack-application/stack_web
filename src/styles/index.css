@@ -808,12 +808,12 @@
     padding: 10px 12px;
   }
 
-  /* 쓰는 중 */
-  .post-content.ProseMirror img.ProseMirror-selectednode {
+  /* 쓰는 중 (고른 사진 · 구분선 표시는 쓸 때만 — 보기에서는 첫 블록이 사진이면 처음부터 골라진 상태라 테두리가 보였음) */
+  .post-content.ProseMirror[contenteditable='true'] img.ProseMirror-selectednode {
     outline: 2px solid var(--c-accent);
     outline-offset: 2px;
   }
-  .post-content.ProseMirror hr.ProseMirror-selectednode {
+  .post-content.ProseMirror[contenteditable='true'] hr.ProseMirror-selectednode {
     border-top-color: var(--c-accent);
   }
   .post-content .is-empty::before {
