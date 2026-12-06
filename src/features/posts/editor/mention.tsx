@@ -12,6 +12,7 @@ import { Layer } from '@/components/ui/Layer';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import { Spinner } from '@/components/ui/Spinner';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NameTag } from '@/features/looks/NameTag';
 import { avatarOf } from '@/features/stacks/members/api';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
@@ -261,7 +262,7 @@ export function MentionMenu({ editor }: { editor: Editor }) {
                     {i === index && <motion.span layoutId="mention-active" className="absolute inset-0 z-0 rounded-lg bg-surface-2" transition={spring.snappy} />}
                     <UserAvatar userId={p.id} name={p.name} url={p.avatarUrl} className="relative z-[1] size-7 text-[12px]" />
                     <span className="relative z-[1] min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium">{p.name}</span>
+                      <NameTag userId={p.id} name={p.name} className="flex text-[13px] font-medium" />
                       <span className="block truncate text-[11px] text-text-subtle">@{p.handle}</span>
                     </span>
                     {p.member && <span className="relative z-[1] shrink-0 text-[10.5px] text-text-subtle">멤버</span>}

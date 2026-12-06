@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { Swap } from '@/components/ui/Swap';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NameTag } from '@/features/looks/NameTag';
 import { signInWithGoogle } from '@/features/auth/api';
 import { useUserId } from '@/features/auth/session';
 import { useMe } from '@/features/auth/useMe';
@@ -68,7 +69,7 @@ function MeCard({ c, stackId }: { c: ProfileConfig; stackId: string }) {
         </div>
         <div className="min-w-0">
           <div className={cn('flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1', center && 'justify-center')}>
-            <span className="truncate text-[16px] font-semibold tracking-tight">{me.displayName}</span>
+            <NameTag userId={me.id} name={me.displayName} className="text-[16px] font-semibold tracking-tight" />
             {c.showRole && (
               <span
                 className={cn(

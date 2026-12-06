@@ -8,6 +8,7 @@ import { toast } from '@/components/ui/Toaster';
 import { Swap } from '@/components/ui/Swap';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NameTag } from '@/features/looks/NameTag';
 import { signInWithGoogle, signOut } from '@/features/auth/api';
 import { useAuth } from '@/features/auth/session';
 import { useMe } from '@/features/auth/useMe';
@@ -92,7 +93,7 @@ export function SidebarFooter({ compact = false }: { compact?: boolean }) {
                   <span className="h-3.5 w-24 animate-pulse rounded bg-surface-2" />
                 ) : profile ? (
                   <span className="min-w-0">
-                    <span className="block truncate text-[13px] font-medium">{profile.displayName}</span>
+                    <NameTag userId={profile.id} name={profile.displayName} className="flex text-[13px] font-medium" />
                     <span className="block truncate text-xs text-text-subtle">@{profile.handle}</span>
                   </span>
                 ) : (
