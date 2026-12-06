@@ -40,6 +40,8 @@ export const router = createBrowserRouter(
         { path: 'messages', lazy: async () => ({ Component: (await import('@/features/messages/MessagesPage')).MessagesPage }) },
         { path: 'messages/:handle', lazy: async () => ({ Component: (await import('@/features/messages/MessagesPage')).MessagesPage }) },
         { path: 'saved', lazy: async () => ({ Component: (await import('@/features/bookmarks/SavedPage')).SavedPage }) },
+        { path: 'shop', lazy: async () => ({ Component: (await import('@/features/shop/ShopPage')).ShopPage }) },
+        { path: 'events', lazy: async () => ({ Component: (await import('@/features/events/EventsPage')).EventsPage }) },
         { path: 'friends', lazy: async () => ({ Component: (await import('@/features/friends/FriendsPage')).FriendsPage }) },
         // 프로필 (이름 · 사진을 누르면)
         { path: 'u/:handle', lazy: async () => ({ Component: (await import('@/features/profile/ProfilePage')).ProfilePage }) },

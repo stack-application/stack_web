@@ -21,6 +21,7 @@ import { useIntro } from './intro';
 import { IntroReveal } from './IntroReveal';
 import { InstallAsk } from '@/features/pwa/InstallAsk';
 import { InAppNotices } from '@/features/notifications/InAppNotices';
+import { useDailyCheckIn } from '@/features/shop/api';
 import { DockedSidebar, FlyoutSidebar, PeekSidebar } from './DesktopSidebar';
 import { MobileDrawer } from './MobileDrawer';
 import { PageTransition } from './PageTransition';
@@ -81,6 +82,8 @@ export function AppShell() {
   useScrollMemory(`${area}|${pagePath}`, area);
 
   useMeRealtime();
+  // 오늘 처음 열면 출석 포인트
+  useDailyCheckIn();
   useMyStacksRealtime();
   useStackBadgesRealtime((useMyStacks().data ?? []).map((s) => s.id));
   useNotificationsRealtime();

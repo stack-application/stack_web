@@ -180,7 +180,7 @@ function AvatarEditor({ me }: { me: MyProfile }) {
         )}
       >
         <Swap id={me.avatarUrl ?? 'none'}>
-          <UserAvatar name={me.displayName} url={me.avatarUrl} className="size-24 text-3xl" />
+          <UserAvatar userId={me.id} name={me.displayName} url={me.avatarUrl} className="size-24 text-3xl" />
         </Swap>
         <span
           className={cn(

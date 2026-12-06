@@ -4,7 +4,7 @@ import { spring } from '@/lib/motion';
 import { applyPlannedScroll } from './scrollMemory';
 
 /** 사이드바 메뉴 순서 (위 → 아래) */
-const SIDEBAR_ORDER = ['/search', '/', '/notifications', '/messages', '/explore', '/saved', '/new', '/settings'];
+const SIDEBAR_ORDER = ['/search', '/', '/notifications', '/messages', '/explore', '/saved', '/shop', '/events', '/new', '/settings'];
 /** 휴대폰 바텀 내비게이션 순서 (왼 → 오) */
 const BOTTOM_ORDER = ['/', '/explore', '/notifications', '/settings'];
 

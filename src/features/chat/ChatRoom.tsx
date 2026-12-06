@@ -4,6 +4,7 @@ import { Copy, Crown, LogIn, MoreHorizontal, Pencil, Reply, ShieldCheck, Trash2 
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NameTag } from '@/features/looks/NameTag';
 import { LoadMore } from '@/components/ui/LoadMore';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import { toast } from '@/components/ui/Toaster';
@@ -176,16 +177,16 @@ export function ChatRoom({ stack, board }: { stack: StackSummary; board: Board }
                             {!cont &&
                               (m.author.handle ? (
                                 <Link to={profileHref(m.author.handle)} aria-label={`${m.author.name} 프로필`}>
-                                  <UserAvatar name={m.author.name} url={m.author.avatarUrl} className="size-9 text-[13px]" />
+                                  <UserAvatar userId={m.author.id} name={m.author.name} url={m.author.avatarUrl} className="size-9 text-[13px]" />
                                 </Link>
                               ) : (
-                                <UserAvatar name={m.author.name} url={null} className="size-9 text-[13px]" />
+                                <UserAvatar userId={m.author.id} name={m.author.name} url={null} className="size-9 text-[13px]" />
                               ))}
                           </span>
                           <div className="min-w-0 flex-1">
                             {!cont && (
                               <p className="flex items-baseline gap-2">
-                                <span className="truncate text-[13.5px] font-semibold">{m.author.name}</span>
+                                <NameTag userId={m.author.id} name={m.author.name} className="text-[13.5px] font-semibold" />
                                 <PersonBadges person={people.get(m.author.id)} classes={classes} />
                                 <span className="shrink-0 text-[11px] text-text-subtle tabular-nums">{timeLabel(m.createdAt)}</span>
                               </p>

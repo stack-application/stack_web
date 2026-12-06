@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 're
 import { Link, useNavigate, useParams } from 'react-router';
 import { pinsNotices, useNotices, usePosts, usePostsRealtime, type PostListItem } from '@/features/posts/api';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NameTag } from '@/features/looks/NameTag';
 import { findPrefix, PrefixChip } from '@/features/stacks/boards/PrefixChip';
 import { Collapse } from '@/components/ui/Collapse';
 import { LoadMore } from '@/components/ui/LoadMore';
@@ -76,6 +77,7 @@ export function PostsWidget({ widget, measureRef }: { widget: WidgetRow; measure
     excerpt: p.excerpt,
     thumbUrl: p.thumbUrl,
     author: p.author.displayName,
+    authorId: p.author.id,
     authorAvatar: p.author.avatarUrl,
     createdAt: p.createdAt,
     views: p.views,
@@ -534,8 +536,8 @@ function Table({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open: Op
               <Title c={c} p={p} />
               {c.colAuthor && (
                 <span className="flex min-w-0 items-center justify-center gap-1.5 text-[13px]">
-                  <UserAvatar name={p.author} url={p.authorAvatar} className="size-5 text-[10px]" />
-                  <span className="truncate">{p.author}</span>
+                  <UserAvatar userId={p.authorId} name={p.author} url={p.authorAvatar} className="size-5 text-[10px]" />
+                  <NameTag userId={p.authorId} name={p.author} />
                 </span>
               )}
               {c.colDate && <span className={cell}>{formatPostDate(p.createdAt, c.dateFormat)}</span>}
@@ -557,8 +559,8 @@ function Meta({ c, p }: { c: PostsConfig; p: PostItem }) {
   if (c.colAuthor)
     parts.push(
       <span key="a" className="inline-flex min-w-0 items-center gap-1">
-        <UserAvatar name={p.author} url={p.authorAvatar} className="size-4 text-[8px]" />
-        <span className="truncate">{p.author}</span>
+        <UserAvatar userId={p.authorId} name={p.author} url={p.authorAvatar} className="size-4 text-[8px]" />
+        <NameTag userId={p.authorId} name={p.author} />
       </span>,
     );
   if (c.colDate) parts.push(<span key="d">{formatPostDate(p.createdAt, c.dateFormat)}</span>);
@@ -709,8 +711,8 @@ function FeedList({ c, posts, open }: { c: PostsConfig; posts: PostItem[]; open:
         >
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-[12px] text-text-subtle">
-              <UserAvatar name={p.author} url={p.authorAvatar} className="size-5 text-[10px]" />
-              <span className="truncate text-text-muted">{p.author}</span>
+              <UserAvatar userId={p.authorId} name={p.author} url={p.authorAvatar} className="size-5 text-[10px]" />
+              <NameTag userId={p.authorId} name={p.author} className="text-text-muted" />
               <span aria-hidden>·</span>
               <span className="shrink-0 tabular-nums">{formatPostDate(p.createdAt, 'relative')}</span>
             </div>

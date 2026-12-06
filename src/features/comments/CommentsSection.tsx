@@ -8,6 +8,7 @@ import { ReportDialog } from '@/features/reports/ReportDialog';
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NameTag } from '@/features/looks/NameTag';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { Button } from '@/components/ui/Button';
 import { Collapse } from '@/components/ui/Collapse';
@@ -281,6 +282,7 @@ function CommentRow({
         </button>
       )}
       <UserAvatar
+        userId={c.deleted ? null : c.author?.id}
         name={c.deleted ? '?' : name}
         url={c.deleted ? null : (c.author?.avatarUrl ?? null)}
         className={cn('relative', size === 'root' ? 'size-9 text-[14px]' : 'size-7 text-[12px]', c.deleted && 'opacity-50')}
@@ -310,8 +312,8 @@ function CommentRow({
           <>
             <div className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-5">
               {c.author?.handle ? (
-                <Link to={profileHref(c.author.handle)} className="font-semibold hover:underline">
-                  {name}
+                <Link to={profileHref(c.author.handle)} className="inline-flex min-w-0 font-semibold hover:underline">
+                  <NameTag userId={c.author.id} name={name} title />
                 </Link>
               ) : (
                 <span className="font-semibold">{name}</span>
@@ -519,7 +521,7 @@ function Composer({
 
   return (
     <div className="flex gap-3">
-      <UserAvatar name={me?.displayName ?? '나'} url={me?.avatarUrl ?? null} className={cn(small ? 'size-7 text-[12px]' : 'size-9 text-[14px]')} />
+      <UserAvatar userId={me?.id} name={me?.displayName ?? '나'} url={me?.avatarUrl ?? null} className={cn(small ? 'size-7 text-[12px]' : 'size-9 text-[14px]')} />
       <div data-editor-box className="min-w-0 flex-1 cursor-text rounded-xl border border-border bg-surface px-3.5 pt-2.5 pb-2 transition-colors focus-within:border-accent">
         {replyTo && replyTo.id !== parentId && <p className="mb-1 text-[12px] text-accent">@{replyTo.author?.displayName ?? '(탈퇴한 사용자)'} 님에게 답글</p>}
         <PostEditor

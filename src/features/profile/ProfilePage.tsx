@@ -7,6 +7,7 @@ import { Menu, MenuItem } from '@/components/ui/Menu';
 import { toast } from '@/components/ui/Toaster';
 import { StackAvatar } from '@/components/StackAvatar';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NameTag } from '@/features/looks/NameTag';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { LoadMore } from '@/components/ui/LoadMore';
 import { Swap } from '@/components/ui/Swap';
@@ -70,11 +71,13 @@ export function ProfilePage() {
               </motion.div>
             )}
             <div className={cn('flex gap-4', p!.bannerUrl ? '-mt-10 items-start px-4' : 'items-center')}>
-              <UserAvatar name={p!.displayName} url={p!.avatarUrl} className={cn('size-20 shrink-0 text-[30px]', p!.bannerUrl && 'ring-4 ring-bg')} />
+              <UserAvatar userId={p!.id} name={p!.displayName} url={p!.avatarUrl} className={cn('size-20 shrink-0 text-[30px]', p!.bannerUrl && 'ring-4 ring-bg')} />
               {/* 배너가 있으면 배너 바로 아래부터 (겹치지 않게) */}
               <div className={cn('flex min-w-0 flex-1 items-start gap-3', p!.bannerUrl && 'pt-12')}>
                 <div className="min-w-0 flex-1">
-                  <h1 className="truncate text-2xl leading-tight font-semibold tracking-tight">{p!.displayName}</h1>
+                  <h1 className="flex min-w-0 text-2xl leading-tight font-semibold tracking-tight">
+                    <NameTag userId={p!.id} name={p!.displayName} title />
+                  </h1>
                   <p className="mt-0.5 truncate text-[14px] text-text-muted">@{p!.handle}</p>
                   <p className="mt-1 text-[12.5px] text-text-subtle">{formatJoined(p!.createdAt)} 가입</p>
                 </div>

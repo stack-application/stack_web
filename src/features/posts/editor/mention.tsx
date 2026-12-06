@@ -259,7 +259,7 @@ export function MentionMenu({ editor }: { editor: Editor }) {
                     className={cn('relative flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left', i === index ? 'text-text' : 'text-text-muted')}
                   >
                     {i === index && <motion.span layoutId="mention-active" className="absolute inset-0 z-0 rounded-lg bg-surface-2" transition={spring.snappy} />}
-                    <UserAvatar name={p.name} url={p.avatarUrl} className="relative z-[1] size-7 text-[12px]" />
+                    <UserAvatar userId={p.id} name={p.name} url={p.avatarUrl} className="relative z-[1] size-7 text-[12px]" />
                     <span className="relative z-[1] min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium">{p.name}</span>
                       <span className="block truncate text-[11px] text-text-subtle">@{p.handle}</span>

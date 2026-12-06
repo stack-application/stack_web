@@ -50,7 +50,7 @@ export function BottomNav() {
           active={active === 'me'}
           icon={
             <Swap id={me.data ? 'user' : 'guest'}>
-              {me.data ? <UserAvatar name={me.data.displayName} url={me.data.avatarUrl} className="size-[22px] text-[10px]" /> : <User className="size-5" />}
+              {me.data ? <UserAvatar userId={me.data.id} name={me.data.displayName} url={me.data.avatarUrl} className="size-[22px] text-[10px]" /> : <User className="size-5" />}
             </Swap>
           }
         />

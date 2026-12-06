@@ -76,6 +76,14 @@ export function FakeStackPlayground() {
         { id: 'c3', name: '새싹', color: '#6ECF9A', position: 1, permissions: [], hoist: false },
       ];
       qc.setQueryData(['stack-classes', fake.id], cls);
+      // 상점: 내 포인트 · 가진 물건 (화면 확인용)
+      for (const k of ['wallet', 'my-items']) qc.setQueryDefaults([k], { staleTime: Infinity });
+      qc.setQueryData(['wallet', uid], { balance: 2480, earned: 3100, streak: 6, lastCheckIn: null });
+      qc.setQueryData(['my-items', uid], {
+        owned: new Set(['frame_glow', 'effect_shine', 'title_star']),
+        equipped: { frame: 'frame_glow', effect: 'effect_shine', title: 'title_star' },
+        titleText: '새벽 수다러',
+      });
       // 자동 등업: 새싹(가입하면 바로) → 디자이너(조건) · 등업 조건 창의 내 진행
       qc.setQueryDefaults(['stack-promotions'], { staleTime: Infinity });
       qc.setQueryDefaults(['promotion-progress'], { staleTime: Infinity });

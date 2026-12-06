@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NameTag } from '@/features/looks/NameTag';
 import { IconButton } from '@/components/ui/IconButton';
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu';
 import { Swap } from '@/components/ui/Swap';
@@ -133,9 +134,9 @@ function FriendRow({ f }: { f: Friend }) {
   return (
     <div className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-2/50">
       <Link to={profileHref(f.handle)} className="flex min-w-0 flex-1 items-center gap-3">
-        <UserAvatar name={f.name} url={f.avatarUrl} className="size-10 shrink-0 text-[15px]" />
+        <UserAvatar userId={f.id} name={f.name} url={f.avatarUrl} className="size-10 shrink-0 text-[15px]" />
         <span className="min-w-0">
-          <span className="block truncate text-[14.5px] font-medium">{f.name}</span>
+          <NameTag userId={f.id} name={f.name} className="flex text-[14.5px] font-medium" />
           <span className="block truncate text-[12.5px] text-text-subtle">@{f.handle}</span>
         </span>
       </Link>

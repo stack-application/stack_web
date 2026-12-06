@@ -13,6 +13,7 @@ import { Select } from '@/components/ui/Select';
 import { Swap } from '@/components/ui/Swap';
 import { toast } from '@/components/ui/Toaster';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NameTag } from '@/features/looks/NameTag';
 import { useUserId } from '@/features/auth/session';
 import { formatDay } from '@/features/widgets/profile/profileConfig';
 import { cn } from '@/lib/cn';
@@ -325,12 +326,12 @@ function MemberRow({
       className="flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-surface-2/50"
     >
       <Link to={profileHref(m.handle)} aria-label={`${m.displayName} 프로필`} className="shrink-0 rounded-full">
-        <UserAvatar name={m.displayName} url={m.avatarUrl} className="size-9 text-sm" />
+        <UserAvatar userId={m.userId} name={m.displayName} url={m.avatarUrl} className="size-9 text-sm" />
       </Link>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <Link to={profileHref(m.handle)} className="truncate text-[14px] font-medium hover:underline" style={top ? { color: top.color } : undefined}>
-            {m.displayName}
+          <Link to={profileHref(m.handle)} className="flex min-w-0 text-[14px] font-medium hover:underline" style={top ? { color: top.color } : undefined}>
+            <NameTag userId={m.userId} name={m.displayName} />
           </Link>
           {v.role !== 'member' && (
             <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent">

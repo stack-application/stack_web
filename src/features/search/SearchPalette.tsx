@@ -187,7 +187,7 @@ function Palette({ onClose }: { onClose: () => void }) {
           group: '사람',
           label: p.name,
           hint: `@${p.handle}`,
-          icon: <UserAvatar name={p.name} url={p.avatarUrl} className="size-5 text-[10px]" />,
+          icon: <UserAvatar userId={p.id} name={p.name} url={p.avatarUrl} className="size-5 text-[10px]" />,
           to: `/u/${p.handle}`,
         }))
       : [];

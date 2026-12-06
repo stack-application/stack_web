@@ -108,6 +108,14 @@
 - 댓글 반응: `stack_comment_reactions`(나만) + `stack_comments.reaction_counts`(트리거) · `toggle_comment_reaction` (모든 이모지 — 아래 반응 참고).
 - 환영 메시지: `stack_welcomes` · `save_stack_welcome`(manage_info, 블록 에디터 내용 · 사진은 그 Stack 저장소만) · `dismiss_stack_welcome`. 새 멤버에게 알림 `welcome`(보낸 사람 없음 = Stack) + 첫 화면 `WelcomeCard`(가입 14일 · 닫으면 끝). 사진 정리 함수가 `stack_welcomes` 도 찾음.
 
+## 포인트 · 상점 · 배지 · 이벤트
+- **화면에서는 '포인트'** (서버 이름은 `wallets` · `block_ledger` · `give_blocks` — 화면 문구에 '블록' 쓰지 않음). 아이콘은 입체 동전 `PointCoin3D` (`features/looks/icons3d.tsx`, 그림 재질 색은 index.css `.ill3d` 변수, 그림자 없음).
+- 모으기는 서버만: 가입 100 · 출석 `check_in` 10 (7일 연속 +30, 앱을 열 때 `useDailyCheckIn`) · 글 5 · 댓글 1 (멤버 5명 이상 Stack, 하루 한도) · 좋아요 받기 2 (누른 사람마다 글 하나에 한 번, 가입 3일 넘은 계정). 지우거나 가린 글 · 댓글로 받은 것은 돌려받음. 멤버 수는 `public.stack_stats`.
+- 상점 `/shop` (`features/shop`): `shop_items`(frame · effect · title) · `buy_shop_item`(사고 바로 착용) · `equip_shop_item` · 착용 `user_looks`. 모양은 id 로 `features/looks/catalog.tsx` + index.css (`.avatar-frame.frame-*` · `.name-fx-*` · `.title-chip.title-*`). **테두리에는 빛 번짐 없음** (빛은 닉네임 효과만), 싼 것은 가만히 · 비쌀수록 움직임. 판매를 끝낼 때는 지우지 말고 `active = false`. 등급(일반 · 고급 · 희귀 · 전설)은 가격으로 (`shop/tiers.ts`), 사면 `PurchaseCelebration`.
+- 칭호: 글자는 직접 (`set_title_text`, 12자), 상점에서는 칭호 디자인(앞 아이콘 · 바탕)을 삼. 글자나 디자인이 없으면 안 보임.
+- 이름 · 사진을 보여 주는 곳은 **`UserAvatar` 에 `userId`**, 이름은 **`NameTag`** (`features/looks/NameTag.tsx`: 효과 · 배지 · `title` 이면 칭호). 꾸미기는 `useLooks` 가 화면의 사람들을 한 번에 불러옴 (`looks_of`, 비로그인도). **이름을 보여 주는 새 화면도 이것으로.**
+- 배지 `badges` · `user_badges` (누구나 보임), 모양은 `BADGE_LOOK` (입체 아이콘). 이벤트 `site_events` (`/events`, 피드 위 `EventStrip`) — `signup_badge` 면 기간 안에 가입한 사람에게 그 배지 (`profiles` 트리거).
+
 ## 자동 등업
 - 규칙 `stack_promotion_rules` (클래스마다 하나: 가입 며칠 · 방문한 날 · 글 · 댓글 수, 0 = 안 봄 · 모두 채워야, `replace_lower` = 등업 규칙이 있는 더 낮은 클래스는 뺌) · `save_stack_promotions` (manage_classes, 운영진이 아니면 내 최고 클래스 이상 규칙은 그대로). 설정 > 자동 등업 (`settings/PromotionSettings.tsx`, 저장 막대에서 클래스 다음에 저장). 운영 권한이 있는 클래스는 조건 없이 못 줌(화면에서 막음).
 - 검사 `private.apply_promotions(stack, user?)`: 글 · 댓글 쓸 때 · 가입할 때 · 방문한 날이 늘 때(`mark_stack_read`, 한국 날짜 하루 한 번 → `stack_member_visits`) 그 사람만, 규칙 저장 때 모든 멤버. **일반 멤버(role member)만**. 한 번 준 클래스는 `private.stack_promotion_done` 에 남겨 운영진이 빼도 다시 안 줌. 저절로 준 클래스는 운영 기록에 안 남김(`stack.auto_promotion` 설정), 규칙 바꾸기는 `promotion.*`.

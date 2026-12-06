@@ -5,6 +5,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { StackAvatar } from '@/components/StackAvatar';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NameTag } from '@/features/looks/NameTag';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { DashedBorder } from '@/components/ui/DashedBorder';
 import { LoadMore } from '@/components/ui/LoadMore';
@@ -25,6 +26,7 @@ import { SaveButton } from '@/features/bookmarks/SaveButton';
 import { spring } from '@/lib/motion';
 import { toggleFeedLike, useFeed, useFeedRealtime, type FeedItem, type FeedSort } from './api';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { EventStrip } from '@/features/events/EventsPage';
 
 /**
  * 피드 (/): 가입한 Stack 들의 글을 한곳에
@@ -75,6 +77,8 @@ export function FeedPage() {
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">피드</h1>
           <p className="mt-1.5 text-[15px] text-text-muted">가입한 Stack 의 새 글이 여기에 모여요.</p>
+          {/* 진행 중인 사이트 이벤트 (닫으면 그 이벤트는 다시 안 보임) */}
+          <EventStrip className="mt-4" />
 
           {stacks.length > 0 && (
             <>
@@ -298,13 +302,13 @@ export function FeedCard({
               onClick={(e) => e.stopPropagation()}
               className="inline-flex min-w-0 items-center gap-1.5 rounded-md hover:text-text"
             >
-              <UserAvatar name={p.author.displayName} url={p.author.avatarUrl} className="size-5 text-[10px]" />
-              <span className="truncate text-text-muted hover:text-text">{p.author.displayName}</span>
+              <UserAvatar userId={p.author.id} name={p.author.displayName} url={p.author.avatarUrl} className="size-5 text-[10px]" />
+              <NameTag userId={p.author.id} name={p.author.displayName} className="text-text-muted hover:text-text" />
             </Link>
           ) : (
             <span className="inline-flex min-w-0 items-center gap-1.5">
-              <UserAvatar name={p.author.displayName} url={p.author.avatarUrl} className="size-5 text-[10px]" />
-              <span className="truncate text-text-muted">{p.author.displayName}</span>
+              <UserAvatar userId={p.author.id} name={p.author.displayName} url={p.author.avatarUrl} className="size-5 text-[10px]" />
+              <NameTag userId={p.author.id} name={p.author.displayName} className="text-text-muted" />
             </span>
           )}
           <span className="ml-auto inline-flex items-center gap-1">

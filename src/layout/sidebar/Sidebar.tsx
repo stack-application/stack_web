@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { Bell, Bookmark, ChevronRight, Clock3, Compass, MessageCircle, Newspaper, Plus, Search, ShieldCheck, UserPlus } from 'lucide-react';
+import { Bell, Bookmark, ChevronRight, PartyPopper, ShoppingBag, Clock3, Compass, MessageCircle, Newspaper, Plus, Search, ShieldCheck, UserPlus } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { CountBadge } from '@/components/ui/CountBadge';
 import { Pop, Swap } from '@/components/ui/Swap';
@@ -27,6 +27,7 @@ import { useUnreadCount } from '@/features/notifications/api';
 import { useUnreadMessages } from '@/features/messages/api';
 import { useFriends } from '@/features/friends/api';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NameTag } from '@/features/looks/NameTag';
 import { useIsSiteAdmin } from '@/features/reports/api';
 
 /**
@@ -84,6 +85,8 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
                     <NavItem to="/messages" icon={<MessageCircle className="size-4" />} label="메시지" active={pathname.startsWith('/messages')} unread={unreadMessages} badgeLabel="안 읽은 메시지" />
                     <NavItem to="/explore" icon={<Compass className="size-4" />} label="Stack 탐색" active={pathname.startsWith('/explore')} />
                     {uid && <NavItem to="/saved" icon={<Bookmark className="size-4" />} label="저장한 글" active={pathname === '/saved'} />}
+                    <NavItem to="/shop" icon={<ShoppingBag className="size-4" />} label="상점" active={pathname === '/shop'} />
+                    <NavItem to="/events" icon={<PartyPopper className="size-4" />} label="이벤트" active={pathname === '/events'} />
                     {isAdmin && <NavItem to="/admin" icon={<ShieldCheck className="size-4" />} label="운영" active={pathname.startsWith('/admin')} />}
                   </motion.nav>
                   <MyStacks />
@@ -154,8 +157,8 @@ function MyFriends() {
                   pathname === `/messages/${f.handle}` ? 'bg-surface-2 text-text' : 'text-text-muted hover:text-text',
                 )}
               >
-                <UserAvatar name={f.name} url={f.avatarUrl} className="size-6 shrink-0 text-[11px]" />
-                <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                <UserAvatar userId={f.id} name={f.name} url={f.avatarUrl} className="size-6 shrink-0 text-[11px]" />
+                <NameTag userId={f.id} name={f.name} className="min-w-0 flex-1" />
               </Link>
             </motion.li>
           ))}

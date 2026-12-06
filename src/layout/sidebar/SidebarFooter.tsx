@@ -45,7 +45,7 @@ export function SidebarFooter({ compact = false }: { compact?: boolean }) {
   const avatar = loading ? (
     <span className="size-8 shrink-0 animate-pulse rounded-full bg-surface-2" />
   ) : profile ? (
-    <UserAvatar name={profile.displayName} url={profile.avatarUrl} className="size-8 text-sm" />
+    <UserAvatar userId={profile.id} name={profile.displayName} url={profile.avatarUrl} className="size-8 text-sm" />
   ) : (
     <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-2 text-text-subtle">
       <User className="size-4" />

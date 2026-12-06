@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { markPostNotificationsRead } from '@/features/notifications/api';
 import { Link, useNavigate, useParams } from 'react-router';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NameTag } from '@/features/looks/NameTag';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { Pop } from '@/components/ui/Swap';
 import { Button } from '@/components/ui/Button';
@@ -188,18 +189,20 @@ function Article({ stack, post }: { stack: StackSummary; post: Post }) {
       <motion.div {...rise(2)} className="mt-4 flex items-center gap-3 border-b border-border pb-5">
         {post.author.handle ? (
           <Link to={profileHref(post.author.handle)} aria-label={`${post.author.displayName} 프로필`} className="shrink-0 rounded-full">
-            <UserAvatar name={post.author.displayName} url={post.author.avatarUrl} className="size-9 text-[14px]" />
+            <UserAvatar userId={post.author.id} name={post.author.displayName} url={post.author.avatarUrl} className="size-9 text-[14px]" />
           </Link>
         ) : (
-          <UserAvatar name={post.author.displayName} url={post.author.avatarUrl} className="size-9 text-[14px]" />
+          <UserAvatar userId={post.author.id} name={post.author.displayName} url={post.author.avatarUrl} className="size-9 text-[14px]" />
         )}
         <div className="min-w-0 flex-1">
           {post.author.handle ? (
-            <Link to={profileHref(post.author.handle)} className="block truncate text-[14px] font-medium hover:underline">
-              {post.author.displayName}
+            <Link to={profileHref(post.author.handle)} className="flex min-w-0 text-[14px] font-medium hover:underline">
+              <NameTag userId={post.author.id} name={post.author.displayName} title />
             </Link>
           ) : (
-            <p className="truncate text-[14px] font-medium">{post.author.displayName}</p>
+            <p className="flex min-w-0 text-[14px] font-medium">
+              <NameTag userId={post.author.id} name={post.author.displayName} title />
+            </p>
           )}
           <p className="flex flex-wrap items-center gap-x-2.5 text-[12px] text-text-subtle tabular-nums">
             <span>{fullDate(post.createdAt)}</span>

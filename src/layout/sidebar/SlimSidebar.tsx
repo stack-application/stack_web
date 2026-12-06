@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { Bell, Bookmark, ChevronsRight, Clock3, Compass, MessageCircle, Newspaper, PanelLeft, Plus, Search, ShieldCheck } from 'lucide-react';
+import { Bell, Bookmark, ChevronsRight, Clock3, Compass, MessageCircle, Newspaper, PanelLeft, PartyPopper, Plus, ShoppingBag, Search, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/features/auth/session';
 import { useContext, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
@@ -136,6 +136,12 @@ export function SlimSidebar({ canExpand }: { canExpand: boolean }) {
                       <Bookmark className="size-[18px]" />
                     </SlimItem>
                   )}
+                  <SlimItem to="/shop" label="상점" active={pathname === '/shop'}>
+                    <ShoppingBag className="size-[18px]" />
+                  </SlimItem>
+                  <SlimItem to="/events" label="이벤트" active={pathname === '/events'}>
+                    <PartyPopper className="size-[18px]" />
+                  </SlimItem>
                   {isAdmin && (
                     <SlimItem to="/admin" label="운영" active={pathname.startsWith('/admin')}>
                       <ShieldCheck className="size-[18px]" />

@@ -76,6 +76,8 @@ export interface PostItem {
   /** 대표 사진 (갤러리 · 피드 보기) */
   thumbUrl: string | null;
   author: string;
+  /** 글쓴이 id (꾸미기 · 배지) */
+  authorId?: string | null;
   authorAvatar: string | null;
   createdAt: string;
   views: number;

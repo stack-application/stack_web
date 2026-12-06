@@ -55,7 +55,7 @@ function MeCard({ c, stackId }: { c: ProfileConfig; stackId: string }) {
     <div className="flex flex-col">
       <div className={cn('flex gap-3.5', c.layout === 'vertical' ? 'flex-col' : 'items-center', center && 'items-center text-center')}>
         <div className="relative w-fit shrink-0">
-          <UserAvatar name={me.displayName} url={me.avatarUrl} className={AVATAR[c.avatarSize]} />
+          <UserAvatar userId={me.id} name={me.displayName} url={me.avatarUrl} className={AVATAR[c.avatarSize]} />
           <Tooltip label="내 프로필 설정" side="top" className="absolute -right-1 -bottom-1">
             <Link
               to="/settings"

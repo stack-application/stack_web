@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NameTag } from '@/features/looks/NameTag';
 import { IconButton } from '@/components/ui/IconButton';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { LoadMore } from '@/components/ui/LoadMore';
@@ -234,10 +235,12 @@ function ConversationRow({ c, active }: { c: ConversationItem; active: boolean }
       to={`/messages/${c.other.handle}`}
       className={cn('flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors', active ? 'bg-surface-2' : 'hover:bg-surface-2/60')}
     >
-      <UserAvatar name={c.other.name} url={c.other.avatarUrl} className="size-11 shrink-0 text-[16px]" />
+      <UserAvatar userId={c.other.id} name={c.other.name} url={c.other.avatarUrl} className="size-11 shrink-0 text-[16px]" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <span className={cn('min-w-0 flex-1 truncate text-[14px]', c.unread ? 'font-semibold text-text' : 'font-medium')}>{c.other.name}</span>
+          <span className={cn('flex min-w-0 flex-1 text-[14px]', c.unread ? 'font-semibold text-text' : 'font-medium')}>
+            <NameTag userId={c.other.id} name={c.other.name} />
+          </span>
           <span className="shrink-0 text-[11.5px] text-text-subtle tabular-nums">{formatPostDate(c.lastMessageAt, 'relative')}</span>
         </div>
         <div className="mt-0.5 flex items-center gap-2">
@@ -357,9 +360,9 @@ function Thread({ handle, showBack }: { handle: string; showBack: boolean }) {
           </IconButton>
         )}
         <Link to={profileHref(person.handle)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg">
-          <UserAvatar name={person.name} url={person.avatarUrl} className="size-9 shrink-0 text-[14px]" />
+          <UserAvatar userId={person.id} name={person.name} url={person.avatarUrl} className="size-9 shrink-0 text-[14px]" />
           <span className="min-w-0">
-            <span className="block truncate text-[15px] font-semibold">{person.name}</span>
+            <NameTag userId={person.id} name={person.name} className="flex text-[15px] font-semibold" />
             <span className="block truncate text-[12px] text-text-subtle">@{person.handle}</span>
           </span>
         </Link>
@@ -424,7 +427,7 @@ function Thread({ handle, showBack }: { handle: string; showBack: boolean }) {
         {msgs.hasNextPage && <LoadMore onReach={() => !msgs.isFetchingNextPage && void msgs.fetchNextPage()} />}
         {!id || (!msgs.isPending && !list.length) ? (
           <div className="flex flex-col items-center py-16 text-center">
-            <UserAvatar name={person.name} url={person.avatarUrl} className="size-16 text-[24px]" />
+            <UserAvatar userId={person.id} name={person.name} url={person.avatarUrl} className="size-16 text-[24px]" />
             <p className="mt-3 text-[15px] font-semibold">{person.name}</p>
             <p className="mt-1 text-[13px] text-text-subtle">첫 메시지를 보내 보세요.</p>
           </div>

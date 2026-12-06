@@ -842,3 +842,322 @@
     display: block !important;
   }
 }
+
+/* ── 상점 꾸미기: 사진 테두리 · 닉네임 효과 (src/features/looks/catalog.tsx) ──────────────
+   테두리 굵기 · 간격은 사진 칸의 글자 크기(em)에 비례 → 작은 사진엔 얇게, 큰 사진엔 두껍게.
+   색은 테마 변수만 (다크 · 라이트 · 커스텀 테마를 그대로 따라감) */
+@property --look-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes look-spin {
+  to {
+    --look-angle: 360deg;
+  }
+}
+@keyframes look-flow {
+  to {
+    background-position: -200% 0;
+  }
+}
+@layer components {
+  .avatar-frame {
+    isolation: isolate;
+  }
+  .avatar-frame::before {
+    content: '';
+    position: absolute;
+    inset: min(-2px, -0.2em);
+    border-radius: 9999px;
+    padding: max(1.5px, 0.12em);
+    background: var(--look-ring, var(--c-accent));
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  /* 점선 회전 (id 는 예전 이름 frame_glow 그대로): 점선 테두리가 천천히 돎 — 테두리에는 빛 번짐을 쓰지 않음 */
+  .frame-glow::before {
+    --look-ring: repeating-conic-gradient(from var(--look-angle), var(--c-accent) 0deg 16deg, transparent 16deg 30deg);
+    animation: look-spin 9s linear infinite;
+  }
+  .frame-gold::before {
+    --look-ring: conic-gradient(
+      from var(--look-angle),
+      var(--c-warning),
+      color-mix(in srgb, var(--c-warning) 45%, var(--c-bg)),
+      var(--c-warning),
+      color-mix(in srgb, var(--c-warning) 60%, var(--c-text)),
+      var(--c-warning)
+    );
+    animation: look-spin 5s linear infinite;
+  }
+  /* 혜성: 흐린 테두리 위로 밝은 빛줄기가 돎 */
+  .frame-comet::before {
+    --look-ring: conic-gradient(
+      from var(--look-angle),
+      color-mix(in srgb, var(--c-accent) 18%, transparent) 0deg,
+      color-mix(in srgb, var(--c-accent) 18%, transparent) 200deg,
+      var(--c-accent) 320deg,
+      color-mix(in srgb, var(--c-accent) 40%, var(--c-text)) 360deg
+    );
+    animation: look-spin 2.2s linear infinite;
+  }
+  /* 오로라: 무지개 링이 돌고, 그 위로 반짝이는 광택이 반대로 지나감 (굵기는 다른 테두리와 같음) */
+  .frame-aurora::before {
+    --look-ring: conic-gradient(
+      from var(--look-angle),
+      var(--c-accent),
+      var(--c-success),
+      var(--c-warning),
+      var(--c-danger),
+      var(--c-accent)
+    );
+    animation: look-spin 4s linear infinite;
+  }
+  .frame-aurora::after {
+    content: '';
+    position: absolute;
+    inset: min(-2px, -0.2em);
+    border-radius: 9999px;
+    padding: max(1.5px, 0.12em);
+    background: conic-gradient(
+      from var(--look-angle),
+      transparent 0deg 290deg,
+      color-mix(in srgb, white 85%, transparent) 330deg,
+      transparent 360deg
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: look-spin 2.4s linear infinite reverse;
+    pointer-events: none;
+  }
+  .frame-rainbow::before {
+    --look-ring: conic-gradient(
+      from var(--look-angle),
+      var(--c-danger),
+      var(--c-warning),
+      var(--c-success),
+      var(--c-accent),
+      var(--c-danger)
+    );
+    animation: look-spin 6s linear infinite;
+  }
+
+  /* 닉네임 효과 */
+  /* 빛이 말줄임(overflow) 칸에 네모로 잘리지 않게: 번질 자리만큼 안쪽 여백을 주고 바깥으로 되돌림 */
+  .name-fx-glow {
+    text-shadow: 0 0 0.6em color-mix(in srgb, var(--c-accent) 75%, transparent);
+    padding: 0.3em 0.5em;
+    margin: -0.3em -0.5em;
+  }
+  .name-fx-shine,
+  .name-fx-gold,
+  .name-fx-rainbow {
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: look-flow 3.2s linear infinite;
+  }
+  .name-fx-shine {
+    background-image: linear-gradient(
+      100deg,
+      var(--c-text) 0%,
+      var(--c-text) 35%,
+      var(--c-accent) 50%,
+      var(--c-text) 65%,
+      var(--c-text) 100%
+    );
+  }
+  .name-fx-gold {
+    background-image: linear-gradient(
+      100deg,
+      var(--c-warning) 0%,
+      color-mix(in srgb, var(--c-warning) 50%, var(--c-text)) 25%,
+      var(--c-warning) 50%,
+      color-mix(in srgb, var(--c-warning) 50%, var(--c-text)) 75%,
+      var(--c-warning) 100%
+    );
+  }
+  .name-fx-rainbow {
+    background-image: linear-gradient(
+      90deg,
+      var(--c-danger),
+      var(--c-warning),
+      var(--c-success),
+      var(--c-accent),
+      var(--c-danger),
+      var(--c-warning),
+      var(--c-success),
+      var(--c-accent),
+      var(--c-danger)
+    );
+    animation-duration: 6s;
+  }
+}
+
+/* ── 입체 아이콘 재질 (src/features/looks/icons3d.tsx): 포인트 동전 · 배지 ──
+   그림 전용 색 (테마 포인트 색과 따로 — 금 · 잎 재질감은 모든 테마에서 같게) */
+.ill3d {
+  --ill-gold-hi: #ffe9a8;
+  --ill-gold: #f7c44c;
+  --ill-gold-lo: #e9a52b;
+  --ill-gold-deep: #c47f16;
+  --ill-mint-hi: #e4f8ec;
+  --ill-mint: #b9ebcd;
+  --ill-mint-lo: #8fd6ad;
+  --ill-leaf-hi: #8fe08a;
+  --ill-leaf: #3fbf5e;
+  --ill-leaf-lo: #2a9a4a;
+  --ill-soil: #b98a5e;
+  --ill-shine: #ffffff;
+}
+
+/* ── 칭호 디자인 (src/features/looks/catalog.tsx TITLE_LOOK): 앞 아이콘 + 바탕. 크기는 둘레 글자 크기(em)를 따라감 ── */
+@keyframes title-flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(-4deg);
+  }
+  50% {
+    transform: scale(1.15) rotate(4deg);
+  }
+}
+@keyframes title-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(-0.08em) rotate(6deg);
+  }
+}
+@layer components {
+  .title-chip {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.3em;
+    border: 1px solid var(--c-border);
+    border-radius: 9999px;
+    padding: 0.12em 0.6em 0.12em 0.42em;
+    font-size: 0.72em;
+    font-weight: 650;
+    line-height: 1.45;
+    white-space: nowrap;
+    background: var(--c-surface-2);
+    color: var(--c-text-muted);
+    isolation: isolate;
+  }
+  .title-chip .title-icon {
+    width: 1.05em;
+    height: 1.05em;
+    flex-shrink: 0;
+  }
+  .title-leaf {
+    background: color-mix(in srgb, var(--c-success) 14%, var(--c-surface));
+    border-color: color-mix(in srgb, var(--c-success) 35%, transparent);
+    color: var(--c-success);
+  }
+  .title-star {
+    background: linear-gradient(135deg, var(--c-accent-soft), color-mix(in srgb, var(--c-accent) 22%, var(--c-surface)));
+    border-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
+    color: var(--c-accent);
+  }
+  .title-star .title-icon {
+    fill: currentColor;
+  }
+  .title-flame {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--c-danger) 18%, var(--c-surface)),
+      color-mix(in srgb, var(--c-warning) 24%, var(--c-surface)),
+      color-mix(in srgb, var(--c-danger) 18%, var(--c-surface))
+    );
+    background-size: 200% 100%;
+    border-color: color-mix(in srgb, var(--c-warning) 45%, transparent);
+    color: var(--c-warning);
+    animation: look-flow 3s linear infinite;
+  }
+  .title-flame .title-icon {
+    color: var(--c-danger);
+    fill: color-mix(in srgb, var(--c-warning) 60%, transparent);
+    transform-origin: 50% 90%;
+    animation: title-flicker 0.9s ease-in-out infinite;
+  }
+  .title-crown {
+    background: color-mix(in srgb, var(--c-warning) 14%, var(--c-surface));
+    border-color: color-mix(in srgb, var(--c-warning) 55%, transparent);
+    color: var(--c-warning);
+  }
+  .title-crown .title-icon {
+    fill: color-mix(in srgb, var(--c-warning) 55%, transparent);
+    animation: title-bob 2.4s ease-in-out infinite;
+  }
+  .title-crown .title-text,
+  .title-aurora .title-text {
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: look-flow 3s linear infinite;
+  }
+  .title-crown .title-text {
+    background-image: linear-gradient(
+      100deg,
+      var(--c-warning) 0%,
+      color-mix(in srgb, var(--c-warning) 45%, var(--c-text)) 25%,
+      var(--c-warning) 50%,
+      color-mix(in srgb, var(--c-warning) 45%, var(--c-text)) 75%,
+      var(--c-warning) 100%
+    );
+  }
+  /* 오로라: 테두리가 여러 색으로 돎 (사진 테두리와 같은 방법) + 글자도 흐름 */
+  .title-aurora {
+    border-color: transparent;
+    background: var(--c-surface);
+    color: var(--c-accent);
+  }
+  .title-aurora::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: conic-gradient(from var(--look-angle), var(--c-accent), var(--c-success), var(--c-warning), var(--c-danger), var(--c-accent));
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: look-spin 4s linear infinite;
+  }
+  .title-aurora .title-text {
+    background-image: linear-gradient(
+      90deg,
+      var(--c-accent),
+      var(--c-success),
+      var(--c-warning),
+      var(--c-danger),
+      var(--c-accent),
+      var(--c-success),
+      var(--c-warning),
+      var(--c-danger),
+      var(--c-accent)
+    );
+    animation-duration: 6s;
+  }
+  .title-aurora .title-icon {
+    color: var(--c-warning);
+    animation: title-bob 2s ease-in-out infinite;
+  }
+}

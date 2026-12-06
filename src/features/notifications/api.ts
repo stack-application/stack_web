@@ -32,7 +32,7 @@ export interface Notification {
   commentId: string | null;
   /** 글을 더는 읽을 수 없으면 null */
   postTitle: string | null;
-  actor: { name: string; handle: string; avatarUrl: string | null } | null;
+  actor: { id: string; name: string; handle: string; avatarUrl: string | null } | null;
   stack: { slug: string; name: string; icon: StackIcon } | null;
 }
 
@@ -45,13 +45,13 @@ type Row = {
   read_at: string | null;
   post_id: string | null;
   comment_id: string | null;
-  actor: { display_name: string; handle: string; avatar_url: string | null; avatar_path: string | null } | null;
+  actor: { id: string; display_name: string; handle: string; avatar_url: string | null; avatar_path: string | null } | null;
   stack: { slug: string; name: string; logo_path: string | null; logo_color: string } | null;
   post: { title: string } | null;
 };
 
 const COLUMNS =
-  'id, kind, excerpt, extra, created_at, read_at, post_id, comment_id, actor:profiles!actor_id(display_name, handle, avatar_url, avatar_path), stack:stacks!stack_id(slug, name, logo_path, logo_color), post:stack_posts!post_id(title)';
+  'id, kind, excerpt, extra, created_at, read_at, post_id, comment_id, actor:profiles!actor_id(id, display_name, handle, avatar_url, avatar_path), stack:stacks!stack_id(slug, name, logo_path, logo_color), post:stack_posts!post_id(title)';
 const PAGE = 30;
 
 const toItem = (r: Row): Notification => ({
@@ -64,7 +64,7 @@ const toItem = (r: Row): Notification => ({
   postId: r.post_id,
   commentId: r.comment_id,
   postTitle: r.post?.title ?? null,
-  actor: r.actor ? { name: r.actor.display_name, handle: r.actor.handle, avatarUrl: avatarOf(r.actor) } : null,
+  actor: r.actor ? { id: r.actor.id, name: r.actor.display_name, handle: r.actor.handle, avatarUrl: avatarOf(r.actor) } : null,
   stack: r.stack
     ? { slug: r.stack.slug, name: r.stack.name, icon: { url: r.stack.logo_path ? stackLogoUrl(r.stack.logo_path) : undefined, color: r.stack.logo_color } }
     : null,

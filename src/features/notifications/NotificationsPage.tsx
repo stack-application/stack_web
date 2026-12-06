@@ -194,7 +194,7 @@ function Row({ n, onOpen, onDelete }: { n: Notification; onOpen: () => void; onD
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-3 py-3 pl-3 text-left">
         <span className="relative shrink-0">
           {n.actor && n.kind !== 'join_approved' && n.kind !== 'notice' ? (
-            <UserAvatar name={n.actor.name} url={n.actor.avatarUrl} className="size-9 text-[13px]" />
+            <UserAvatar userId={n.actor.id} name={n.actor.name} url={n.actor.avatarUrl} className="size-9 text-[13px]" />
           ) : n.stack ? (
             <span className="block size-9 overflow-hidden rounded-xl text-[14px]">
               <StackAvatar name={n.stack.name} icon={n.stack.icon} />
