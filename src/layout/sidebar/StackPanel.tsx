@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { formatPostDate } from '@/features/widgets/posts/postsConfig';
-import { Activity, ArrowLeft, Check, ChevronsDownUp, ChevronsUpDown, Crown, FileText, Flag, Settings, ShieldCheck, SquarePen, Users } from 'lucide-react';
+import { Activity, ArrowLeft, Check, ChevronsDownUp, ChevronsUpDown, Crown, FileText, Flag, LogOut, MoreHorizontal, Settings, ShieldCheck, SquarePen, Users } from 'lucide-react';
 import { ReportDialog } from '@/features/reports/ReportDialog';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useMatch, useNavigate } from 'react-router';
@@ -16,7 +16,8 @@ import { NamedIcon } from '@/features/icons/NamedIcon';
 import { useBoards } from '@/features/stacks/boards/api';
 import { useStackParts } from '@/features/stacks/home/parts';
 import { useMyStatus, useMyStatusRealtime } from '@/features/stacks/members/api';
-import { JoinControls } from '@/features/stacks/members/JoinControls';
+import { JoinControls, LeaveStackDialog } from '@/features/stacks/members/JoinControls';
+import { Menu, MenuItem } from '@/components/ui/Menu';
 import { useStack, useStackCounts } from '@/features/stacks/queries';
 import { useHomeEntry, useStackHomeRealtime } from '@/features/home/api';
 import { SECTIONS, sectionPath } from '@/features/stacks/settings/sections';
@@ -149,6 +150,9 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
   const layoutId = useStackIconLayoutId(stack.id);
   const counts = useStackCounts(stack.id).data;
   const [reporting, setReporting] = useState(false);
+  const [more, setMore] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
   useCloseOnPick(parts.nav.id);
   const uid = useUserId();
   const showJoin = !stack.deletionScheduledFor && (!uid || (!!status.data && !status.data.role));
@@ -176,15 +180,46 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
             </Tooltip>
           </FadeIn>
           <span className="flex-1" />
-          {/* Stack 신고: 로그인했고 이 Stack 주인이 아니면 */}
+          {/* 더 보기: 로그인했고 이 Stack 주인이 아니면 — 신고 · (멤버) 탈퇴 */}
           {!!uid && status.data && status.data.role !== 'owner' && (
             <FadeIn className="shrink-0" delay={0.05}>
-              <Tooltip label="Stack 신고" side="bottom">
-                <IconButton aria-label="Stack 신고" onClick={() => setReporting(true)} className="size-7 shrink-0 text-text-subtle hover:text-danger">
-                  <Flag className="size-4" />
+              <Tooltip label="더 보기" side="bottom">
+                <IconButton
+                  ref={moreRef}
+                  aria-label="Stack 더 보기"
+                  aria-haspopup="menu"
+                  aria-expanded={more}
+                  onClick={() => setMore((v) => !v)}
+                  className="size-7 shrink-0 text-text-subtle"
+                >
+                  <MoreHorizontal className="size-4" />
                 </IconButton>
               </Tooltip>
+              <Menu open={more} onClose={() => setMore(false)} anchor={moreRef} placement="bottom-end" width={200} label="Stack 메뉴">
+                <MenuItem
+                  icon={<Flag className="size-4" />}
+                  onSelect={() => {
+                    setMore(false);
+                    setReporting(true);
+                  }}
+                >
+                  Stack 신고
+                </MenuItem>
+                {!!status.data.role && (
+                  <MenuItem
+                    icon={<LogOut className="size-4" />}
+                    danger
+                    onSelect={() => {
+                      setMore(false);
+                      setLeaving(true);
+                    }}
+                  >
+                    Stack 탈퇴하기
+                  </MenuItem>
+                )}
+              </Menu>
               <ReportDialog open={reporting} onClose={() => setReporting(false)} type="stack" target={stack.id} />
+              <LeaveStackDialog stack={stack} open={leaving} onClose={() => setLeaving(false)} />
             </FadeIn>
           )}
           <FadeIn className="shrink-0" delay={0.05}>

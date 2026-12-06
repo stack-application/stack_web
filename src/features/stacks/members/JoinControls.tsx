@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/cn';
 import { ScrollArea } from '@/components/ui/ScrollArea';
-import { DoorOpen, Lock, LogIn, LogOut, MoreHorizontal, UserPlus, X } from 'lucide-react';
+import { Lock, LogIn, LogOut, MoreHorizontal, UserPlus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { IconButton } from '@/components/ui/IconButton';
 import { Menu, MenuItem } from '@/components/ui/Menu';
 import { Pop, Swap } from '@/components/ui/Swap';
@@ -192,12 +193,9 @@ function AskDialog({
 
 /** 멤버: ⋯ 메뉴 (나가기) */
 function MemberMenu({ stack, isOwner }: { stack: StackSummary; isOwner: boolean }) {
-  const qc = useQueryClient();
-  const navigate = useNavigate();
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
   if (isOwner) return null;
   return (
     <>
@@ -215,44 +213,35 @@ function MemberMenu({ stack, isOwner }: { stack: StackSummary; isOwner: boolean 
             setConfirm(true);
           }}
         >
-          이 Stack 나가기
+          Stack 탈퇴하기
         </MenuItem>
       </Menu>
-      <Dialog
-        open={confirm}
-        onClose={() => !busy && setConfirm(false)}
-        dismissable={!busy}
-        title={`‘${stack.name}’ 에서 나갈까요?`}
-        description="나가면 받은 클래스가 모두 사라져요. 다시 가입하려면 그때의 가입 방식을 따라야 해요."
-      >
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setConfirm(false)} disabled={busy}>
-            취소
-          </Button>
-          <Button
-            variant="danger"
-            icon={<DoorOpen className="size-4" />}
-            loading={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await leaveStack(stack.id);
-                setConfirm(false);
-                refreshMembers(qc, stack.id);
-                await qc.invalidateQueries({ queryKey: ['stacks'] });
-                toast(`‘${stack.name}’ 에서 나왔어요`);
-                navigate('/');
-              } catch (e) {
-                toast((e as Error).message, 'danger');
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            나가기
-          </Button>
-        </div>
-      </Dialog>
+      <LeaveStackDialog stack={stack} open={confirm} onClose={() => setConfirm(false)} />
     </>
+  );
+}
+
+/**
+ * Stack 탈퇴 (멤버 · 운영진 — 주인은 못 함): 한 번 더 묻고 → 나가면 피드로.
+ * 받은 클래스는 모두 사라지고, 다시 들어오려면 그때의 가입 방식을 따름
+ */
+export function LeaveStackDialog({ stack, open, onClose }: { stack: StackSummary; open: boolean; onClose: () => void }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  return (
+    <ConfirmDialog
+      open={open}
+      onClose={onClose}
+      title={`‘${stack.name}’ 에서 탈퇴할까요?`}
+      description="탈퇴하면 받은 클래스가 모두 사라져요. 쓴 글 · 댓글은 그대로 남아요. 다시 가입하려면 그때의 가입 방식을 따라야 해요."
+      confirmLabel="탈퇴하기"
+      onConfirm={async () => {
+        await leaveStack(stack.id);
+        refreshMembers(qc, stack.id);
+        await qc.invalidateQueries({ queryKey: ['stacks'] });
+        toast(`‘${stack.name}’ 에서 탈퇴했어요`);
+        navigate('/');
+      }}
+    />
   );
 }
