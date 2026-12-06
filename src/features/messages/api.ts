@@ -39,6 +39,9 @@ export interface Message {
   reactions: Record<string, string[]>;
   /** 답장한 메시지 */
   replyTo: string | null;
+  /** 고친 때 · 지운 메시지 (자리만 남음) */
+  editedAt: string | null;
+  deleted: boolean;
   /** 보내는 중 (화면에 먼저 띄운 것) */
   pending?: boolean;
 }
@@ -55,6 +58,7 @@ const MESSAGES: Record<string, string> = {
   rate_limited: '너무 빨리 보내고 있어요. 잠시 후 다시 보내 주세요.',
   invalid_reply: '답장할 메시지를 찾을 수 없어요.',
   invalid_reaction: '쓸 수 없는 반응이에요.',
+  too_many_reactions: '반응은 20가지까지 달 수 있어요.',
   not_found: '메시지를 찾을 수 없어요.',
 };
 const friendly = (e: { message: string }) => new Error(MESSAGES[e.message] ?? '처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
@@ -146,6 +150,8 @@ type MsgRow = {
   created_at: string;
   reactions: Record<string, string[]> | null;
   reply_to: string | null;
+  edited_at?: string | null;
+  deleted_at?: string | null;
 };
 const toMsg = (r: MsgRow): Message => ({
   id: r.id,
@@ -156,8 +162,10 @@ const toMsg = (r: MsgRow): Message => ({
   createdAt: r.created_at,
   reactions: r.reactions ?? {},
   replyTo: r.reply_to ?? null,
+  editedAt: r.edited_at ?? null,
+  deleted: !!r.deleted_at,
 });
-const MSG_COLUMNS = 'id, conversation_id, sender_id, body, content, created_at, reactions, reply_to';
+const MSG_COLUMNS = 'id, conversation_id, sender_id, body, content, created_at, reactions, reply_to, edited_at, deleted_at';
 /** 대화의 메시지 하나를 고침 (반응 등) */
 const patchMessage = (qc: ReturnType<typeof useQueryClient>, conversationId: string, id: string, patch: Partial<Message>) =>
   qc.setQueryData<MessagesData>([...messagesKey, 'thread', conversationId], (d) =>
@@ -208,7 +216,7 @@ export function useMessagesRealtime() {
       // 반응이 바뀌면 그 메시지만
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, (p) => {
         const m = toMsg(p.new as MsgRow);
-        patchMessage(qc, m.conversationId, m.id, { reactions: m.reactions, replyTo: m.replyTo });
+        patchMessage(qc, m.conversationId, m.id, { reactions: m.reactions, replyTo: m.replyTo, body: m.body, content: m.content, editedAt: m.editedAt, deleted: m.deleted });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => {
         void qc.invalidateQueries({ queryKey: [...messagesKey, 'list'] });
@@ -240,6 +248,8 @@ export async function sendMessage(
     createdAt: new Date().toISOString(),
     reactions: {},
     replyTo,
+    editedAt: null,
+    deleted: false,
     pending: true,
   };
   const key = [...messagesKey, 'thread', conversationId];
@@ -342,3 +352,23 @@ export function useTyping(conversationId: string | null, me: string) {
   return { peerTyping, notify };
 }
 
+
+/** 내 메시지 고치기 (화면은 바로, 실패하면 되돌림) */
+export async function editMessage(qc: ReturnType<typeof useQueryClient>, m: Message, body: string, content: JSONContent | null) {
+  const before = { body: m.body, content: m.content, editedAt: m.editedAt };
+  patchMessage(qc, m.conversationId, m.id, { body, content, editedAt: new Date().toISOString() });
+  const { error } = await supabase.rpc('edit_message', { p_id: m.id, p_body: body, p_content: content });
+  if (error) {
+    patchMessage(qc, m.conversationId, m.id, before);
+    throw new Error(error.message === 'blocked' ? '차단 중이라 고칠 수 없어요.' : '고치지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }
+  void qc.invalidateQueries({ queryKey: [...messagesKey, 'list'] });
+}
+
+/** 내 메시지 지우기 (자리만 남고 내용 · 반응은 사라짐 — 상대 화면에서도) */
+export async function deleteMessage(qc: ReturnType<typeof useQueryClient>, m: Message) {
+  const { error } = await supabase.rpc('delete_message', { p_id: m.id });
+  if (error) throw new Error('지우지 못했어요. 잠시 후 다시 시도해 주세요.');
+  patchMessage(qc, m.conversationId, m.id, { deleted: true, body: '지워진 메시지', content: null, reactions: {}, editedAt: null });
+  void qc.invalidateQueries({ queryKey: [...messagesKey, 'list'] });
+}
