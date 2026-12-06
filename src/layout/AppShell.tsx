@@ -19,6 +19,7 @@ import { useDrawer, useLastAppPath, usePeek, useSidebar } from '@/stores/ui';
 import { BottomNav } from './BottomNav';
 import { useIntro } from './intro';
 import { IntroReveal } from './IntroReveal';
+import { InstallAsk } from '@/features/pwa/InstallAsk';
 import { DockedSidebar, FlyoutSidebar, PeekSidebar } from './DesktopSidebar';
 import { MobileDrawer } from './MobileDrawer';
 import { PageTransition } from './PageTransition';
@@ -205,6 +206,8 @@ export function AppShell() {
         </AnimatePresence>
       </div>
       <SearchPalette />
+      {/* 처음 들어왔을 때 한 번: 앱으로 설치할지 */}
+      <InstallAsk />
       {stackSlug && <StackPickNavigator />}
     </IntroReveal>
   );
