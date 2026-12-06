@@ -944,6 +944,10 @@
 @layer components {
   .avatar-deco {
     container-type: inline-size;
+  }
+  /* 스티커 그림 색 (사진 꾸미기 · 구매 연출 색종이) */
+  .avatar-deco,
+  .deco-palette {
     --deco-outline: #ffffff;
     --deco-shine: #ffffff;
     --deco-white: #ffffff;
@@ -958,6 +962,35 @@
     --deco-blue: #6f9bff;
     --deco-purple: #b48cf2;
     --deco-brown: #7a4a2a;
+  }
+  /* 구매 연출 선물 상자 색 (등급) */
+  .gift-normal {
+    --gift-hi: #d3dcee;
+    --gift: #a9b8d6;
+    --gift-lo: #8496bc;
+    --ribbon: #ffffff;
+    --ribbon-lo: #c9d3e6;
+  }
+  .gift-fine {
+    --gift-hi: #b3c9ff;
+    --gift: #7aa2ff;
+    --gift-lo: #5079e0;
+    --ribbon: #ffd24d;
+    --ribbon-lo: #e9a52b;
+  }
+  .gift-rare {
+    --gift-hi: #a8f0c8;
+    --gift: #5fcf8a;
+    --gift-lo: #3aa565;
+    --ribbon: #ff8fb3;
+    --ribbon-lo: #e8628f;
+  }
+  .gift-legend {
+    --gift-hi: #ffe9a8;
+    --gift: #f7c44c;
+    --gift-lo: #e0991e;
+    --ribbon: #ff5d7d;
+    --ribbon-lo: #cf3a5a;
   }
   .deco-layer {
     position: absolute;

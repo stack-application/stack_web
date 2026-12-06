@@ -60,6 +60,7 @@ export const router = createBrowserRouter(
               { path: 'dev/crop', lazy: async () => ({ Component: (await import('@/pages/dev/CropPlayground')).CropPlayground }) },
               { path: 'dev/editor', lazy: async () => ({ Component: (await import('@/pages/dev/EditorPlayground')).EditorPlayground }) },
               { path: 'dev/fake-stack', lazy: async () => ({ Component: (await import('@/pages/dev/FakeStackPlayground')).FakeStackPlayground }) },
+              { path: 'dev/celebrate', lazy: async () => ({ Component: (await import('@/pages/dev/CelebratePlayground')).CelebratePlayground }) },
             ]
           : []),
         { path: '*', element: <NotFoundPage /> },
