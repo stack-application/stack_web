@@ -30,6 +30,8 @@ export interface LedgerEntry {
   amount: number;
   reason: LedgerReason;
   item: string | null;
+  /** 내역 문구 (이벤트 이름 등) */
+  note: string | null;
   createdAt: string;
 }
 
@@ -73,13 +75,13 @@ export function useLedger(enabled = true) {
     queryFn: async (): Promise<LedgerEntry[]> => {
       const { data, error } = await supabase
         .from('block_ledger')
-        .select('id, amount, reason, item, created_at')
+        .select('id, amount, reason, item, note, created_at')
         .eq('user_id', uid!)
         .order('created_at', { ascending: false })
         .limit(100)
-        .returns<{ id: number; amount: number; reason: LedgerReason; item: string | null; created_at: string }[]>();
+        .returns<{ id: number; amount: number; reason: LedgerReason; item: string | null; note: string | null; created_at: string }[]>();
       if (error) throw new Error('포인트 내역을 불러오지 못했어요.');
-      return data.map((r) => ({ id: r.id, amount: r.amount, reason: r.reason, item: r.item, createdAt: r.created_at }));
+      return data.map((r) => ({ id: r.id, amount: r.amount, reason: r.reason, item: r.item, note: r.note, createdAt: r.created_at }));
     },
   });
 }

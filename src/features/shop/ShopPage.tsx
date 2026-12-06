@@ -523,7 +523,7 @@ function Ledger({ names }: { names: Map<string, string> }) {
       {list.map((e) => (
         <li key={e.id} className="flex items-center gap-3 px-4 py-3">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[14px]">{e.reason === 'purchase' && e.item ? `상점 · ‘${names.get(e.item) ?? e.item}’` : REASON_LABEL[e.reason]}</p>
+            <p className="truncate text-[14px]">{e.note ?? (e.reason === 'purchase' && e.item ? `상점 · ‘${names.get(e.item) ?? e.item}’` : REASON_LABEL[e.reason])}</p>
             <p className="text-[12px] text-text-subtle">{formatPostDate(e.createdAt, 'relative')}</p>
           </div>
           <span className={cn('shrink-0 text-[14px] font-semibold tabular-nums', e.amount > 0 ? 'text-success' : 'text-text-muted')}>
