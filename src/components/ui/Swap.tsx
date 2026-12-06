@@ -36,7 +36,7 @@ export function Swap({
           // transform 글자로 → 브라우저 합성에서 돎 (안쪽을 그리느라 바빠도 끊기지 않음)
           initial={{ opacity: 0, transform: 'translateY(4px)', filter: 'blur(2px)' }}
           animate={{ opacity: 1, transform: 'translateY(0px)', filter: 'blur(0px)', transitionEnd: { filter: 'none', transform: 'none' } }}
-          exit={{ opacity: 0, transform: 'translateY(-4px)', filter: 'blur(2px)', transition: { duration: 0.12 } }}
+          exit={{ opacity: 0, transform: ['translateY(0px)', 'translateY(-4px)'], filter: 'blur(2px)', transition: { duration: 0.12 } }}
           transition={spring.snappy}
         >
           {children}

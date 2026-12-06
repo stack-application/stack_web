@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { Kbd } from '@/components/ui/Kbd';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { Bell, Bookmark, ChevronRight, PartyPopper, ShoppingBag, Clock3, Compass, MessageCircle, Newspaper, Plus, Search, ShieldCheck, UserPlus } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
@@ -68,7 +69,7 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
                   >
                     <Search className="size-4 shrink-0" />
                     <span className="flex-1 truncate">검색</span>
-                    <kbd className="hidden font-sans text-[11px] lg:inline">{modLabel} K</kbd>
+                    <Kbd keys={[modLabel, 'K']} className="hidden lg:inline-flex" />
                   </button>
                 </FadeIn>
 

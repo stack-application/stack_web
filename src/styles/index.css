@@ -8,14 +8,14 @@
    실제 값은 테마 시스템이 --c-* 변수로 덮어쓴다 */
 :root {
   --c-bg: #ffffff;
-  --c-surface: #f7f8fa;
-  --c-surface-2: #eef0f4;
-  --c-sidebar: #f7f8fa;
-  --c-border: #e6e8ee;
-  --c-border-strong: #d2d6df;
-  --c-text: #111318;
-  --c-text-muted: #5b6170;
-  --c-text-subtle: #6f7482;
+  --c-surface: #f7f7f7;
+  --c-surface-2: #f0f0f0;
+  --c-sidebar: #f7f7f7;
+  --c-border: #e8e8e8;
+  --c-border-strong: #d6d6d6;
+  --c-text: #141414;
+  --c-text-muted: #606060;
+  --c-text-subtle: #747474;
   --c-accent: #4169ff;
   --c-accent-hover: #2d56f5;
   --c-accent-soft: #ecf0ff;
@@ -25,15 +25,15 @@
   --c-danger: #e5484d;
 }
 :root[data-scheme='dark'] {
-  --c-bg: #101214;
-  --c-surface: #16181c;
-  --c-surface-2: #1e2025;
-  --c-sidebar: #131518;
-  --c-border: #272a30;
-  --c-border-strong: #373a42;
-  --c-text: #e1e3e7;
-  --c-text-muted: #a4a8b1;
-  --c-text-subtle: #7c808a;
+  --c-bg: #121212;
+  --c-surface: #181818;
+  --c-surface-2: #202020;
+  --c-sidebar: #151515;
+  --c-border: #2a2a2a;
+  --c-border-strong: #3a3a3a;
+  --c-text: #e3e3e3;
+  --c-text-muted: #a8a8a8;
+  --c-text-subtle: #808080;
   --c-accent: #83a1f3;
   --c-accent-hover: #9ab5fb;
   --c-accent-soft: #1d253d;
@@ -45,7 +45,7 @@
 
 /* 글자 색 · 배경 색 (글 내용용). 테마와 상관없이 같은 이름, 밝기만 테마에 맞춤 */
 :root {
-  --pc-gray: #787c86;
+  --pc-gray: #7c7c7c;
   --pc-brown: #8f6a52;
   --pc-orange: #c8691e;
   --pc-yellow: #b08714;
@@ -57,7 +57,7 @@
   --pb-alpha: 16%;
 }
 :root[data-scheme='dark'] {
-  --pc-gray: #a3a7b0;
+  --pc-gray: #a7a7a7;
   --pc-brown: #c3a089;
   --pc-orange: #e0a575;
   --pc-yellow: #dcc37a;

@@ -10,7 +10,7 @@ export function StackAvatar({ name, icon, className }: { name: string; icon: Sta
   return (
     <span
       aria-hidden
-      className={cn('relative grid size-full place-items-center overflow-hidden font-semibold select-none', light ? 'text-[#101214]' : 'text-white', className)}
+      className={cn('relative grid size-full place-items-center overflow-hidden font-semibold select-none', light ? 'text-[#121212]' : 'text-white', className)}
       // 사진이 있으면 배경색을 깔지 않음 (둥근 모서리 가장자리로 첫 글자 색이 비쳐 테두리처럼 보이지 않게)
       style={{ backgroundColor: icon.url && !failed ? undefined : icon.color }}
     >
