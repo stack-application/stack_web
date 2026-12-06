@@ -24,7 +24,7 @@ export function TopBar() {
   const isPhone = useIsPhone();
 
   return (
-    <header className="shrink-0 border-b border-border bg-bg/85 backdrop-blur-md" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+    <header className="shrink-0 border-b border-border bg-bg" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="flex h-12 items-center gap-1 px-2 lg:px-3">
         <Link to="/" aria-label="Stack 홈" className="grid h-9 place-items-center rounded-lg px-1.5 text-text">
           <StackWordmark className="h-5 w-auto" />
@@ -81,7 +81,7 @@ export function FocusHeader({ title }: { title: string }) {
   const navigate = useNavigate();
   const back = useLastAppPath((s) => s.path);
   return (
-    <header className="border-b border-border bg-bg/85 backdrop-blur-md" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+    <header className="border-b border-border bg-bg" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="flex h-11 items-center gap-2 px-2">
         <Tooltip label="닫기" side="bottom">
           <IconButton aria-label={`${title} 닫기`} onClick={() => navigate(back)} className="size-7">
@@ -104,7 +104,7 @@ export function StackTopBar() {
   const navigate = useNavigate();
   const back = useLastAppPath((s) => s.path);
   return (
-    <header className="shrink-0 border-b border-border bg-bg/85 backdrop-blur-md" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+    <header className="shrink-0 border-b border-border bg-bg" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="flex h-12 items-center gap-1 px-1.5">
         <motion.span whileTap={{ scale: 0.9 }} transition={spring.snappy}>
           <IconButton aria-label="Stack 나가기" onClick={() => navigate(back)} className="size-9 text-text-muted">

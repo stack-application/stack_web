@@ -10,16 +10,22 @@ const BOTTOM_ORDER = ['/', '/explore', '/notifications', '/settings'];
 
 const exitEase = [0.4, 0, 1, 1] as const;
 
+/**
+ * 화면 전체가 움직이므로 성능을 우선:
+ * - x · y 대신 transform 글자로 → 브라우저 합성(GPU)에서 돌아 새 화면을 그리느라 바빠도 끊기지 않음
+ * - 흐림(blur) 없음 (화면 전체를 흐리면 휴대폰 GPU 가 프레임마다 큰 그림을 다시 흐림)
+ * - 끝나면 transform 을 none 으로 (남아 있으면 안쪽 fixed 요소의 기준이 바뀜)
+ */
 const VARIANTS: Record<'x' | 'y', Variants> = {
   y: {
-    initial: (d: number) => ({ opacity: 0, y: 16 * d, filter: 'blur(3px)' }),
-    animate: { opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' }, transition: spring.smooth },
-    exit: (d: number) => ({ opacity: 0, y: -10 * d, filter: 'blur(2px)', transition: { duration: 0.12, ease: exitEase } }),
+    initial: (d: number) => ({ opacity: 0, transform: `translateY(${16 * d}px)` }),
+    animate: { opacity: 1, transform: 'translateY(0px)', transitionEnd: { transform: 'none' }, transition: spring.smooth },
+    exit: (d: number) => ({ opacity: 0, transform: `translateY(${-10 * d}px)`, transition: { duration: 0.12, ease: exitEase } }),
   },
   x: {
-    initial: (d: number) => ({ opacity: 0, x: 16 * d, filter: 'blur(3px)' }),
-    animate: { opacity: 1, x: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' }, transition: spring.smooth },
-    exit: (d: number) => ({ opacity: 0, x: -10 * d, filter: 'blur(2px)', transition: { duration: 0.12, ease: exitEase } }),
+    initial: (d: number) => ({ opacity: 0, transform: `translateX(${16 * d}px)` }),
+    animate: { opacity: 1, transform: 'translateX(0px)', transitionEnd: { transform: 'none' }, transition: spring.smooth },
+    exit: (d: number) => ({ opacity: 0, transform: `translateX(${-10 * d}px)`, transition: { duration: 0.12, ease: exitEase } }),
   },
 };
 

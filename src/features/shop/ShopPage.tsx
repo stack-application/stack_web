@@ -17,6 +17,7 @@ import { useMe } from '@/features/auth/useMe';
 import { ANIMATED_EFFECTS, ANIMATED_TITLES, EFFECT_CLASS } from '@/features/looks/catalog';
 import { ANIMATED_DECOS } from '@/features/looks/decos';
 import { PointCoin3D } from '@/features/looks/icons3d';
+import { pauseOffscreen } from '@/features/looks/offscreen';
 import { useLooks } from '@/features/looks/looks';
 import { BadgeRow, TitleChip } from '@/features/looks/NameTag';
 import { formatPostDate } from '@/features/widgets/posts/postsConfig';
@@ -324,7 +325,9 @@ export function ShopPage() {
                         {it.kind === 'frame' ? (
                           <UserAvatar name={name} url={me?.avatarUrl ?? null} frame={it.id} className="size-14 text-[20px]" />
                         ) : it.kind === 'effect' ? (
-                          <span className={cn('max-w-full truncate text-[18px] font-bold', `name-fx ${EFFECT_CLASS[it.id] ?? ''}`)}>{name}</span>
+                          <span ref={pauseOffscreen} className={cn('max-w-full truncate text-[18px] font-bold', `name-fx ${EFFECT_CLASS[it.id] ?? ''}`)}>
+                            {name}
+                          </span>
                         ) : (
                           <TitleChip design={it.id} text="나만의 칭호" className="text-[16px]" />
                         )}

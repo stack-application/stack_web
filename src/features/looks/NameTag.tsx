@@ -2,8 +2,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
-import { BADGE_INFO, BADGE_LOOK, EFFECT_CLASS, titleLook } from './catalog';
+import { ANIMATED_EFFECTS, ANIMATED_TITLES, BADGE_INFO, BADGE_LOOK, EFFECT_CLASS, titleLook } from './catalog';
 import { useLooks } from './looks';
+import { pauseOffscreen } from './offscreen';
 
 /**
  * 이름 + 닉네임 효과 + 기념 배지 (+ 칭호). 이름이 나오는 곳마다 이것으로.
@@ -29,7 +30,12 @@ export function NameTag({
   const fx = looks.effect ? EFFECT_CLASS[looks.effect] : undefined;
   return (
     <span className={cn('inline-flex max-w-full min-w-0 items-center gap-1 align-bottom', className)}>
-      <span className={cn('min-w-0 truncate', fx && `name-fx ${fx}`, nameClassName)}>{name}</span>
+      <span
+        ref={looks.effect && ANIMATED_EFFECTS.has(looks.effect) ? pauseOffscreen : undefined}
+        className={cn('min-w-0 truncate', fx && `name-fx ${fx}`, nameClassName)}
+      >
+        {name}
+      </span>
       {badges && <BadgeRow ids={looks.badges} />}
       {title && <TitleChip design={looks.title} text={looks.titleText} />}
     </span>
@@ -76,13 +82,17 @@ export function TitleChip({ design, text, className }: { design: string | null; 
       {show && look && Icon && (
         <motion.span
           key={`${design}|${text}`}
+          ref={ANIMATED_TITLES.has(design) ? pauseOffscreen : undefined}
           className={cn('title-chip', look.className, className)}
           initial={{ opacity: 0, scale: 0.8 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.8 }}
           transition={spring.snappy}
         >
-          <Icon className="title-icon" strokeWidth={2.4} aria-hidden />
+          {/* 움직임은 감싼 span 에 (svg 자체에 transform 애니메이션을 주면 합성이 안 돼 매 프레임 다시 그림) */}
+          <span className="title-icon" aria-hidden>
+            <Icon strokeWidth={2.4} />
+          </span>
           <span className="title-text">{text}</span>
         </motion.span>
       )}

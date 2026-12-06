@@ -23,7 +23,7 @@ function PhoneTabs({ slug, sections, current }: { slug: string; sections: Settin
     <nav
       ref={ref}
       aria-label="Stack 설정 메뉴"
-      className="no-scrollbar sticky top-0 z-10 flex shrink-0 gap-1 overflow-x-auto border-b border-border bg-bg/90 px-4 py-2 backdrop-blur md:hidden"
+      className="no-scrollbar sticky top-0 z-10 flex shrink-0 gap-1 overflow-x-auto border-b border-border bg-bg px-4 py-2 md:hidden"
     >
       {sections.map((s) => (
         <Link

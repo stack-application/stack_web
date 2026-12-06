@@ -106,7 +106,7 @@ function HomeEditor({ stack, uid, initial, exists, onDone }: { stack: StackSumma
   return (
     <div className="flex flex-col">
       {/* 꾸미는 중: 위에 붙어 있는 막대 */}
-      <div className="sticky top-0 z-20 -mx-2 mb-4 flex items-center gap-2 bg-bg/85 px-2 py-2.5 backdrop-blur-md">
+      <div className="sticky top-0 z-20 -mx-2 mb-4 flex items-center gap-2 bg-bg px-2 py-2.5">
         <span className="inline-flex items-center gap-2 text-[13px] font-medium text-text-muted">
           <Paintbrush className="size-4 text-accent" />홈 꾸미는 중
         </span>

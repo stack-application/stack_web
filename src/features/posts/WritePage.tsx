@@ -232,7 +232,7 @@ function Writer({ stack, uid, post, draft }: { stack: StackSummary; uid: string;
   return (
     <div className="mx-auto flex w-full max-w-[820px] flex-1 flex-col px-5 pb-16 sm:px-10 lg:px-16">
       {/* 위: 게시판 · 저장 상태 · 올리기 */}
-      <div className="sticky top-0 z-20 -mx-2 flex items-center gap-2 bg-bg/85 px-2 pt-4 pb-3 backdrop-blur-md lg:pt-6">
+      <div className="sticky top-0 z-20 -mx-2 flex items-center gap-2 bg-bg px-2 pt-4 pb-3 lg:pt-6">
         <button
           ref={pickRef}
           type="button"

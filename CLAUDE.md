@@ -16,6 +16,9 @@
 - 본문 스크롤은 페이지마다 따로 (`src/layout/scrollMemory.ts`): 새 페이지는 맨 위, 뒤로 · 앞으로 가면 보던 자리. 같은 페이지 안에서 주소만 바뀌는 것(?board= · 설정 탭 · 대화)은 그대로. 구역 상자에는 `data-area`.
 - 과한 장식(배경 빛, 파장 같은 효과)은 쓰지 않는다. 정돈되고 디테일하게.
 - **성능(휴대폰 프레임)**: 흐림(`filter: blur`)으로 나타나는 애니메이션은 끝에 `transitionEnd: { filter: 'none' }` 를 꼭 붙인다 (`blur(0px)` 이 남으면 화면 전체가 스크롤마다 필터를 거쳐 그려짐). 스크롤 · 포인터 이동처럼 매 프레임 오는 이벤트에서는 React 상태를 바꾸지 말고 DOM 에 바로 (`ScrollArea` 막대 참고).
+  - 화면 전체 · 큰 영역 전환(`PageTransition` · AppShell · `Swap`)은 `x`/`y`/`scale` 대신 `transform` 글자로 (브라우저 합성에서 돌아 새 화면을 그리느라 바빠도 안 끊김), 끝에 `transitionEnd: { transform: 'none' }`. 화면 전체에는 흐림을 쓰지 않는다.
+  - `backdrop-blur` 는 뒤로 내용이 지나가지 않는 바(헤더 · 바텀 내비)나 스크롤 위 고정 머리 줄에 쓰지 않는다 (불투명 `bg-bg`).
+  - 계속 도는 꾸밈 애니메이션은 `transform` · `opacity` 만 (바탕 흐름은 큰 가상 요소를 `look-slide` 로 미끄러뜨림, svg 에 직접 말고 감싼 span 에). `background-position` · 사용자 속성 애니메이션 금지. 글자 색 흐름(background-clip: text)처럼 어쩔 수 없는 것은 `pauseOffscreen` (`features/looks/offscreen.ts`) 으로 화면 밖에서 멈춤.
 
 ## 색상
 - 기본 테마 색은 [src/theme/rules.ts](src/theme/rules.ts) 규칙을 따른다 (README "색상 규칙"). 특히 **다크 모드는 진하면 안 된다**: 포인트·상태 색은 채도 낮고 밝은 톤.

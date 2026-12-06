@@ -59,23 +59,23 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
               )
             ) : (
               <>
-                <FadeIn className="px-2 pb-1">
+                <FadeIn className="px-3 pb-2">
                   <button
                     type="button"
                     onClick={openSearch}
                     aria-haspopup="dialog"
-                    className="flex h-8 w-full items-center gap-2 rounded-lg border border-border bg-bg px-2.5 text-left text-[13px] text-text-subtle transition-colors duration-150 hover:border-border-strong hover:text-text-muted"
+                    className="flex h-10 w-full items-center gap-2.5 rounded-lg border border-border bg-bg px-3 text-left text-[14px] text-text-subtle transition-colors duration-150 hover:border-border-strong hover:text-text-muted"
                   >
-                    <Search className="size-3.5 shrink-0" />
+                    <Search className="size-4 shrink-0" />
                     <span className="flex-1 truncate">검색</span>
                     <kbd className="hidden font-sans text-[11px] lg:inline">{modLabel} K</kbd>
                   </button>
                 </FadeIn>
 
-                <ScrollArea outerClassName="flex-1" className="px-2 pt-1 pb-4">
+                <ScrollArea outerClassName="flex-1" className="px-3 pt-1 pb-6">
                   <motion.nav
                     aria-label="메뉴"
-                    className="flex flex-col gap-px"
+                    className="flex flex-col gap-0.5"
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ ...spring.smooth, delay: 0.03 }}
@@ -125,9 +125,9 @@ function MyFriends() {
     </Tooltip>
   );
   return (
-    <motion.section aria-label="친구" className="mt-2" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={spring.smooth}>
+    <motion.section aria-label="친구" className="mt-5" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={spring.smooth}>
       <NavSectionLabel action={addButton}>친구</NavSectionLabel>
-      <ul className="flex flex-col gap-px">
+      <ul className="flex flex-col gap-0.5">
         {/* 받은 요청이 있으면 맨 위에 */}
         <AnimatePresence initial={false}>
           {incoming > 0 && (
@@ -136,11 +136,11 @@ function MyFriends() {
               <Link
                 to="/friends"
                 className={cn(
-                  'group flex h-9 items-center gap-2.5 rounded-lg px-2 text-[14px] font-medium transition-colors duration-150 hover:bg-surface-2/70',
+                  'group flex h-11 items-center gap-3 rounded-lg px-3 text-[14px] font-medium transition-colors duration-150 hover:bg-surface-2/70',
                   pathname === '/friends' ? 'bg-surface-2 text-text' : 'text-text',
                 )}
               >
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
                   <UserPlus className="size-3.5" />
                 </span>
                 <span className="min-w-0 flex-1 truncate">받은 친구 요청</span>
@@ -153,11 +153,11 @@ function MyFriends() {
               <Link
                 to={`/messages/${f.handle}`}
                 className={cn(
-                  'group flex h-9 items-center gap-2.5 rounded-lg px-2 text-[14px] transition-colors duration-150 hover:bg-surface-2/70',
+                  'group flex h-11 items-center gap-3 rounded-lg px-3 text-[14px] transition-colors duration-150 hover:bg-surface-2/70',
                   pathname === `/messages/${f.handle}` ? 'bg-surface-2 text-text' : 'text-text-muted hover:text-text',
                 )}
               >
-                <UserAvatar userId={f.id} name={f.name} url={f.avatarUrl} className="size-6 shrink-0 text-[11px]" />
+                <UserAvatar userId={f.id} name={f.name} url={f.avatarUrl} className="size-7 shrink-0 text-[12px]" />
                 <NameTag userId={f.id} name={f.name} className="min-w-0 flex-1" />
               </Link>
             </motion.li>
@@ -169,10 +169,10 @@ function MyFriends() {
             <button
               type="button"
               onClick={openSearch}
-              className="group flex h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left text-[14px] text-text-subtle transition-colors duration-150 hover:bg-surface-2/70 hover:text-text"
+              className="group flex h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] text-text-subtle transition-colors duration-150 hover:bg-surface-2/70 hover:text-text"
             >
-              <span className="relative grid size-6 shrink-0 place-items-center">
-                <DashedBorder radius={12} dash={3} gap={2.5} className="text-border-strong transition-colors duration-150 group-hover:text-text-muted" />
+              <span className="relative grid size-7 shrink-0 place-items-center">
+                <DashedBorder radius={14} dash={3} gap={2.5} className="text-border-strong transition-colors duration-150 group-hover:text-text-muted" />
                 <UserPlus className="size-3.5" />
               </span>
               친구 찾기
@@ -181,7 +181,7 @@ function MyFriends() {
         )}
         {list.length > shown.length && (
           <li>
-            <Link to="/friends" className="flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] text-text-subtle transition-colors hover:text-text">
+            <Link to="/friends" className="flex h-10 items-center gap-1 rounded-lg px-3 text-[13px] text-text-subtle transition-colors hover:text-text">
               친구 {list.length}명 모두 보기
               <ChevronRight className="size-3.5" />
             </Link>
@@ -197,10 +197,10 @@ function CreateStackRow() {
   return (
     <Link
       to="/new"
-      className="group flex h-9 items-center gap-2.5 rounded-lg px-2 text-[14px] text-text-subtle transition-colors duration-150 hover:bg-surface-2/70 hover:text-text"
+      className="group flex h-11 items-center gap-3 rounded-lg px-3 text-[14px] text-text-subtle transition-colors duration-150 hover:bg-surface-2/70 hover:text-text"
     >
-      <span className="relative grid size-6 shrink-0 place-items-center">
-        <DashedBorder radius={7} dash={3} gap={2.5} className="text-border-strong transition-colors duration-150 group-hover:text-text-muted" />
+      <span className="relative grid size-7 shrink-0 place-items-center">
+        <DashedBorder radius={8} dash={3} gap={2.5} className="text-border-strong transition-colors duration-150 group-hover:text-text-muted" />
         <Plus className="size-3.5" />
       </span>
       Stack 만들기
@@ -229,10 +229,10 @@ function MyStacks() {
   );
 
   return (
-    <section aria-label="Stack" className="mt-3">
+    <section aria-label="Stack" className="mt-5">
       <Swap id={state}>
         {state === 'list' ? (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-4">
             <AnimatePresence initial={false}>
               {groups.map((g, gi) => (
                 <motion.section
@@ -245,7 +245,7 @@ function MyStacks() {
                 >
                   {/* Stack 만들기(+)는 맨 위 묶음 제목 옆에 */}
                   <NavSectionLabel action={gi === 0 ? createButton : undefined}>{g.label}</NavSectionLabel>
-                  <ul className="flex flex-col gap-px">
+                  <ul className="flex flex-col gap-0.5">
                     <AnimatePresence initial={false}>
                       {g.stacks.map((s) => (
                         <motion.li
@@ -309,7 +309,7 @@ function StackLink({ stack: s }: { stack: StackSummary }) {
       onPointerDown={prefetch}
       onFocus={prefetch}
       className={cn(
-        'group flex h-9 items-center gap-2.5 rounded-lg px-2 text-[14px] transition-colors duration-150 hover:bg-surface-2/70',
+        'group flex h-11 items-center gap-3 rounded-lg px-3 text-[14px] transition-colors duration-150 hover:bg-surface-2/70',
         s.unread > 0 ? 'font-medium text-text' : 'text-text-muted hover:text-text',
       )}
     >
@@ -317,8 +317,8 @@ function StackLink({ stack: s }: { stack: StackSummary }) {
       <motion.span
         layoutId={layoutId}
         layoutCrossfade={false}
-        className="size-6 shrink-0 overflow-hidden text-[13px]"
-        style={{ borderRadius: 6 }}
+        className="size-7 shrink-0 overflow-hidden text-[14px]"
+        style={{ borderRadius: 7 }}
         transition={spring.smooth}
       >
         <StackAvatar name={s.name} icon={s.icon} />

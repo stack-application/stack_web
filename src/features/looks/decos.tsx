@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { pauseOffscreen } from './offscreen';
 
 /**
  * 사진 꾸미기 (상점 '꾸미기'): 사진 둘레에 붙는 스티커 장식.
@@ -294,7 +295,7 @@ export function DecoLayer({ id }: { id: string }) {
   const deco = DECOS[id];
   if (!deco) return null;
   return (
-    <span aria-hidden className="deco-layer">
+    <span aria-hidden className="deco-layer" ref={ANIMATED_DECOS.has(id) ? pauseOffscreen : undefined}>
       {deco.orbit && (
         <span className="deco-orbit">
           {deco.orbit.map((p, i) => (

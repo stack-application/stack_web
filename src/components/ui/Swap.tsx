@@ -33,9 +33,10 @@ export function Swap({
         <motion.div
           key={id}
           className={inline ? 'inline-flex' : fill ? 'flex min-h-0 flex-1 flex-col' : row ? 'flex min-w-0 flex-1 items-center' : undefined}
-          initial={{ opacity: 0, y: 4, filter: 'blur(2px)' }}
-          animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
-          exit={{ opacity: 0, y: -4, filter: 'blur(2px)', transition: { duration: 0.12 } }}
+          // transform 글자로 → 브라우저 합성에서 돎 (안쪽을 그리느라 바빠도 끊기지 않음)
+          initial={{ opacity: 0, transform: 'translateY(4px)', filter: 'blur(2px)' }}
+          animate={{ opacity: 1, transform: 'translateY(0px)', filter: 'blur(0px)', transitionEnd: { filter: 'none', transform: 'none' } }}
+          exit={{ opacity: 0, transform: 'translateY(-4px)', filter: 'blur(2px)', transition: { duration: 0.12 } }}
           transition={spring.snappy}
         >
           {children}

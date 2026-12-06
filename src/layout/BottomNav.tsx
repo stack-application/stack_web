@@ -36,7 +36,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="하단 메뉴"
-      className="relative z-30 shrink-0 border-t border-border bg-bg/90 backdrop-blur-md"
+      className="relative z-30 shrink-0 border-t border-border bg-bg"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       <ul className="grid h-14 grid-cols-5">

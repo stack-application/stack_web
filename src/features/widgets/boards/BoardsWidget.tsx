@@ -12,9 +12,9 @@ import type { WidgetRow } from '../types';
 import { firstPick, readBoardsConfig, visibleBoards, visibleSpecials, type BoardsConfig } from './boardsConfig';
 
 const SIZE: Record<BoardsConfig['size'], { row: string; text: string; icon: string }> = {
-  sm: { row: 'h-8 px-2.5 gap-2', text: 'text-[13px]', icon: 'size-3.5' },
-  md: { row: 'h-9 px-3 gap-2.5', text: 'text-[14px]', icon: 'size-4' },
-  lg: { row: 'h-11 px-3.5 gap-3', text: 'text-[15px]', icon: 'size-[18px]' },
+  sm: { row: 'h-9 px-3 gap-2.5', text: 'text-[13px]', icon: 'size-3.5' },
+  md: { row: 'h-10 px-3 gap-3', text: 'text-[14px]', icon: 'size-4' },
+  lg: { row: 'h-12 px-3.5 gap-3', text: 'text-[15px]', icon: 'size-[18px]' },
 };
 
 /**
@@ -102,7 +102,7 @@ export function BoardsWidget({ widget, measureRef }: { widget: WidgetRow; measur
                       (i > 0 || allItem || ungrouped.length > 0) && (c.dividers ? 'mt-2 border-t border-border pt-2' : 'mt-3'),
                     )}
                   >
-                    {c.showGroups && <p className="px-2 pt-1 pb-1 text-[12px] font-semibold text-text-subtle">{g.name}</p>}
+                    {c.showGroups && <p className="px-3 pt-2 pb-1.5 text-[12px] font-semibold text-text-subtle">{g.name}</p>}
                     {boards.filter((b) => b.groupId === g.id).map(boardItem)}
                   </div>
                 ))}

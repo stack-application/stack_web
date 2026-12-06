@@ -33,16 +33,17 @@ import { FocusHeader, SidebarExpandButton, StackTopBar, TopBar } from './TopBar'
  * 일반 ↔ Stack 전환. custom = 방향 (1: Stack 으로 들어감, -1: 나옴, 0: Stack 끼리 이동)
  * 들어갈 때: 일반 화면은 살짝 작아지며 흐려지고, Stack 화면은 살짝 크게 시작해 제자리로 (안으로 들어가는 느낌)
  */
+// 화면 전체 전환은 transform 글자 · 투명도만 (브라우저 합성에서 돌아 끊기지 않음 · 흐림 없음 — PageTransition 참고)
 const areaVariants: Variants = {
-  initial: (d: number) => ({ opacity: 0, scale: d > 0 ? 1.02 : d < 0 ? 0.98 : 1, filter: 'blur(6px)' }),
-  animate: { opacity: 1, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } },
-  exit: (d: number) => ({ opacity: 0, scale: d > 0 ? 0.98 : d < 0 ? 1.02 : 1, filter: 'blur(6px)', transition: { duration: 0.22 } }),
+  initial: (d: number) => ({ opacity: 0, transform: `scale(${d > 0 ? 1.02 : d < 0 ? 0.98 : 1})` }),
+  animate: { opacity: 1, transform: 'scale(1)', transitionEnd: { transform: 'none' } },
+  exit: (d: number) => ({ opacity: 0, transform: `scale(${d > 0 ? 0.98 : d < 0 ? 1.02 : 1})`, transition: { duration: 0.22 } }),
 };
 
 const headerVariants: Variants = {
-  initial: (d: number) => ({ opacity: 0, y: d >= 0 ? 6 : -6 }),
-  animate: { opacity: 1, y: 0 },
-  exit: (d: number) => ({ opacity: 0, y: d >= 0 ? -6 : 6, transition: { duration: 0.16 } }),
+  initial: (d: number) => ({ opacity: 0, transform: `translateY(${d >= 0 ? 6 : -6}px)` }),
+  animate: { opacity: 1, transform: 'translateY(0px)', transitionEnd: { transform: 'none' } },
+  exit: (d: number) => ({ opacity: 0, transform: `translateY(${d >= 0 ? -6 : 6}px)`, transition: { duration: 0.16 } }),
 };
 
 /**
@@ -199,9 +200,9 @@ export function AppShell() {
           {isPhone && !focusTitle && (
             <motion.div
               key="bottom-nav"
-              initial={{ y: '100%', opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: '100%', opacity: 0 }}
+              initial={{ transform: 'translateY(100%)', opacity: 0 }}
+              animate={{ transform: 'translateY(0%)', opacity: 1, transitionEnd: { transform: 'none' } }}
+              exit={{ transform: 'translateY(100%)', opacity: 0 }}
               transition={spring.smooth}
             >
               <BottomNav />

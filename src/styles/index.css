@@ -846,15 +846,29 @@
 /* ── 상점 꾸미기: 사진 둘레 스티커 장식 (src/features/looks/decos.tsx) · 닉네임 효과 ──────────────
    장식 크기 · 자리는 사진 칸 기준 % → 사진 크기를 따라감. 사진이 아주 작으면(17px 이하 — 16px 아이콘) 장식을 숨김.
    스티커 그림 색은 그림 전용 (테마와 따로 — 모든 테마에서 같은 스티커). 그림자 · 빛 번짐 없음 */
-@property --look-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-@keyframes look-spin {
-  to {
-    --look-angle: 360deg;
+/* 바탕 · 테두리 색이 흐르는 것은 background-position 대신 큰 가상 요소를 transform 으로 움직임
+   (브라우저 합성(GPU)에서 돌아 매 프레임 다시 그리지 않음). 글자 색 흐름(background-clip: text)만은 합성으로 못 돌려
+   화면 밖이면 멈춤 (src/features/looks/offscreen.ts → data-offscreen) */
+@keyframes look-slide {
+  from {
+    transform: translateX(-50%);
   }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes look-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+[data-offscreen],
+[data-offscreen] *,
+[data-offscreen]::before,
+[data-offscreen]::after,
+[data-offscreen] *::before,
+[data-offscreen] *::after {
+  animation-play-state: paused !important;
 }
 @keyframes look-neon {
   0%,
@@ -1209,9 +1223,14 @@
     isolation: isolate;
   }
   .title-chip .title-icon {
+    display: grid;
     width: 1.05em;
     height: 1.05em;
     flex-shrink: 0;
+  }
+  .title-chip .title-icon > svg {
+    width: 100%;
+    height: 100%;
   }
   .title-leaf {
     background: color-mix(in srgb, var(--c-success) 14%, var(--c-surface));
@@ -1226,17 +1245,32 @@
   .title-star .title-icon {
     fill: currentColor;
   }
+  /* 흐르는 바탕 (불꽃 · 번개 · 로켓 · 은하수 테두리): 칩 폭 4배짜리 가상 요소에 무늬 두 벌 → 한 벌만큼 미끄러지면 처음과 같음 */
+  .title-flow {
+    overflow: hidden;
+  }
+  .title-flow::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 400%;
+    z-index: -2;
+    background-image: var(--flow);
+    background-size: 50% 100%;
+    animation: look-slide var(--flow-time, 3s) linear infinite;
+  }
   .title-flame {
-    background: linear-gradient(
+    --flow: linear-gradient(
       90deg,
       color-mix(in srgb, var(--c-danger) 18%, var(--c-surface)),
       color-mix(in srgb, var(--c-warning) 24%, var(--c-surface)),
       color-mix(in srgb, var(--c-danger) 18%, var(--c-surface))
     );
-    background-size: 200% 100%;
+    background: color-mix(in srgb, var(--c-danger) 18%, var(--c-surface));
     border-color: color-mix(in srgb, var(--c-warning) 45%, transparent);
     color: var(--c-warning);
-    animation: look-flow 3s linear infinite;
   }
   .title-flame .title-icon {
     color: var(--c-danger);
@@ -1271,26 +1305,38 @@
       var(--c-warning) 100%
     );
   }
-  /* 오로라: 테두리가 여러 색으로 돎 (사진 테두리와 같은 방법) + 글자도 흐름 */
+  /* 오로라: 테두리가 여러 색으로 돎 + 글자도 흐름.
+     칩보다 큰 정사각형 원뿔 무늬(::before)를 transform 으로 돌리고, 안쪽 바탕(::after)이 가운데를 덮어 테두리만 보임 */
+  .title-aurora,
+  .title-galaxy {
+    border-width: 0;
+    padding: calc(0.12em + 1px) calc(0.6em + 1px) calc(0.12em + 1px) calc(0.42em + 1px);
+    overflow: hidden;
+    background: transparent;
+  }
   .title-aurora {
-    border-color: transparent;
-    background: var(--c-surface);
     color: var(--c-accent);
   }
   .title-aurora::before {
     content: '';
     position: absolute;
-    inset: -1px;
+    z-index: -2;
+    top: 50%;
+    left: -25%;
+    width: 150%;
+    aspect-ratio: 1;
+    margin-top: -75%;
+    background: conic-gradient(var(--c-accent), var(--c-success), var(--c-warning), var(--c-danger), var(--c-accent));
+    animation: look-rotate 4s linear infinite;
+  }
+  .title-aurora::after,
+  .title-galaxy::after {
+    content: '';
+    position: absolute;
+    inset: 1.5px;
     z-index: -1;
     border-radius: inherit;
-    padding: 1.5px;
-    background: conic-gradient(from var(--look-angle, 0deg), var(--c-accent), var(--c-success), var(--c-warning), var(--c-danger), var(--c-accent));
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    animation: look-spin 4s linear infinite;
+    background: var(--c-surface);
   }
   .title-aurora .title-text {
     background-image: linear-gradient(
@@ -1354,47 +1400,43 @@
     animation: title-sway 1.6s ease-in-out infinite;
   }
   .title-bolt {
-    background: linear-gradient(
+    --flow: linear-gradient(
       90deg,
       color-mix(in srgb, var(--c-warning) 12%, var(--c-surface)),
       color-mix(in srgb, var(--c-warning) 26%, var(--c-surface)),
       color-mix(in srgb, var(--c-warning) 12%, var(--c-surface))
     );
-    background-size: 200% 100%;
+    --flow-time: 2.4s;
+    background: color-mix(in srgb, var(--c-warning) 12%, var(--c-surface));
     border-color: color-mix(in srgb, var(--c-warning) 50%, transparent);
     color: var(--c-warning);
-    animation: look-flow 2.4s linear infinite;
   }
   .title-bolt .title-icon {
     fill: currentColor;
     animation: title-zap 2.2s linear infinite;
   }
   .title-rocket {
-    background: linear-gradient(
+    --flow: linear-gradient(
       90deg,
       color-mix(in srgb, var(--c-accent) 18%, var(--c-surface)),
       color-mix(in srgb, var(--c-success) 16%, var(--c-surface)),
       color-mix(in srgb, var(--c-accent) 18%, var(--c-surface))
     );
-    background-size: 200% 100%;
+    background: color-mix(in srgb, var(--c-accent) 18%, var(--c-surface));
     border-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
     color: var(--c-accent);
-    animation: look-flow 3s linear infinite;
   }
   .title-rocket .title-icon {
     animation: title-launch 1.8s ease-in-out infinite;
   }
   /* 은하수: 테두리(그라데이션 테두리)와 글자가 함께 흐름 */
   .title-galaxy {
-    border-color: transparent;
-    background:
-      linear-gradient(color-mix(in srgb, var(--c-accent) 14%, var(--c-surface)), color-mix(in srgb, var(--c-accent) 14%, var(--c-surface))) padding-box,
-      linear-gradient(90deg, var(--c-accent), var(--c-danger), var(--c-success), var(--c-accent)) border-box;
-    background-size:
-      100% 100%,
-      200% 100%;
+    --flow: linear-gradient(90deg, var(--c-accent), var(--c-danger), var(--c-success), var(--c-accent));
     color: var(--c-accent);
-    animation: title-border-flow 3s linear infinite;
+  }
+  .title-galaxy::after {
+    inset: 1px;
+    background: color-mix(in srgb, var(--c-accent) 14%, var(--c-surface));
   }
   .title-galaxy .title-text {
     background-image: linear-gradient(90deg, var(--c-accent), var(--c-danger), var(--c-success), var(--c-accent), var(--c-danger), var(--c-success), var(--c-accent));
@@ -1470,12 +1512,5 @@
 @keyframes title-spin {
   to {
     transform: rotate(360deg);
-  }
-}
-@keyframes title-border-flow {
-  to {
-    background-position:
-      0 0,
-      -200% 0;
   }
 }

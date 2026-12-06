@@ -31,7 +31,7 @@ function logoTarget(next: string): LogoBox | null {
     return box((68 - h * MARK_RATIO) / 2, 4 + (40 - h) / 2, h);
   }
   if (sb.collapsed) return null;
-  return box(16, (48 - 18) / 2, 18); // 기본 사이드바: 가로형 로고의 아이콘 부분
+  return box(24, (56 - 18) / 2, 18); // 기본 사이드바(머리 줄 56px · 왼쪽 24px): 가로형 로고의 아이콘 부분
 }
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;

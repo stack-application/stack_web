@@ -100,7 +100,7 @@ export function MobileToolbar({ editor, items, files }: { editor: Editor; items:
       <AnimatePresence>
         {focused && (
           <motion.div
-            className="pointer-events-auto border-t border-border bg-surface/95 backdrop-blur-md"
+            className="pointer-events-auto border-t border-border bg-surface"
             style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}

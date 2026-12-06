@@ -29,7 +29,7 @@ export const TITLE_LOOK: Record<string, { icon: LucideIcon; className: string }>
   title_basic: { icon: Tag, className: 'title-basic' },
   title_leaf: { icon: Sprout, className: 'title-leaf' },
   title_star: { icon: Star, className: 'title-star' },
-  title_flame: { icon: Flame, className: 'title-flame' },
+  title_flame: { icon: Flame, className: 'title-flame title-flow' },
   // 예전 이름은 '왕관' (소유자 표시와 헷갈려 '보석' 으로) — id · 클래스는 그대로
   title_crown: { icon: Gem, className: 'title-crown' },
   title_aurora: { icon: Sparkles, className: 'title-aurora' },
@@ -38,9 +38,9 @@ export const TITLE_LOOK: Record<string, { icon: LucideIcon; className: string }>
   title_moon: { icon: Moon, className: 'title-moon' },
   title_heart: { icon: Heart, className: 'title-heart' },
   title_music: { icon: Music, className: 'title-music' },
-  title_bolt: { icon: Zap, className: 'title-bolt' },
-  title_rocket: { icon: Rocket, className: 'title-rocket' },
-  title_galaxy: { icon: Sparkle, className: 'title-galaxy' },
+  title_bolt: { icon: Zap, className: 'title-bolt title-flow' },
+  title_rocket: { icon: Rocket, className: 'title-rocket title-flow' },
+  title_galaxy: { icon: Sparkle, className: 'title-galaxy title-flow' },
 };
 export const titleLook = (id: string) => TITLE_LOOK[id] ?? TITLE_LOOK.title_basic!;
 

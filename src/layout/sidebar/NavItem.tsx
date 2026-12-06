@@ -30,7 +30,7 @@ export function NavItem({
       to={to}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'group relative flex h-8 items-center gap-2 rounded-lg px-2 text-[14px] outline-offset-0 transition-colors duration-150',
+        'group relative flex h-10 items-center gap-3 rounded-lg px-3 text-[14px] outline-offset-0 transition-colors duration-150',
         active ? 'text-text' : emphasize ? 'text-text' : 'text-text-muted hover:text-text',
       )}
     >
@@ -55,7 +55,7 @@ export function NavItem({
 
 export function NavSectionLabel({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex h-7 items-center justify-between px-2 pt-2 text-xs font-medium text-text-subtle">
+    <div className="flex h-10 items-center justify-between px-3 pt-3 text-xs font-medium text-text-subtle">
       <span>{children}</span>
       {action}
     </div>

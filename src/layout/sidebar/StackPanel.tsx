@@ -176,7 +176,7 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
     <WidgetListContext.Provider value={parts.list}>
       <div className="flex min-h-0 flex-1 flex-col">
         {/* 맨 위 줄: 나가기 · (신고 · 설정) */}
-        <div className="-mt-1.5 flex items-center gap-0.5 px-2">
+        <div className="-mt-1.5 flex items-center gap-0.5 px-3">
           <FadeIn className="shrink-0">
             <Tooltip label="나가기" side="bottom">
               <IconButton aria-label="Stack 나가기" onClick={() => navigate(back)} className="size-7 shrink-0 text-text-subtle">
@@ -273,7 +273,7 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
 
         {/* 이름표: 로고 · 이름 · 내 역할 · 소개 · 숫자 (아이콘은 목록에서 날아와 앉고, 나머지는 떠오르며) */}
         <div className="relative">
-        <Link to={`/s/${stack.slug}`} className="mx-2 mt-1 flex flex-col gap-2.5 rounded-xl px-2 py-2 transition-colors hover:bg-surface-2/60">
+        <Link to={`/s/${stack.slug}`} className="mx-3 mt-1 flex flex-col gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-surface-2/60">
           {/* 배너 (있을 때만, GIF 도). 생기거나 없어지면 접히며, 바뀌면 겹쳐 바뀜 */}
           <AnimatePresence initial={false}>
             {stack.bannerUrl && !compact && (
@@ -404,7 +404,7 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
               exit={{ opacity: 0, height: 0 }}
               transition={spring.smooth}
             >
-              <FadeIn className="flex flex-col gap-2 px-2 pt-2 pb-3" delay={0.06}>
+              <FadeIn className="flex flex-col gap-2.5 px-3 pt-3 pb-4" delay={0.06}>
                 {/* 가입 · 로그인: 멤버가 아닌 게 확인됐을 때만 (불러오는 동안 자리를 잡았다 사라지며 벌어지지 않게) */}
                 <AnimatePresence initial={false}>
                   {showJoin && (
@@ -439,7 +439,7 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
           )}
         </AnimatePresence>
 
-        <ScrollArea outerClassName="flex-1" className="px-2 pt-2 pb-4">
+        <ScrollArea outerClassName="flex-1" className="px-3 pt-2 pb-6">
           {/* 게시판 ↔ 설정 메뉴: 흐려졌다 나타나며 바뀜 */}
           {/* 위 여백은 고정 (바뀌는 동안 따로 움직이면 덜컹거림). 설정 메뉴를 끌어올리는 음수 여백은 flow-root 안에 가둬서,
               빠지는 메뉴가 제자리에 고정될 때 여백이 풀리며 툭 튀지 않게 */}
@@ -448,7 +448,7 @@ export function StackPanel({ stack }: { stack: StackSummary }) {
               <div className="flow-root">
                 <nav aria-label="Stack 설정 메뉴" className="mt-1 flex flex-col">
                   {[...new Set(sections.map((s) => s.group))].map((g) => (
-                    <div key={g} className="flex flex-col gap-px">
+                    <div key={g} className="flex flex-col gap-0.5">
                       <NavSectionLabel>{g}</NavSectionLabel>
                       {sections
                         .filter((s) => s.group === g)

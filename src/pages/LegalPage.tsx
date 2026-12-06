@@ -12,7 +12,7 @@ export function LegalPage({ kind }: { kind: 'terms' | 'privacy' }) {
   usePageTitle(doc.title);
   return (
     <div className="min-h-dvh bg-bg text-text">
-      <header className="sticky top-0 z-10 border-b border-border bg-bg/85 backdrop-blur-md" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <header className="sticky top-0 z-10 border-b border-border bg-bg" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="mx-auto flex h-12 max-w-2xl items-center gap-2 px-3">
           <button
             type="button"
