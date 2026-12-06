@@ -843,9 +843,9 @@
   }
 }
 
-/* ── 상점 꾸미기: 사진 테두리 · 닉네임 효과 (src/features/looks/catalog.tsx) ──────────────
-   테두리 굵기 · 간격은 사진 칸의 글자 크기(em)에 비례 → 작은 사진엔 얇게, 큰 사진엔 두껍게.
-   색은 테마 변수만 (다크 · 라이트 · 커스텀 테마를 그대로 따라감) */
+/* ── 상점 꾸미기: 사진 둘레 스티커 장식 (src/features/looks/decos.tsx) · 닉네임 효과 ──────────────
+   장식 크기 · 자리는 사진 칸 기준 % → 사진 크기를 따라감. 사진이 아주 작으면(27px 이하) 장식을 숨김.
+   스티커 그림 색은 그림 전용 (테마와 따로 — 모든 테마에서 같은 스티커). 그림자 · 빛 번짐 없음 */
 @property --look-angle {
   syntax: '<angle>';
   inherits: false;
@@ -856,11 +856,19 @@
     --look-angle: 360deg;
   }
 }
-/* 사진 테두리는 링(동그라미) 자체를 돌림 — 각도 변수를 애니메이션하면 일부 브라우저(사파리 등)가 장식(::before)에서 그라데이션을 통째로 버림.
-   will-change 로 링을 한 번만 그리고 그래픽 카드가 돌리게 (매 프레임 다시 그리면 가장자리가 지글거림) */
-@keyframes look-rotate {
-  to {
-    transform: rotate(360deg);
+@keyframes look-neon {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  94% {
+    opacity: 0.55;
+  }
+  96% {
+    opacity: 1;
   }
 }
 @keyframes look-flow {
@@ -868,105 +876,131 @@
     background-position: -200% 0;
   }
 }
+@keyframes deco-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-14%);
+  }
+}
+@keyframes deco-beat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(1.2);
+  }
+  36% {
+    transform: scale(1);
+  }
+  54% {
+    transform: scale(1.1);
+  }
+}
+@keyframes deco-twinkle {
+  0%,
+  100% {
+    transform: scale(0.55) rotate(0deg);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1) rotate(25deg);
+    opacity: 1;
+  }
+}
+@keyframes deco-fall {
+  0% {
+    transform: translateY(-45%) rotate(-15deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(80%) rotate(25deg);
+    opacity: 0;
+  }
+}
+@keyframes deco-swing {
+  0%,
+  100% {
+    transform: rotate(-14deg);
+  }
+  50% {
+    transform: rotate(14deg);
+  }
+}
+@keyframes deco-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
 @layer components {
-  .avatar-frame {
-    isolation: isolate;
+  .avatar-deco {
+    container-type: inline-size;
+    --deco-outline: #ffffff;
+    --deco-shine: #ffffff;
+    --deco-white: #ffffff;
+    --deco-pink: #ff8fb3;
+    --deco-blossom: #ffc2d6;
+    --deco-red: #ff5d7d;
+    --deco-yellow: #ffd24d;
+    --deco-orange: #ffa94d;
+    --deco-leaf: #58c97f;
+    --deco-leaf-vein: #2f9a57;
+    --deco-sky: #9fd0ff;
+    --deco-blue: #6f9bff;
+    --deco-purple: #b48cf2;
+    --deco-brown: #7a4a2a;
   }
-  .avatar-frame::before {
-    content: '';
+  .deco-layer {
     position: absolute;
-    inset: min(-2px, -0.2em);
-    border-radius: 9999px;
-    padding: max(1.5px, 0.12em);
-    background: var(--look-ring, var(--c-accent));
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
+    inset: 0;
+    z-index: 1;
     pointer-events: none;
   }
-  /* 점선 회전 (id 는 예전 이름 frame_glow 그대로): 점선 테두리가 천천히 돎 — 테두리에는 빛 번짐을 쓰지 않음 */
-  .frame-glow::before {
-    --look-ring: repeating-conic-gradient(from 0deg, var(--c-accent) 0deg 16deg, transparent 16deg 30deg);
-    animation: look-rotate 9s linear infinite;
-    will-change: transform;
-    backface-visibility: hidden;
-  }
-  .frame-gold::before {
-    --look-ring: conic-gradient(
-      from 0deg,
-      var(--c-warning),
-      color-mix(in srgb, var(--c-warning) 45%, var(--c-bg)),
-      var(--c-warning),
-      color-mix(in srgb, var(--c-warning) 60%, var(--c-text)),
-      var(--c-warning)
-    );
-    animation: look-rotate 5s linear infinite;
-    will-change: transform;
-    backface-visibility: hidden;
-  }
-  /* 혜성: 흐린 테두리 위로 밝은 빛줄기가 돎 */
-  .frame-comet::before {
-    --look-ring: conic-gradient(
-      from 0deg,
-      color-mix(in srgb, var(--c-accent) 18%, transparent) 0deg,
-      color-mix(in srgb, var(--c-accent) 18%, transparent) 200deg,
-      var(--c-accent) 320deg,
-      color-mix(in srgb, var(--c-accent) 40%, var(--c-text)) 360deg
-    );
-    animation: look-rotate 2.2s linear infinite;
-    will-change: transform;
-    backface-visibility: hidden;
-  }
-  /* 오로라: 무지개 링이 돌고, 그 위로 반짝이는 광택이 반대로 지나감 (굵기는 다른 테두리와 같음) */
-  .frame-aurora::before {
-    --look-ring: conic-gradient(
-      from 0deg,
-      var(--c-accent),
-      var(--c-success),
-      var(--c-warning),
-      var(--c-danger),
-      var(--c-accent)
-    );
-    animation: look-rotate 4s linear infinite;
-    will-change: transform;
-    backface-visibility: hidden;
-  }
-  .frame-aurora::after {
-    content: '';
+  .deco-piece {
     position: absolute;
-    inset: min(-2px, -0.2em);
-    border-radius: 9999px;
-    padding: max(1.5px, 0.12em);
-    background: conic-gradient(
-      from 0deg,
-      transparent 0deg 290deg,
-      color-mix(in srgb, white 85%, transparent) 330deg,
-      transparent 360deg
-    );
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    animation: look-rotate 2.4s linear infinite reverse;
-    will-change: transform;
-    backface-visibility: hidden;
-    pointer-events: none;
+    display: block;
+    aspect-ratio: 1;
   }
-  .frame-rainbow::before {
-    --look-ring: conic-gradient(
-      from 0deg,
-      var(--c-danger),
-      var(--c-warning),
-      var(--c-success),
-      var(--c-accent),
-      var(--c-danger)
-    );
-    animation: look-rotate 6s linear infinite;
+  .deco-anim,
+  .deco-anim > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .deco-float {
+    animation: deco-float 2.6s ease-in-out infinite;
+  }
+  .deco-beat {
+    animation: deco-beat 1.3s ease-in-out infinite;
+  }
+  .deco-twinkle {
+    animation: deco-twinkle 1.8s ease-in-out infinite;
+  }
+  .deco-fall {
+    animation: deco-fall 3.4s linear infinite;
+  }
+  .deco-swing {
+    animation: deco-swing 2.2s ease-in-out infinite;
+  }
+  .deco-orbit {
+    position: absolute;
+    inset: 0;
+    animation: deco-orbit 12s linear infinite;
     will-change: transform;
-    backface-visibility: hidden;
+  }
+  @container (max-width: 27px) {
+    .deco-layer {
+      display: none;
+    }
   }
 
   /* 닉네임 효과 */
@@ -1018,6 +1052,71 @@
       var(--c-accent),
       var(--c-danger)
     );
+    animation-duration: 6s;
+  }
+
+  /* ── 추가 닉네임 효과 ── */
+  .name-fx-mint {
+    color: var(--c-success);
+  }
+  .name-fx-coral {
+    color: var(--c-danger);
+  }
+  .name-fx-accent {
+    color: var(--c-accent);
+  }
+  .name-fx-ice,
+  .name-fx-wave,
+  .name-fx-sunset,
+  .name-fx-galaxy {
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: look-flow 3.6s linear infinite;
+  }
+  .name-fx-ice {
+    background-image: linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--c-accent) 45%, var(--c-text)) 0%,
+      var(--c-text) 30%,
+      color-mix(in srgb, var(--c-accent) 70%, var(--c-text)) 50%,
+      var(--c-text) 70%,
+      color-mix(in srgb, var(--c-accent) 45%, var(--c-text)) 100%
+    );
+  }
+  .name-fx-wave {
+    background-image: linear-gradient(90deg, var(--c-accent), var(--c-success), var(--c-accent), var(--c-success), var(--c-accent));
+    animation-duration: 4.5s;
+  }
+  .name-fx-sunset {
+    background-image: linear-gradient(90deg, var(--c-warning), var(--c-danger), var(--c-warning), var(--c-danger), var(--c-warning));
+    animation-duration: 4.5s;
+  }
+  /* 네온: 빛 + 가끔 깜빡 (빛이 잘리지 않게 여백) */
+  .name-fx-neon {
+    color: color-mix(in srgb, var(--c-accent) 55%, var(--c-text));
+    text-shadow:
+      0 0 0.25em color-mix(in srgb, var(--c-accent) 90%, transparent),
+      0 0 0.7em color-mix(in srgb, var(--c-accent) 60%, transparent);
+    padding: 0.3em 0.5em;
+    margin: -0.3em -0.5em;
+    animation: look-neon 4s linear infinite;
+  }
+  .name-fx-galaxy {
+    background-image: linear-gradient(
+      90deg,
+      var(--c-accent),
+      var(--c-danger),
+      var(--c-success),
+      var(--c-accent),
+      var(--c-danger),
+      var(--c-success),
+      var(--c-accent)
+    );
+    text-shadow: 0 0 0.55em color-mix(in srgb, var(--c-accent) 45%, transparent);
+    padding: 0.3em 0.5em;
+    margin: -0.3em -0.5em;
     animation-duration: 6s;
   }
 }
@@ -1178,5 +1277,172 @@
   .title-aurora .title-icon {
     color: var(--c-warning);
     animation: title-bob 2s ease-in-out infinite;
+  }
+  /* ── 추가 칭호 디자인 ── */
+  .title-coffee {
+    background: color-mix(in srgb, var(--c-warning) 12%, var(--c-surface));
+    border-color: color-mix(in srgb, var(--c-warning) 30%, transparent);
+    color: color-mix(in srgb, var(--c-warning) 70%, var(--c-text));
+  }
+  .title-cloud {
+    background: var(--c-surface-2);
+    border-color: var(--c-border-strong);
+    color: var(--c-text-muted);
+  }
+  .title-cloud .title-icon {
+    fill: color-mix(in srgb, var(--c-text) 18%, transparent);
+    animation: title-float 3s ease-in-out infinite;
+  }
+  .title-moon {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--c-accent) 24%, var(--c-surface)), color-mix(in srgb, var(--c-accent) 8%, var(--c-surface)));
+    border-color: color-mix(in srgb, var(--c-accent) 40%, transparent);
+    color: var(--c-accent);
+  }
+  .title-moon .title-icon {
+    fill: color-mix(in srgb, var(--c-warning) 55%, transparent);
+    color: var(--c-warning);
+  }
+  .title-heart {
+    background: color-mix(in srgb, var(--c-danger) 13%, var(--c-surface));
+    border-color: color-mix(in srgb, var(--c-danger) 38%, transparent);
+    color: var(--c-danger);
+  }
+  .title-heart .title-icon {
+    fill: currentColor;
+    animation: title-beat 1.3s ease-in-out infinite;
+  }
+  .title-music {
+    background: var(--c-accent-soft);
+    border-color: color-mix(in srgb, var(--c-accent) 35%, transparent);
+    color: var(--c-accent);
+  }
+  .title-music .title-icon {
+    transform-origin: 50% 80%;
+    animation: title-sway 1.6s ease-in-out infinite;
+  }
+  .title-bolt {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--c-warning) 12%, var(--c-surface)),
+      color-mix(in srgb, var(--c-warning) 26%, var(--c-surface)),
+      color-mix(in srgb, var(--c-warning) 12%, var(--c-surface))
+    );
+    background-size: 200% 100%;
+    border-color: color-mix(in srgb, var(--c-warning) 50%, transparent);
+    color: var(--c-warning);
+    animation: look-flow 2.4s linear infinite;
+  }
+  .title-bolt .title-icon {
+    fill: currentColor;
+    animation: title-zap 2.2s linear infinite;
+  }
+  .title-rocket {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--c-accent) 18%, var(--c-surface)),
+      color-mix(in srgb, var(--c-success) 16%, var(--c-surface)),
+      color-mix(in srgb, var(--c-accent) 18%, var(--c-surface))
+    );
+    background-size: 200% 100%;
+    border-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
+    color: var(--c-accent);
+    animation: look-flow 3s linear infinite;
+  }
+  .title-rocket .title-icon {
+    animation: title-launch 1.8s ease-in-out infinite;
+  }
+  /* 은하수: 테두리(그라데이션 테두리)와 글자가 함께 흐름 */
+  .title-galaxy {
+    border-color: transparent;
+    background:
+      linear-gradient(color-mix(in srgb, var(--c-accent) 14%, var(--c-surface)), color-mix(in srgb, var(--c-accent) 14%, var(--c-surface))) padding-box,
+      linear-gradient(90deg, var(--c-accent), var(--c-danger), var(--c-success), var(--c-accent)) border-box;
+    background-size:
+      100% 100%,
+      200% 100%;
+    color: var(--c-accent);
+    animation: title-border-flow 3s linear infinite;
+  }
+  .title-galaxy .title-text {
+    background-image: linear-gradient(90deg, var(--c-accent), var(--c-danger), var(--c-success), var(--c-accent), var(--c-danger), var(--c-success), var(--c-accent));
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: look-flow 5s linear infinite;
+  }
+  .title-galaxy .title-icon {
+    color: var(--c-warning);
+    animation: title-spin 5s linear infinite;
+  }
+}
+@keyframes title-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.1em);
+  }
+}
+@keyframes title-beat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  20% {
+    transform: scale(1.22);
+  }
+  40% {
+    transform: scale(1);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+}
+@keyframes title-sway {
+  0%,
+  100% {
+    transform: rotate(-12deg);
+  }
+  50% {
+    transform: rotate(12deg);
+  }
+}
+@keyframes title-zap {
+  0%,
+  86%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  90% {
+    opacity: 0.4;
+    transform: scale(1.2);
+  }
+  94% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+@keyframes title-launch {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(0.08em, -0.12em);
+  }
+}
+@keyframes title-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes title-border-flow {
+  to {
+    background-position:
+      0 0,
+      -200% 0;
   }
 }

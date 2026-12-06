@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { Award, Check, ChevronDown, Crown, Flame, History, PencilLine, Sparkles, Tag, type LucideIcon } from 'lucide-react';
+import { Award, Check, ChevronDown, Sticker, Flame, History, PencilLine, Sparkles, Tag, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
@@ -14,7 +14,8 @@ import { toast } from '@/components/ui/Toaster';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useUserId } from '@/features/auth/session';
 import { useMe } from '@/features/auth/useMe';
-import { ANIMATED_FRAMES, ANIMATED_TITLES, EFFECT_CLASS } from '@/features/looks/catalog';
+import { ANIMATED_EFFECTS, ANIMATED_TITLES, EFFECT_CLASS } from '@/features/looks/catalog';
+import { ANIMATED_DECOS } from '@/features/looks/decos';
 import { PointCoin3D } from '@/features/looks/icons3d';
 import { useLooks } from '@/features/looks/looks';
 import { BadgeRow, TitleChip } from '@/features/looks/NameTag';
@@ -48,17 +49,17 @@ import { TIER_LOOK, tierOf } from './tiers';
 
 type Tab = ItemKind | 'badges' | 'history';
 const TABS: { value: Tab; label: string; icon: LucideIcon }[] = [
-  { value: 'frame', label: '테두리', icon: Crown },
+  { value: 'frame', label: '사진 꾸미기', icon: Sticker },
   { value: 'effect', label: '닉네임 효과', icon: Sparkles },
   { value: 'title', label: '칭호', icon: Tag },
   { value: 'badges', label: '배지', icon: Award },
   { value: 'history', label: '내역', icon: History },
 ];
-const KIND_NAME: Record<ItemKind, string> = { frame: '테두리', effect: '닉네임 효과', title: '칭호' };
+const KIND_NAME: Record<ItemKind, string> = { frame: '사진 꾸미기', effect: '닉네임 효과', title: '칭호' };
 const won = (n: number) => n.toLocaleString('ko-KR');
 
 /**
- * 상점 (/shop): 포인트로 테두리 · 닉네임 효과 · 칭호를 사고 고름.
+ * 상점 (/shop): 포인트로 사진 꾸미기 · 닉네임 효과 · 칭호를 사고 고름.
  * - 가진 물건: 누르면 '선택됨' → 위 무대에 미리 보이고, 아래 저장 막대에서 저장해야 착용 (배지 보이기도 같은 막대)
  * - 안 가진 물건: 누르면 미리보기 창 (내 모습에 입혀 보고 그 자리에서 사기)
  */
@@ -303,7 +304,7 @@ export function ShopPage() {
                         className={cn('relative grid h-32 place-items-center px-3 text-center', tier.stage)}
                       >
                         <span className={cn('absolute top-2 left-2 rounded-full px-1.5 py-px text-[10px] font-bold', tier.chip)}>{tier.label}</span>
-                        {(ANIMATED_FRAMES.has(it.id) || ANIMATED_TITLES.has(it.id)) && (
+                        {(ANIMATED_DECOS.has(it.id) || ANIMATED_EFFECTS.has(it.id) || ANIMATED_TITLES.has(it.id)) && (
                           <span className="absolute top-2 right-2 rounded-full bg-surface px-1.5 py-px text-[10px] font-medium text-text-muted">움직임</span>
                         )}
                         <AnimatePresence>

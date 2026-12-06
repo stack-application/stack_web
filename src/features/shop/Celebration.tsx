@@ -12,7 +12,7 @@ import { spring } from '@/lib/motion';
 import type { ShopItem } from './api';
 import { TIER_LOOK, tierOf } from './tiers';
 
-const KIND_NAME = { frame: '테두리', effect: '닉네임 효과', title: '칭호' } as const;
+const KIND_NAME = { frame: '사진 꾸미기', effect: '닉네임 효과', title: '칭호' } as const;
 
 /** 샀을 때: 물건이 가운데로 튀어나오고 동전 · 반짝이가 사방으로 퍼짐 → '골라 뒀어요 (저장하면 착용)' */
 export function PurchaseCelebration({
