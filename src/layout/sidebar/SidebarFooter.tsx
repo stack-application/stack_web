@@ -93,7 +93,7 @@ export function SidebarFooter({ compact = false }: { compact?: boolean }) {
                   <span className="h-3.5 w-24 animate-pulse rounded bg-surface-2" />
                 ) : profile ? (
                   <span className="min-w-0">
-                    <NameTag userId={profile.id} name={profile.displayName} className="flex text-[13px] font-medium" />
+                    <NameTag userId={profile.id} name={profile.displayName} className="flex text-[13px] font-semibold" />
                     <span className="block truncate text-xs text-text-subtle">@{profile.handle}</span>
                   </span>
                 ) : (
