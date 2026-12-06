@@ -87,26 +87,39 @@ export function PostEditor({
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
 
-  /** 올리기: 사진은 사진 블록, 나머지(문서 · 압축 · 소리 · 영상)는 파일 블록 */
+  /**
+   * 올리기: 사진은 사진 블록, 나머지(문서 · 압축 · 소리 · 영상)는 파일 블록.
+   * 여러 개면 3개씩 함께 올리고, 다 올라가면 고른 순서대로 한 번에 넣음 (실패한 것만 빠짐)
+   */
   const upload = async (editor: Editor, files: File[], at?: number) => {
     if (!files.length) return false;
     setUploading((n) => n + files.length);
-    for (const f of files) {
+    const one = async (f: File): Promise<JSONContent | null> => {
       try {
         // 파일 블록이 없는 곳(댓글)은 사진만
         if (!isImageFile(f) && !allowFiles) throw new Error('여기에는 사진만 올릴 수 있어요.');
-        const block = isImageFile(f)
+        return isImageFile(f)
           ? // 크기도 같이 저장: 보는 쪽에서 사진을 받기 전에 자리를 비율대로 잡아 둠 (불러오며 아래 글이 밀리지 않게)
             { type: 'image', attrs: await (uploadImage ? uploadImage(f) : uploadPostImage(stackId, uid, f)) }
           : { type: 'file', attrs: await (uploadFile ? uploadFile(f) : uploadPostFile(stackId, uid, f)) };
-        const chain = editor.chain().focus();
-        (at !== undefined ? chain.insertContentAt(at, block) : chain.insertContent(block)).run();
       } catch (e) {
         toast((e as Error).message, 'danger');
+        return null;
       } finally {
         setUploading((n) => n - 1);
       }
-    }
+    };
+    const results: (JSONContent | null)[] = new Array(files.length).fill(null);
+    let next = 0;
+    const worker = async () => {
+      while (next < files.length) {
+        const i = next++;
+        results[i] = await one(files[i]!);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, files.length) }, worker));
+    const blocks = results.filter((b): b is JSONContent => !!b);
+    if (blocks.length && !editor.isDestroyed) insertBlocks(editor, blocks, at);
     return true;
   };
 
@@ -261,6 +274,22 @@ export function PostEditor({
 }
 
 const BUBBLE_OPTIONS = { placement: 'top', offset: 8 } as const;
+/**
+ * 올린 사진 · 파일 블록들을 커서 자리(또는 at)에 넣고, 커서를 바로 아래 줄로.
+ * 블록이 통째로 골라진 채로 넣거나 남겨 두면 다음에 넣는 것이 그 블록을 덮어써서 하나만 남음.
+ */
+function insertBlocks(editor: Editor, blocks: JSONContent[], at?: number) {
+  const sel = editor.state.selection;
+  const pos = at ?? (sel instanceof NodeSelection ? sel.to : undefined);
+  const chain = editor.chain().focus();
+  (pos !== undefined ? chain.insertContentAt(pos, blocks) : chain.insertContent(blocks)).run();
+  const now = editor.state.selection;
+  if (!(now instanceof NodeSelection)) return;
+  const after = now.to;
+  if (editor.state.doc.resolve(after).nodeAfter?.isTextblock) editor.commands.setTextSelection(after + 1);
+  else editor.chain().insertContentAt(after, { type: 'paragraph' }).setTextSelection(after + 1).run();
+}
+
 /** 글자를 골랐을 때만 (블록 하나를 통째로 고른 때 · 여러 칸 고른 때 · 코드 블록 안에서는 안 뜸). 매번 새로 만들지 않게 밖에 둠 */
 const showToolbar: NonNullable<BubbleMenuProps['shouldShow']> = ({ editor: e, state }) =>
   !state.selection.empty &&
