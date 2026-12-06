@@ -15,6 +15,7 @@ import { isAlign, isBgColor, isTextColor } from './colors';
 import { isSafeHref } from './safe';
 import { HANDLE_RE, Mention, UUID_RE } from './mention';
 import { cleanPollAttrs } from './blocks/Poll';
+import { cleanGalleryImages } from './blocks/Gallery';
 
 export { isSafeHref };
 
@@ -114,6 +115,11 @@ export function sanitizeDoc(doc: JSONContent, only?: { nodes: Set<string>; marks
     if (only && n.type && !only.nodes.has(n.type)) return null;
     if (only && n.marks) n = { ...n, marks: n.marks.filter((m) => only.marks.has(m.type)) };
     if (n.type === 'image' && !isPostMediaUrl(n.attrs?.src)) return null;
+    // 갤러리: 우리 저장소 사진만 (하나도 없으면 뺌)
+    if (n.type === 'gallery') {
+      const images = cleanGalleryImages(n.attrs?.images);
+      return images.length ? { type: 'gallery', attrs: { images } } : null;
+    }
     // 투표: id · 질문 · 선택지가 알맞은 것만
     if (n.type === 'poll') {
       const attrs = cleanPollAttrs(n.attrs);
@@ -218,7 +224,7 @@ export function summarize(doc: JSONContent) {
   let text = '';
   let hasImage = false;
   const walk = (n: JSONContent) => {
-    if (n.type === 'image') hasImage = true;
+    if (n.type === 'image' || n.type === 'gallery') hasImage = true;
     // 파일만 올려도 비지 않게 · 목록 미리보기 · 기기 알림에서 무슨 파일인지 보이게
     if (n.type === 'file' && typeof n.attrs?.name === 'string') text += ` [파일] ${n.attrs.name} `;
     if (n.type === 'mention' && typeof n.attrs?.label === 'string') text += `@${n.attrs.label}`;

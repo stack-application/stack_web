@@ -17,6 +17,7 @@ import {
   Heading2,
   Heading3,
   ImageIcon,
+  LayoutGrid,
   List,
   ListOrdered,
   Minus,
@@ -55,6 +56,8 @@ export const insertBlock =
 export const slashImage = new WeakMap<Editor, () => void>();
 /** 파일 넣기 (고르면 사진은 사진 블록, 나머지는 파일 블록) */
 export const slashFile = new WeakMap<Editor, () => void>();
+/** '/' 갤러리 → 사진 여러 장 고르기 (PostEditor 가 등록) */
+export const slashGallery = new WeakMap<Editor, () => void>();
 
 export const SLASH_ITEMS: SlashItem[] = [
   {
@@ -205,6 +208,17 @@ export const SLASH_ITEMS: SlashItem[] = [
     run: (e, r) => {
       e.chain().focus().deleteRange(r).run();
       slashImage.get(e)?.();
+    },
+  },
+  {
+    id: 'gallery',
+    label: '갤러리',
+    desc: '사진 여러 장을 한 묶음으로',
+    icon: LayoutGrid,
+    keys: 'gallery album photos images grid 갤러리 사진 여러장 앨범 묶음',
+    run: (e, r) => {
+      e.chain().focus().deleteRange(r).run();
+      slashGallery.get(e)?.();
     },
   },
   {

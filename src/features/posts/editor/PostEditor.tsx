@@ -17,7 +17,8 @@ import { BlockHandle } from './BlockHandle';
 import { BlockContext, useBlockCtx } from './blocks/context';
 import { bgColor, COLOR_NAME, isBgColor, isTextColor, PALETTE, textColor } from './colors';
 import { baseExtensions, COMMENT_MARKS, COMMENT_NODES, commentExtensions, MESSAGE_NODES, dropAutoTrailing, isSafeHref, sanitizeDoc } from './extensions';
-import { COMMENT_SLASH_ITEMS, MESSAGE_SLASH_ITEMS, SlashCommand, slashFile, slashImage, SlashMenu, type SlashItem } from './slash';
+import { COMMENT_SLASH_ITEMS, MESSAGE_SLASH_ITEMS, SlashCommand, slashFile, slashGallery, slashImage, SlashMenu, type SlashItem } from './slash';
+import { GALLERY_MAX, uploadImages } from './blocks/Gallery';
 import { TableMenu } from './TableMenu';
 import { MentionMenu, MentionSuggest } from './mention';
 
@@ -80,6 +81,7 @@ export function PostEditor({
   enterSubmitsRef.current = enterSubmits;
   const fileRef = useRef<HTMLInputElement>(null);
   const attachRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
   // 블록(배너 사진 올리기 등)이 쓰는 정보. 홈처럼 위에서 주소(slug)를 주면 그대로
   const parent = useBlockCtx();
   const ctx = { stackId, uid, slug: parent?.slug ?? '' };
@@ -121,6 +123,19 @@ export function PostEditor({
     const blocks = results.filter((b): b is JSONContent => !!b);
     if (blocks.length && !editor.isDestroyed) insertBlocks(editor, blocks, at);
     return true;
+  };
+
+  /** 갤러리: 고른 사진을 함께 올려 한 묶음으로 넣음 (최대 GALLERY_MAX 장) */
+  const uploadGallery = async (editor: Editor, files: File[]) => {
+    if (files.length > GALLERY_MAX) toast(`갤러리에는 사진을 ${GALLERY_MAX}장까지 넣을 수 있어요.`, 'danger');
+    const pick = files.slice(0, GALLERY_MAX);
+    setUploading((n) => n + pick.length);
+    const images = await uploadImages(
+      pick,
+      (f) => (uploadImage ? uploadImage(f) : uploadPostImage(stackId, uid, f)),
+      () => setUploading((n) => n - 1),
+    );
+    if (images.length && !editor.isDestroyed) insertBlocks(editor, [{ type: 'gallery', attrs: { images } }]);
   };
 
   const editor = useEditor({
@@ -206,10 +221,13 @@ export function PostEditor({
     onReady?.(editor);
     // '/' 사진 → 파일 고르기
     slashImage.set(editor, () => fileRef.current?.click());
+    // '/' 갤러리 → 사진 여러 장 고르기 (글 · 홈에서만 — 댓글 · 메시지 '/' 메뉴에는 없음)
+    slashGallery.set(editor, () => galleryRef.current?.click());
     // '/' 파일 · 바깥의 첨부 버튼(메시지) → 아무 파일 고르기
     if (allowFiles) slashFile.set(editor, () => attachRef.current?.click());
     return () => {
       slashImage.delete(editor);
+      slashGallery.delete(editor);
       slashFile.delete(editor);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -237,6 +255,19 @@ export function PostEditor({
             const files = [...(e.target.files ?? [])];
             e.target.value = '';
             if (files.length) void upload(editor, files);
+          }}
+        />
+
+        <input
+          ref={galleryRef}
+          type="file"
+          accept={IMAGE_ACCEPT}
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])];
+            e.target.value = '';
+            if (files.length) void uploadGallery(editor, files);
           }}
         />
 

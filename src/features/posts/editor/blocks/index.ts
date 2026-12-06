@@ -3,6 +3,7 @@ import type { Extensions } from '@tiptap/react';
 import { Banner } from './Banner';
 import { Callout } from './Callout';
 import { FileBlock } from './FileBlock';
+import { Gallery } from './Gallery';
 import { LinkButton } from './LinkButton';
 import { LinkCard } from './LinkCard';
 import { Poll } from './Poll';
@@ -43,6 +44,8 @@ export const BLOCK_EXTENSIONS: Extensions = [
   ...TABLE_EXTENSIONS,
   LinkCard,
   FileBlock,
+  // 갤러리: 사진 여러 장 묶음
+  Gallery,
   Callout,
   Banner,
   LinkButton,

@@ -95,6 +95,7 @@
 - @부르기: 인라인 블록 `mention` (attrs id · handle · label, `editor/mention.tsx`) — 화면에는 프로필 배지(지금 사진 · 이름, 화면에 나온 사람을 한 번에 불러옴). '@' 고르기는 `mention_candidates` (그 Stack 멤버 먼저). 글 · 홈 · 댓글에서 쓰고 메시지는 안 씀(`MESSAGE_NODES`). 글 · 댓글에 넣으면 트리거 `private.on_doc_tagged` 가 알림 `tagged` (새로 부른 사람만, 이미 그 댓글로 알림 받은 사람 제외).
 - 투표 블록 `poll` (`blocks/Poll.tsx`): 질문 · 선택지는 글 내용 attrs, 고른 것 `stack_poll_votes`(나만 보임) · 개수 `stack_poll_counts`('*' = 참여 인원, 실시간). 투표는 `vote_poll` 로만. 글쓰기 '/' 메뉴에만 (`POST_SLASH_ITEMS`), 글 화면이 `PollPostContext` 로 글 id · 투표 가능 여부를 줌. 노드 뷰 안에서는 글의 목록 · 문단 꾸밈이 붙지 않게 `ul/li/p` 대신 `div/span`.
 - 글 올리기 버튼 `PublishButton`(준비되면 포인트 색 · 올리는 중 · 올렸어요), 올리면 쓴 글이 위로 떠나가고 글 화면으로.
+- 갤러리 블록 `gallery` (`blocks/Gallery.tsx`, attrs `images: [{src,width,height}]`, 최대 20장): 글 · 홈 · 환영 메시지의 '/' 메뉴 (댓글 · 메시지는 없음). 보기에서는 칸 사진이 `data-zoomable` 이라 크게 보며 넘기기. 서버에서 사진을 찾는 곳(`post_thumb` · `save_stack_welcome`)은 갤러리 속 사진도 같이 — **사진을 담는 새 블록을 만들면 여기도**.
 
 ## 글 저장 · 운영 기록 · 댓글 반응 · 환영 메시지
 - 글 저장: `post_bookmarks`(나만) · `toggle_post_bookmark` · `/saved` (`src/features/bookmarks`, 카드는 피드의 `FeedCard`). 저장 버튼 `SaveButton` (글 머리 아이콘 · 좋아요 옆 알약).
@@ -122,6 +123,7 @@
 
 ## 앱 설치
 - 설정 > 앱으로 설치의 '설치하기': 브라우저 설치 창(`beforeinstallprompt`, `promptInstall`)이 있으면 그것, 없으면(아이폰 · 앱 안 화면 · 한 번 닫은 뒤 등) 기기에 맞춘 안내 창 `InstallGuide` (`installEnv` — 앱 안 화면은 '브라우저로 열기' · 링크 복사).
+- 처음 들어오면 3초 뒤 한 번 '앱으로 설치할까요?' 창 `InstallAsk` (AppShell, 이 기기 `stack:install-asked` 에 기록 — 설치하기 · 나중에 어느 쪽이든 다시 안 물음, 이미 앱으로 열었으면 안 띄움).
 
 ## 기기 알림 구독 맞추기
 - 켜면 이 기기 기록(`stack:push-on:<uid>`: 동의 버전 · 주소). 앱을 열 때와 서비스 워커의 `pushsubscriptionchange` 때 `syncPush` 가 바뀐 주소를 저장하고 예전 주소를 지움 (구독을 잃었으면 다시 구독). 동의 버전이 바뀌면 맞추지 않음.
