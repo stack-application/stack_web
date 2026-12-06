@@ -164,21 +164,22 @@ export function ShopPage() {
           <motion.div layout transition={spring.smooth} className="grid size-28 shrink-0 place-items-center">
             <UserAvatar name={name} url={me?.avatarUrl ?? null} frame={previewFrame} className="size-24 text-[34px]" />
           </motion.div>
+          {/* 저장 전 표시: 무대 오른쪽 위에 겹쳐 띄움 (나타나고 사라져도 아래 높이가 움직이지 않게) */}
+          <AnimatePresence initial={false}>
+            {dirty && (
+              <motion.span
+                key="draft"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                transition={spring.snappy}
+                className="absolute top-4 right-4 rounded-full bg-accent-soft px-2.5 py-1 text-[11.5px] font-semibold text-accent"
+              >
+                저장 전 미리 보기
+              </motion.span>
+            )}
+          </AnimatePresence>
           <div className="flex min-w-0 flex-1 flex-col items-center sm:items-start">
-            <AnimatePresence initial={false}>
-              {dirty && (
-                <motion.span
-                  key="draft"
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 4 }}
-                  transition={spring.snappy}
-                  className="mb-1.5 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent"
-                >
-                  저장 전 미리 보기
-                </motion.span>
-              )}
-            </AnimatePresence>
             <div className="flex max-w-full min-w-0 items-center gap-2 text-[26px] leading-tight font-bold tracking-tight">
               <Swap id={previewEffect ?? 'none'} inline className="min-w-0">
                 <span className={cn('block truncate', previewEffect && `name-fx ${EFFECT_CLASS[previewEffect]}`)}>{name}</span>
