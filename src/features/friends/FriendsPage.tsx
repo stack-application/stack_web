@@ -70,10 +70,10 @@ export function FriendsPage() {
                     on ? 'border-transparent text-text' : 'border-border text-text-muted hover:border-border-strong hover:text-text',
                   )}
                 >
-                  {on && <motion.span layoutId={`${id}-tab`} transition={spring.snappy} className="absolute inset-0 rounded-full border border-border-strong bg-surface-2" />}
-                  <span className="relative">{t.label}</span>
+                  {on && <motion.span layoutId={`${id}-tab`} transition={spring.snappy} className="absolute inset-0 z-0 rounded-full border border-border-strong bg-surface-2" />}
+                  <span className="relative z-[1]">{t.label}</span>
                   {t.id === 'incoming' && incoming > 0 && (
-                    <span className="relative rounded-full bg-accent px-1.5 text-[11px] leading-[18px] font-semibold text-on-accent tabular-nums">{incoming}</span>
+                    <span className="relative z-[1] rounded-full bg-accent px-1.5 text-[11px] leading-[18px] font-semibold text-on-accent tabular-nums">{incoming}</span>
                   )}
                 </button>
               );

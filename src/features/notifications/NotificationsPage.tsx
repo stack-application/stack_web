@@ -341,10 +341,10 @@ function FilterTabs({ filters, value, onChange, unread }: { filters: typeof FILT
               on ? 'border-transparent text-text' : 'border-border text-text-muted hover:border-border-strong hover:text-text',
             )}
           >
-            {on && <motion.span layoutId={`${id}-filter`} transition={spring.snappy} className="absolute inset-0 rounded-full border border-border-strong bg-surface-2" />}
-            <span className="relative">{f.label}</span>
+            {on && <motion.span layoutId={`${id}-filter`} transition={spring.snappy} className="absolute inset-0 z-0 rounded-full border border-border-strong bg-surface-2" />}
+            <span className="relative z-[1]">{f.label}</span>
             {f.id === 'unread' && unread > 0 && (
-              <span className="relative rounded-full bg-accent px-1.5 text-[11px] leading-[18px] font-semibold text-on-accent tabular-nums">{unread > 99 ? '99+' : unread}</span>
+              <span className="relative z-[1] rounded-full bg-accent px-1.5 text-[11px] leading-[18px] font-semibold text-on-accent tabular-nums">{unread > 99 ? '99+' : unread}</span>
             )}
           </button>
         );

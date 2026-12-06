@@ -456,8 +456,8 @@ export function EmojiFinder({ value, onPick, autoFocus = true }: { value?: strin
               }}
               className="relative grid size-8 place-items-center rounded-lg text-[17px] transition-colors hover:bg-surface-2"
             >
-              {!query && group === g && <motion.span layoutId="emoji-group" className="absolute inset-0 rounded-lg bg-surface-2" transition={spring.snappy} />}
-              <span className="relative">{e}</span>
+              {!query && group === g && <motion.span layoutId="emoji-group" className="absolute inset-0 z-0 rounded-lg bg-surface-2" transition={spring.snappy} />}
+              <span className="relative z-[1]">{e}</span>
             </button>
           </Tooltip>
         ))}

@@ -246,9 +246,9 @@ export function AuditLogPanel({ stackId, slug }: { stackId: string; slug: string
                 on ? 'text-on-accent' : 'text-text-muted hover:bg-surface-2 hover:text-text',
               )}
             >
-              {on && <motion.span layoutId="audit-filter" className="absolute inset-0 rounded-full bg-accent" transition={spring.snappy} />}
-              <f.icon className="relative size-3.5" />
-              <span className="relative">{f.label}</span>
+              {on && <motion.span layoutId="audit-filter" className="absolute inset-0 z-0 rounded-full bg-accent" transition={spring.snappy} />}
+              <f.icon className="relative z-[1] size-3.5" />
+              <span className="relative z-[1]">{f.label}</span>
             </button>
           );
         })}

@@ -229,9 +229,9 @@ function SortTabs({ value, onChange }: { value: FeedSort; onChange: (v: FeedSort
           onClick={() => onChange(t.v)}
           className={cn('relative inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-colors', value === t.v ? 'text-text' : 'text-text-muted hover:text-text')}
         >
-          {value === t.v && <motion.span layoutId={`${id}-sort`} transition={spring.snappy} className="absolute inset-0 rounded-lg bg-surface-2" />}
-          <span className="relative">{t.icon}</span>
-          <span className="relative">{t.label}</span>
+          {value === t.v && <motion.span layoutId={`${id}-sort`} transition={spring.snappy} className="absolute inset-0 z-0 rounded-lg bg-surface-2" />}
+          <span className="relative z-[1]">{t.icon}</span>
+          <span className="relative z-[1]">{t.label}</span>
         </button>
       ))}
     </div>

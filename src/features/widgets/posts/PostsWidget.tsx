@@ -410,14 +410,14 @@ function PrefixFilter({ prefixes, value, onChange }: { prefixes: Prefix[]; value
                 layoutId={`${id}-prefix`}
                 transition={spring.snappy}
                 className={cn(
-                  'absolute inset-0 rounded-full border',
+                  'absolute inset-0 z-0 rounded-full border',
                   it.prefix
                     ? 'border-[color-mix(in_srgb,var(--tone)_45%,transparent)] bg-[color-mix(in_srgb,var(--tone)_15%,transparent)]'
                     : 'border-border-strong bg-surface-2',
                 )}
               />
             )}
-            <span className="relative inline-flex items-center gap-1">
+            <span className="relative z-[1] inline-flex items-center gap-1">
               {it.prefix?.icon && <NamedIcon name={it.prefix.icon} className="size-3.5" />}
               {it.prefix?.name ?? '전체'}
             </span>
