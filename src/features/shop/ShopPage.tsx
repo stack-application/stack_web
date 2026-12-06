@@ -179,7 +179,10 @@ export function ShopPage() {
           {uid ? (
             <span className="flex items-center gap-1.5 text-text-muted">
               <Flame className="size-4 text-warning" />
-              출석 <b className="font-semibold text-text tabular-nums">{wallet?.streak ?? 0}</b>일 연속
+              {/* 한 덩어리로 (flex 간격이 숫자와 '일' 사이에 끼지 않게) */}
+              <span>
+                출석 <b className="font-semibold text-text tabular-nums">{wallet?.streak ?? 0}일</b> 연속
+              </span>
             </span>
           ) : (
             <Link to="/login" className="font-medium text-accent hover:underline">
