@@ -14,7 +14,7 @@ import { TIER_LOOK, tierOf } from './tiers';
 
 const KIND_NAME = { frame: '테두리', effect: '닉네임 효과', title: '칭호' } as const;
 
-/** 샀을 때: 물건이 가운데로 튀어나오고 동전 · 반짝이가 사방으로 퍼짐 → '착용했어요' */
+/** 샀을 때: 물건이 가운데로 튀어나오고 동전 · 반짝이가 사방으로 퍼짐 → '골라 뒀어요 (저장하면 착용)' */
 export function PurchaseCelebration({
   item,
   me,
@@ -91,7 +91,7 @@ export function PurchaseCelebration({
                 transition={{ delay: 0.3 }}
               >
                 <Sparkles className="size-3.5 text-accent" />
-                {item.kind === 'title' && !me.titleText ? '칭호 글자를 정하면 이름 옆에 보여요.' : '바로 착용했어요. 이름이 나오는 곳마다 보여요.'}
+                골라 뒀어요. 아래에서 저장하면 착용돼요.
               </motion.p>
               <Button variant="primary" className="mt-6 w-full" onClick={onClose} data-autofocus>
                 좋아요

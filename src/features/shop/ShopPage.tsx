@@ -100,13 +100,6 @@ export function ShopPage() {
   const previewTitle = pick('title');
   const name = me?.displayName ?? '내 이름';
 
-  const forget = (kind: ItemKind) =>
-    setDraft((t) => {
-      const n = { ...t };
-      delete n[kind];
-      return n;
-    });
-
   /** 가진 물건 고르기 · 다시 누르면 빼기 (칭호는 글자가 없으면 먼저 글자) */
   const toggle = (it: ShopItem) => {
     const on = pick(it.kind) !== it.id;
@@ -134,7 +127,8 @@ export function ShopPage() {
   const buy = async (it: ShopItem) => {
     await buyItem(it.id);
     await refresh();
-    forget(it.kind);
+    // 바로 착용하지 않고 골라 둠 → 저장 막대로 저장해야 착용
+    setDraft((d) => ({ ...d, [it.kind]: it.id }));
     setPreviewing(null);
     setWon(it);
   };
@@ -319,8 +313,9 @@ export function ShopPage() {
                               animate={{ scale: 1 }}
                               exit={{ scale: 0 }}
                               transition={spring.snappy}
-                              className="absolute right-2 bottom-2 rounded-full bg-success px-1.5 py-px text-[10px] font-bold text-bg"
+                              className="absolute right-2 bottom-2 inline-flex items-center gap-0.5 rounded-full bg-success py-px pr-1.5 pl-1 text-[10px] font-bold text-bg"
                             >
+                              <Check className="size-2.5" strokeWidth={3.5} />
                               보유
                             </motion.span>
                           )}
@@ -414,14 +409,14 @@ export function ShopPage() {
         balance={balance}
         onClose={() => setTitling(null)}
         onDone={async (it, mode, text) => {
-          // 사기: 산 뒤(바로 착용됨) 글자 → 연출 / 글자만: 바로 저장 (고르던 중이면 그 칭호를 고름)
+          // 사기: 산 뒤 글자 → 골라 둠(저장해야 달림) · 연출 / 글자만: 바로 저장 (고르던 중이면 그 칭호를 고름)
           if (mode === 'buy') await buyItem(it.id);
           await setTitleText(text);
           await refresh();
           if (titling?.select) setDraft((d) => ({ ...d, title: it.id }));
           setTitling(null);
           if (mode === 'buy') {
-            forget('title');
+            setDraft((d) => ({ ...d, title: it.id }));
             setWon(it);
           } else toast('칭호 글자를 바꿨어요', 'success');
         }}
@@ -481,7 +476,7 @@ function PreviewDialog({
             {it.kind === 'title' && <TitleChip design={it.id} text="나만의 칭호" className="text-[18px]" />}
           </div>
           <p className={cn('mt-3 text-center text-[13px]', short ? 'text-danger' : 'text-text-muted')}>
-            {short ? `포인트가 ${won(it.price - balance)} 모자라요` : `사면 남는 포인트 ${won(balance - it.price)} · 바로 착용해요`}
+            {short ? `포인트가 ${won(it.price - balance)} 모자라요` : `사면 남는 포인트 ${won(balance - it.price)} · 사고 나서 저장하면 착용돼요`}
           </p>
           <div className="mt-5 flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>
@@ -582,7 +577,7 @@ function TitleDialog({
       title={open?.mode === 'buy' ? `‘${it?.name}’ 칭호 사기` : '칭호 글자 정하기'}
       description={
         open?.mode === 'buy'
-          ? `칭호에 쓸 글자를 정해요. ${won(it?.price ?? 0)} 포인트를 쓰고 바로 달아요. (남는 포인트 ${won(Math.max(0, balance - (it?.price ?? 0)))})`
+          ? `칭호에 쓸 글자를 정해요. ${won(it?.price ?? 0)} 포인트를 써요. 사고 나서 저장하면 달려요. (남는 포인트 ${won(Math.max(0, balance - (it?.price ?? 0)))})`
           : '칭호에 쓸 글자를 정해요. 이름 옆에 이 칭호가 보여요.'
       }
     >
