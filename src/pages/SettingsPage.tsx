@@ -21,8 +21,9 @@ import { pingSupabase } from '@/lib/supabase';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
 import { Collapse } from '@/components/ui/Collapse';
-import { isIosBrowser, promptInstall, useInstall } from '@/features/pwa/install';
-import { Download, Share } from 'lucide-react';
+import { installEnv, promptInstall, useInstall, type InstallEnv } from '@/features/pwa/install';
+import { InstallGuide } from '@/features/pwa/InstallGuide';
+import { Download } from 'lucide-react';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 export function SettingsPage() {
@@ -254,41 +255,36 @@ function ConnectionStatus() {
   );
 }
 
-/** 앱으로 설치 (홈 화면 · 작업 표시줄에서 바로 열기) */
+/**
+ * 앱으로 설치 (홈 화면 · 작업 표시줄에서 바로 열기).
+ * 브라우저가 설치 창을 줄 수 있으면 그 창을, 아니면(아이폰 · 앱 안 화면 · 한 번 닫은 뒤 등) 이 기기에 맞춘 설치 안내 창을 띄움.
+ */
 function InstallSection() {
   const prompt = useInstall((st) => st.prompt);
   const installed = useInstall((st) => st.installed);
-  const ios = isIosBrowser();
-  const state = installed ? 'installed' : prompt ? 'ready' : ios ? 'ios' : 'menu';
+  // 닫히는 동안에도 내용이 그대로 있게 기기 종류는 따로 기억
+  const [guide, setGuide] = useState(false);
+  const [env, setEnv] = useState<InstallEnv>('desktop');
+  const install = async () => {
+    if (prompt) {
+      if (await promptInstall()) toast('Stack 을 설치했어요.', 'success');
+      return;
+    }
+    setEnv(installEnv());
+    setGuide(true);
+  };
   return (
-    <Section
-      title="앱으로 설치"
-      description={
-        state === 'ios'
-          ? '공유 버튼을 누른 뒤 "홈 화면에 추가"를 고르면 앱처럼 쓸 수 있어요.'
-          : '설치하면 홈 화면이나 작업 표시줄에서 바로 열 수 있어요.'
-      }
-    >
-      <Swap id={state} inline>
-        {state === 'installed' ? (
+    <Section title="앱으로 설치" description="설치하면 홈 화면이나 작업 표시줄에서 앱처럼 바로 열 수 있어요.">
+      <Swap id={installed ? 'installed' : 'install'} inline>
+        {installed ? (
           <span className="text-sm text-text-muted">이 기기에 설치되어 있어요</span>
-        ) : state === 'ready' ? (
-          <Button
-            variant="primary"
-            icon={<Download className="size-4" />}
-            onClick={() => void promptInstall().then((ok) => ok && toast('Stack 을 설치했어요.', 'success'))}
-          >
+        ) : (
+          <Button variant="primary" icon={<Download className="size-4" />} onClick={() => void install()}>
             설치하기
           </Button>
-        ) : state === 'ios' ? (
-          <span className="inline-flex items-center gap-1.5 text-sm text-text-muted">
-            <Share className="size-4" />
-            공유 → 홈 화면에 추가
-          </span>
-        ) : (
-          <span className="text-sm text-text-subtle">브라우저 메뉴의 "앱 설치"로 설치할 수 있어요</span>
         )}
       </Swap>
+      <InstallGuide open={guide} onClose={() => setGuide(false)} env={env} />
     </Section>
   );
 }

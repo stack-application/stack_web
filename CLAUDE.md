@@ -120,6 +120,9 @@
 - 차단 `user_blocks` (`block_user` · `unblock_user`): 서로 메시지 · 친구 요청 불가, 친구 관계도 끊김. 화면 이름은 '메시지'.
 - 프로필 버튼: 친구 추가/요청 보냄/받기 · 친구(누르면 친구 삭제) · 메시지 · 더 보기(친구 삭제 · 차단 · 신고). 친구 삭제 · 요청 취소/거절 · 차단/차단 풀기 · 대화 지우기는 **한 번 더 묻고** (`ConfirmDialog`/`AskDialog` + 문구는 `friends/confirms.ts`). 되돌리기 번거로운 새 동작도 같이. 프로필 숫자는 `profile_summary`, Stack 탭은 탐색과 같은 카드.
 
+## 앱 설치
+- 설정 > 앱으로 설치의 '설치하기': 브라우저 설치 창(`beforeinstallprompt`, `promptInstall`)이 있으면 그것, 없으면(아이폰 · 앱 안 화면 · 한 번 닫은 뒤 등) 기기에 맞춘 안내 창 `InstallGuide` (`installEnv` — 앱 안 화면은 '브라우저로 열기' · 링크 복사).
+
 ## 기기 알림 구독 맞추기
 - 켜면 이 기기 기록(`stack:push-on:<uid>`: 동의 버전 · 주소). 앱을 열 때와 서비스 워커의 `pushsubscriptionchange` 때 `syncPush` 가 바뀐 주소를 저장하고 예전 주소를 지움 (구독을 잃었으면 다시 구독). 동의 버전이 바뀌면 맞추지 않음.
 
