@@ -21,10 +21,10 @@ export const SECTIONS: SettingsSection[] = [
   { id: 'general', label: '기본 정보', icon: Info, group: 'Stack', desc: '배너 · 로고 · 이름 · 주소 · 소개를 바꿀 수 있어요.', need: ['manage_info'] },
   {
     id: 'boards',
-    label: '게시판',
+    label: '게시판 및 채팅방',
     icon: LayoutList,
     group: 'Stack',
-    desc: '그룹을 만들고 그 안에 게시판을 넣어요. 게시판마다 누가 읽고 쓸 수 있는지 정해요.',
+    desc: '그룹을 만들고 그 안에 게시판과 채팅방을 넣어요. 저마다 누가 읽고 쓸 수 있는지 정해요.',
     need: ['manage_boards'],
   },
   {

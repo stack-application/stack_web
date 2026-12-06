@@ -72,7 +72,7 @@ export function useBoardsDraft(stackId: string, server: { groups: BoardGroup[]; 
   };
 
   return {
-    label: '게시판',
+    label: '게시판 및 채팅방',
     groups,
     boards,
     dirty,
