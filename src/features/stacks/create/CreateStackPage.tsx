@@ -380,29 +380,51 @@ function LogoStep({
     <div>
       <StepTitle title="로고를 골라 주세요" desc="사진을 올리거나, 이름 첫 글자에 색을 입힐 수 있어요." />
       <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-        <motion.div
-          className={cn(
-            'relative size-28 shrink-0 overflow-hidden rounded-[26%] shadow-[0_12px_32px_rgb(0_0_0/0.25)] ring-2 transition-[box-shadow] duration-200',
-            dragOver ? 'ring-accent' : 'ring-transparent',
-          )}
-          layout
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragOver(true);
-          }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragOver(false);
-            const f = e.dataTransfer.files?.[0];
-            if (f) setFile(f);
-          }}
-        >
-          <Swap id={icon.url ?? `letter:${icon.color}:${name[0] ?? ''}`} className="size-full">
-            <span className="block size-28 text-5xl">
-              <StackAvatar name={name || 'S'} icon={icon} />
+        {/* 로고를 누르면 사진 고르기 (모서리 배지로 누를 수 있다는 걸 늘 보여 줌) · 끌어다 놓기도 */}
+        <motion.div className="relative shrink-0" layout>
+          <motion.button
+            type="button"
+            aria-label={logo ? '로고 사진 바꾸기' : '로고 사진 올리기'}
+            onClick={() => fileRef.current?.click()}
+            whileTap={{ scale: 0.97 }}
+            transition={spring.snappy}
+            className={cn(
+              'group relative block size-28 cursor-pointer overflow-hidden rounded-[26%] shadow-[0_12px_32px_rgb(0_0_0/0.25)] ring-2 transition-[box-shadow] duration-200 outline-none focus-visible:ring-accent',
+              dragOver ? 'ring-accent' : 'ring-transparent',
+            )}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              const f = e.dataTransfer.files?.[0];
+              if (f) setFile(f);
+            }}
+          >
+            <Swap id={icon.url ?? `letter:${icon.color}:${name[0] ?? ''}`} className="size-full">
+              <span className="block size-28 text-5xl">
+                <StackAvatar name={name || 'S'} icon={icon} />
+              </span>
+            </Swap>
+            {/* 올리면 · 끌어 오면 살짝 어두워지며 사진 아이콘 (꾸밈) */}
+            <span
+              className={cn(
+                'pointer-events-none absolute inset-0 grid place-items-center bg-bg/45 text-text opacity-0 transition-opacity duration-150 group-hover:opacity-100',
+                dragOver && 'opacity-100',
+              )}
+            >
+              <ImagePlus className="size-7" />
             </span>
-          </Swap>
+          </motion.button>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -right-1.5 -bottom-1.5 grid size-9 place-items-center rounded-full border border-border bg-surface text-text shadow-[0_4px_12px_rgb(0_0_0/0.18)]"
+          >
+            <ImagePlus className="size-4" />
+          </span>
         </motion.div>
 
         <div className="flex w-full flex-col gap-4">
@@ -454,7 +476,7 @@ function LogoStep({
               </motion.div>
             )}
           </AnimatePresence>
-          <p className="text-xs text-text-subtle">로고 위로 사진을 끌어다 놓아도 돼요.</p>
+          <p className="text-xs text-text-subtle">로고를 누르거나, 로고 위로 사진을 끌어다 놓아도 사진을 올릴 수 있어요.</p>
         </div>
       </div>
 
