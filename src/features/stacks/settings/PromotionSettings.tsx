@@ -1,8 +1,8 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import { CalendarDays, ChevronsUp, FileText, Footprints, Lock, MessageSquare, Plus, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { AutoHeight } from '@/components/ui/AutoHeight';
+import { Collapse } from '@/components/ui/Collapse';
 import { Button } from '@/components/ui/Button';
 import { Menu, MenuItem } from '@/components/ui/Menu';
 import { toast } from '@/components/ui/Toaster';
@@ -131,45 +131,62 @@ export function PromotionSettings({
           </Menu>
         </div>
 
-        <AutoHeight className="mt-4">
-          {classes.length === 0 ? (
-            <Empty>
-              먼저{' '}
-              <Link to={`/s/${slug}/settings/classes`} className="font-medium text-accent underline-offset-2 hover:underline">
-                클래스
-              </Link>
-              를 만들어 주세요. 등업은 클래스를 주는 방식이에요.
-            </Empty>
-          ) : rules.length === 0 ? (
-            <Empty>‘규칙 추가’를 눌러 어떤 클래스를 어떤 조건에 줄지 정해요.</Empty>
-          ) : (
-            <ol className="flex flex-col gap-2">
-              <AnimatePresence initial={false}>
-                {rules.map((r, i) => {
-                  const c = classes.find((x) => x.id === r.classId)!;
-                  return (
-                    <motion.li
-                      key={r.classId}
-                      layout="position"
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.98 }}
-                      transition={spring.smooth}
-                    >
-                      <RuleCard rule={r} cls={c} step={i + 1} powerful={c.permissions.length > 0} locked={draft.locked.has(r.classId)} draft={draft} />
-                    </motion.li>
-                  );
-                })}
-              </AnimatePresence>
-            </ol>
-          )}
-        </AutoHeight>
-        {rules.length > 0 && (
-          <p className="mt-3 text-[12px] leading-relaxed text-text-subtle">
-            비워 둔 조건은 보지 않아요. 모두 비우면 가입하자마자 받아요. 방문은 하루에 한 번만 세요. 조건은 글 · 댓글을 쓸 때, Stack 에 들어올 때 확인하고,
-            규칙을 저장하면 지금 멤버도 바로 확인해요.
-          </p>
-        )}
+        {/* 규칙이 생기고 빠질 때: 그 칸의 높이가 0 ↔ 제 높이로 움직이며 아래가 따라옴 (간격도 칸 안 여백이라 함께 접힘) */}
+        <div className="mt-4">
+          <AnimatePresence initial={false}>
+            {rules.length === 0 && (
+              <Collapse
+                key="empty"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={spring.smooth}
+              >
+                {classes.length === 0 ? (
+                  <Empty>
+                    먼저{' '}
+                    <Link to={`/s/${slug}/settings/classes`} className="font-medium text-accent underline-offset-2 hover:underline">
+                      클래스
+                    </Link>
+                    를 만들어 주세요. 등업은 클래스를 주는 방식이에요.
+                  </Empty>
+                ) : (
+                  <Empty>‘규칙 추가’를 눌러 어떤 클래스를 어떤 조건에 줄지 정해요.</Empty>
+                )}
+              </Collapse>
+            )}
+            {rules.map((r, i) => {
+              const c = classes.find((x) => x.id === r.classId)!;
+              return (
+                <Collapse
+                  key={r.classId}
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={spring.smooth}
+                >
+                  <div className={i < rules.length - 1 ? 'pb-2' : ''}>
+                    <RuleCard rule={r} cls={c} step={i + 1} powerful={c.permissions.length > 0} locked={draft.locked.has(r.classId)} draft={draft} />
+                  </div>
+                </Collapse>
+              );
+            })}
+            {rules.length > 0 && (
+              <Collapse
+                key="hint"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={spring.smooth}
+              >
+                <p className="pt-3 text-[12px] leading-relaxed text-text-subtle">
+                  비워 둔 조건은 보지 않아요. 모두 비우면 가입하자마자 받아요. 방문은 하루에 한 번만 세요. 조건은 글 · 댓글을 쓸 때, Stack 에 들어올 때
+                  확인하고, 규칙을 저장하면 지금 멤버도 바로 확인해요.
+                </p>
+              </Collapse>
+            )}
+          </AnimatePresence>
+        </div>
       </section>
     </div>
   );
@@ -230,7 +247,7 @@ function RuleCard({
           </Tooltip>
         )}
       </div>
-      <div className="flex flex-col gap-3.5 px-3.5 pt-3 pb-3.5" inert={locked}>
+      <div className="px-3.5 pt-3 pb-3.5" inert={locked}>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {FIELDS.map((f) => (
             <CountField
@@ -244,16 +261,29 @@ function RuleCard({
             />
           ))}
         </div>
-        {step > 1 && (
-          <Switch
-            label="아래 단계 클래스는 빼기"
-            description="이 클래스가 되면, 등업 규칙이 있는 더 낮은 클래스는 빠져요"
-            checked={rule.replaceLower}
-            onChange={(replaceLower) => draft.update(rule.classId, { replaceLower })}
-          />
-        )}
+        {/* 첫 단계가 바뀌면(앞에 규칙이 생기거나 빠지면) 스위치가 접히고 펼쳐짐 */}
+        <AnimatePresence initial={false}>
+          {step > 1 && (
+            <Collapse
+              key="replace"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={spring.smooth}
+            >
+              <div className="pt-3.5">
+                <Switch
+                  label="아래 단계 클래스는 빼기"
+                  description="이 클래스가 되면, 등업 규칙이 있는 더 낮은 클래스는 빠져요"
+                  checked={rule.replaceLower}
+                  onChange={(replaceLower) => draft.update(rule.classId, { replaceLower })}
+                />
+              </div>
+            </Collapse>
+          )}
+        </AnimatePresence>
         {powerful && (
-          <p className="flex items-start gap-1.5 rounded-lg bg-[color-mix(in_srgb,var(--c-warning)_12%,transparent)] px-2.5 py-2 text-[12px] leading-snug text-warning">
+          <p className="mt-3.5 flex items-start gap-1.5 rounded-lg bg-[color-mix(in_srgb,var(--c-warning)_12%,transparent)] px-2.5 py-2 text-[12px] leading-snug text-warning">
             <TriangleAlert className="mt-px size-3.5 shrink-0" />
             운영 권한이 있는 클래스예요. 조건만 채우면 누구나 이 권한을 받아요.
           </p>
