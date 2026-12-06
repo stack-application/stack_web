@@ -602,7 +602,34 @@ function Bubbles({
                 className="flex flex-col"
               >
                 {newDay && <p className="my-3 text-center text-[11.5px] font-medium text-text-subtle">{day}</p>}
-                <div className={cn('flex items-end gap-1.5', mine ? 'flex-row-reverse' : 'flex-row', joinPrev && !m.replyTo ? 'mt-0.5' : 'mt-2.5')}>
+                {/* 답장: 말풍선 위에 누구의 어떤 말인지 (흐린 작은 말풍선이 뒤에 살짝 깔림 · 누르면 그 메시지로) */}
+                {m.replyTo && (
+                  <button
+                    type="button"
+                    onClick={() => jump(m.replyTo!)}
+                    className={cn('mt-2.5 flex max-w-[min(78%,520px)] min-w-0 flex-col gap-0.5 text-left', mine ? 'items-end self-end' : 'items-start self-start')}
+                  >
+                    <span className="inline-flex items-center gap-1 px-1 text-[11.5px] text-text-subtle">
+                      <Reply className={cn('size-3', mine && '-scale-x-100')} />
+                      {original ? (original.senderId === me ? '내 메시지에 답장' : `${peerName}님 메시지에 답장`) : '예전 메시지에 답장'}
+                    </span>
+                    <span
+                      className={cn(
+                        'relative -mb-3 max-w-full truncate rounded-2xl bg-surface-2/60 px-3 pt-1.5 pb-4 text-[12.5px] text-text-muted transition-colors hover:bg-surface-2',
+                        mine ? 'rounded-br-md' : 'rounded-bl-md',
+                      )}
+                    >
+                      {original ? (original.deleted ? '지워진 메시지' : original.body) : '예전 메시지'}
+                    </span>
+                  </button>
+                )}
+                <div
+                  className={cn(
+                    'relative flex items-end gap-1.5',
+                    mine ? 'flex-row-reverse' : 'flex-row',
+                    m.replyTo ? 'mt-0' : joinPrev ? 'mt-0.5' : 'mt-2.5',
+                  )}
+                >
                   <div
                     data-msg={m.id}
                     onClick={
@@ -622,20 +649,6 @@ function Bubbles({
                       (open || flash === m.id) && 'ring-2 ring-border-strong',
                     )}
                   >
-                    {/* 답장: 원래 말 (누르면 그 메시지로) */}
-                    {m.replyTo && (
-                      <button
-                        type="button"
-                        onClick={() => jump(m.replyTo!)}
-                        className={cn(
-                          'mb-1.5 flex w-full min-w-0 flex-col rounded-lg border-l-2 px-2.5 py-1 text-left text-[12.5px] leading-snug',
-                          mine ? 'border-on-accent/60 bg-on-accent/15' : 'border-border-strong bg-bg/60',
-                        )}
-                      >
-                        <span className="font-semibold opacity-90">{original ? (original.senderId === me ? '나' : peerName) : '답장'}</span>
-                        <span className="line-clamp-2 opacity-80">{original ? original.body : '예전 메시지'}</span>
-                      </button>
-                    )}
                     {m.deleted ? '지워진 메시지' : m.content ? <MessageContent doc={m.content} /> : m.body}
                   </div>
                   {!joinNext && !reactions.length && (

@@ -198,6 +198,24 @@ export function FakeStackPlayground() {
         ],
         pageParams: [null],
       });
+      // 1:1 메시지 (/messages/jaehyung): 답장 · 반응 · 고친 · 지운 말풍선 모양 확인용
+      qc.setQueryDefaults(['messages'], { staleTime: Infinity });
+      const jh = { id: 'u-jh', handle: 'jaehyung', name: '전재형', avatarUrl: null };
+      qc.setQueryData(['messages', 'peer', uid, 'jaehyung'], { person: jh, conversationId: 'conv1', blocked: false });
+      const dm = (id: string, from: string, body: string, mins: number, extra = {}) => ({
+        id, conversationId: 'conv1', senderId: from, body, content: null, createdAt: new Date(Date.now() - mins * 60e3).toISOString(),
+        reactions: {}, replyTo: null, editedAt: null, deleted: false, ...extra,
+      });
+      qc.setQueryData(['messages', 'thread', 'conv1'], {
+        pages: [[
+          dm('d5', jh.id, '좋아요 그럼 내일 봬요', 1, { replyTo: 'd4' }),
+          dm('d4', uid, '안녕하슈', 2, { replyTo: 'd3', reactions: { '🫠': [jh.id] } }),
+          dm('d3', jh.id, '하유', 4),
+          dm('d2', uid, '', 6, { deleted: true, body: '지워진 메시지' }),
+          dm('d1', jh.id, '오늘 시간 돼요?', 30, { editedAt: new Date().toISOString() }),
+        ]],
+        pageParams: [null],
+      });
       // 이름 옆 배지 (역할 · 클래스)
       qc.setQueryDefaults(['stack-chat-people'], { staleTime: Infinity });
       qc.setQueryData(
