@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, ChevronDown, Crown, Flame, History, RotateCcw, Sparkles, Tag, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { Button } from '@/components/ui/Button';
 import { Collapse } from '@/components/ui/Collapse';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Dialog } from '@/components/ui/Dialog';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Spinner } from '@/components/ui/Spinner';
 import { Swap } from '@/components/ui/Swap';
@@ -62,12 +63,10 @@ export function ShopPage() {
   const [won_, setWon] = useState<ShopItem | null>(null);
   const [howOpen, setHowOpen] = useState(false);
   const refresh = useShopRefresh();
-  // 칭호 글자 (입력하는 대로 무대 · 카드에 바로 보임)
-  const [titleDraft, setTitleDraft] = useState<string | null>(null);
-  const [titleFocus, setTitleFocus] = useState(0);
+  // 칭호: 고를 때(사기 · 착용 · 글자 바꾸기) 창에서 글자를 정함
+  const [titling, setTitling] = useState<{ item: ShopItem; mode: 'buy' | 'equip' | 'edit' } | null>(null);
   const navigate = useNavigate();
   const savedTitle = mine?.titleText ?? '';
-  const titleDraftValue = titleDraft ?? savedTitle;
   const all = items.data ?? [];
   const balance = wallet?.balance ?? 0;
 
@@ -143,21 +142,15 @@ export function ShopPage() {
               <BadgeRow ids={looks.badges} />
             </div>
             <div className="mt-2 flex min-h-8 items-center gap-2 text-[20px]">
-              <TitleChip design={previewTitle} text={titleDraftValue.trim() || null} />
-              {!(previewTitle && titleDraftValue.trim()) && (
+              <TitleChip design={previewTitle} text={previewTitle ? savedTitle || '나만의 칭호' : null} />
+              {!previewTitle && (
                 <button
                   type="button"
-                  onClick={() => {
-                    // 칭호 탭의 '내 칭호 글자' 칸으로 (탭이 바뀐 뒤 칸에 커서)
-                    if (!uid) return void navigate('/login');
-                    setTab('title');
-                    // 칸이 화면에 나타난 뒤 칸이 스스로 스크롤 · 커서 · 강조 (TitleTextField 의 focusSignal)
-                    setTitleFocus((n) => n + 1);
-                  }}
+                  onClick={() => (uid ? setTab('title') : navigate('/login'))}
                   className="inline-flex items-center gap-1 rounded-full border border-dashed border-border-strong px-2.5 py-0.5 text-[13px] text-text-muted transition-colors hover:border-accent hover:text-accent"
                 >
                   <Tag className="size-3.5" />
-                  {previewTitle ? '칭호 글자 정하기' : '칭호 고르기'}
+                  칭호 고르기
                 </button>
               )}
             </div>
@@ -247,23 +240,10 @@ export function ShopPage() {
             <Ledger names={new Map(all.map((i) => [i.id, i.name]))} />
           ) : items.isPending ? (
             <div className="grid place-items-center py-16">
-              <Spinner />
+              <Spinner className="size-6 text-text-subtle" />
             </div>
           ) : (
             <>
-              {tab === 'title' && uid && (
-                <TitleTextField
-                  focusSignal={titleFocus}
-                  value={titleDraftValue}
-                  saved={savedTitle}
-                  canUse={all.some((i) => i.kind === 'title' && mine?.owned.has(i.id))}
-                  onChange={setTitleDraft}
-                  onSaved={async () => {
-                    await refresh();
-                    setTitleDraft(null);
-                  }}
-                />
-              )}
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {all
                   .filter((i) => i.kind === tab)
@@ -338,12 +318,16 @@ export function ShopPage() {
                                   variant="ghost"
                                   className="h-9 w-full text-[13px]"
                                   icon={<Check className="size-3.5" />}
-                                  onClick={() => void equip(it, false)}
+                                  onClick={() => (it.kind === 'title' ? setTitling({ item: it, mode: 'edit' }) : void equip(it, false))}
                                 >
-                                  착용 중
+                                  {it.kind === 'title' ? '착용 중 · 글자 바꾸기' : '착용 중'}
                                 </Button>
                               ) : owned ? (
-                                <Button variant="secondary" className="h-9 w-full text-[13px]" onClick={() => void equip(it, true)}>
+                                <Button
+                                  variant="secondary"
+                                  className="h-9 w-full text-[13px]"
+                                  onClick={() => (it.kind === 'title' ? setTitling({ item: it, mode: 'equip' }) : void equip(it, true))}
+                                >
                                   착용하기
                                 </Button>
                               ) : (
@@ -352,7 +336,7 @@ export function ShopPage() {
                                   disabled={short}
                                   className="h-9 w-full text-[13px] font-semibold"
                                   icon={<PointCoin3D className="size-4" />}
-                                  onClick={() => setBuying(it)}
+                                  onClick={() => (it.kind === 'title' ? setTitling({ item: it, mode: 'buy' }) : setBuying(it))}
                                 >
                                   {won(it.price)}
                                 </Button>
@@ -388,6 +372,27 @@ export function ShopPage() {
           }
         }}
       />
+      <TitleDialog
+        open={titling}
+        saved={savedTitle}
+        balance={balance}
+        onClose={() => setTitling(null)}
+        onDone={async (it, mode, text) => {
+          // 사기: 산 뒤(바로 착용됨) 글자 → 연출 / 착용 · 바꾸기: 글자 → 착용
+          if (mode === 'buy') await buyItem(it.id);
+          await setTitleText(text);
+          if (mode === 'equip') await equipItem('title', it.id);
+          await refresh();
+          forget('title');
+          setTitling(null);
+          if (mode === 'buy') setWon(it);
+          else toast(mode === 'equip' ? `‘${text}’ 칭호를 달았어요` : '칭호를 바꿨어요', 'success');
+        }}
+        onUnequip={async (it) => {
+          await equip(it, false);
+          setTitling(null);
+        }}
+      />
       <PurchaseCelebration item={won_} me={{ name, avatarUrl: me?.avatarUrl ?? null, titleText: savedTitle || null }} onClose={() => setWon(null)} />
     </div>
   );
@@ -398,7 +403,7 @@ function Ledger({ names }: { names: Map<string, string> }) {
   if (ledger.isPending)
     return (
       <div className="grid place-items-center py-16">
-        <Spinner />
+        <Spinner className="size-6 text-text-subtle" />
       </div>
     );
   const list = ledger.data ?? [];
@@ -421,50 +426,37 @@ function Ledger({ names }: { names: Map<string, string> }) {
   );
 }
 
-/** 칭호 글자: 직접 정함 (12자). 칭호 디자인을 하나라도 가져야 저장 */
-function TitleTextField({
-  focusSignal,
-  value,
+/** 칭호 고르기 창: 글자를 정하며 미리 보고 → 사기 · 착용 · 바꾸기 (착용 중이면 벗기도) */
+function TitleDialog({
+  open,
   saved,
-  canUse,
-  onChange,
-  onSaved,
+  balance,
+  onClose,
+  onDone,
+  onUnequip,
 }: {
-  /** 늘어날 때마다 이 칸으로 스크롤 · 커서 · 잠깐 강조 */
-  focusSignal: number;
-  value: string;
+  open: { item: ShopItem; mode: 'buy' | 'equip' | 'edit' } | null;
   saved: string;
-  canUse: boolean;
-  onChange: (v: string) => void;
-  onSaved: () => Promise<void>;
+  balance: number;
+  onClose: () => void;
+  onDone: (it: ShopItem, mode: 'buy' | 'equip' | 'edit', text: string) => Promise<void>;
+  onUnequip: (it: ShopItem) => Promise<void>;
 }) {
+  const [text, setText] = useState(saved);
   const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const box = useRef<HTMLDivElement>(null);
+  // 열 때마다 지금 글자로
   useEffect(() => {
-    if (!focusSignal) return;
-    // 탭 전환 애니메이션이 자리 잡은 뒤
-    const t = window.setTimeout(() => {
-      box.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      input.current?.focus({ preventScroll: true });
-      setFlash(true);
-    }, 220);
-    const off = window.setTimeout(() => setFlash(false), 1600);
-    return () => {
-      window.clearTimeout(t);
-      window.clearTimeout(off);
-    };
-  }, [focusSignal]);
-  const len = [...value.trim()].length;
-  const dirty = value.trim() !== saved;
-  const save = async () => {
-    if (busy || !dirty || len > 12) return;
+    if (open) setText(saved);
+  }, [open, saved]);
+  const it = open?.item;
+  const clean = text.trim().replace(/\s+/g, ' ');
+  const len = [...clean].length;
+  const ok = len >= 1 && len <= 12 && (open?.mode !== 'edit' || clean !== saved);
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
     setBusy(true);
     try {
-      await setTitleText(value.trim());
-      await onSaved();
-      toast(value.trim() ? '칭호를 바꿨어요' : '칭호 글자를 지웠어요', 'success');
+      await fn();
     } catch (e) {
       toast((e as Error).message, 'danger');
     } finally {
@@ -472,42 +464,54 @@ function TitleTextField({
     }
   };
   return (
-    <div
-      ref={box}
-      className={cn(
-        'mb-4 rounded-2xl border bg-surface p-4 transition-[border-color,box-shadow] duration-500',
-        flash ? 'border-accent shadow-[0_0_0_3px_var(--c-accent-soft)]' : 'border-border',
-      )}
+    <Dialog
+      open={!!open}
+      onClose={onClose}
+      title={open?.mode === 'buy' ? `‘${it?.name}’ 칭호 사기` : open?.mode === 'edit' ? '칭호 글자 바꾸기' : `‘${it?.name}’ 칭호 달기`}
+      description={
+        open?.mode === 'buy'
+          ? `칭호에 쓸 글자를 정해요. ${won(it?.price ?? 0)} 포인트를 쓰고 바로 달아요. (남는 포인트 ${won(Math.max(0, balance - (it?.price ?? 0)))})`
+          : '칭호에 쓸 글자를 정해요. 이름 옆에 이 칭호가 보여요.'
+      }
     >
-      <div className="flex items-center justify-between text-[13px]">
-        <label htmlFor="title-text" className="font-semibold">
-          내 칭호 글자
-        </label>
-        <span className={cn('text-xs tabular-nums', len > 12 ? 'text-danger' : 'text-text-subtle')}>{len}/12</span>
-      </div>
-      <p className="mt-0.5 text-[12px] text-text-subtle">
-        {canUse ? '쓰는 대로 위 무대에 바로 보여요.' : '칭호 디자인을 하나 사면 글자를 정할 수 있어요. 먼저 써 보며 골라 보세요.'}
-      </p>
       <form
-        className="mt-2.5 flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          void save();
+          if (it && open && ok) void run(() => onDone(it, open.mode, clean));
         }}
       >
+        <div className="grid h-24 place-items-center rounded-2xl bg-surface-2/50 text-[22px]">
+          {it && <TitleChip design={it.id} text={clean || '나만의 칭호'} />}
+        </div>
+        <div className="mt-4 flex items-center justify-between text-[13px]">
+          <label htmlFor="title-text" className="font-medium text-text-muted">
+            칭호 글자
+          </label>
+          <span className={cn('text-xs tabular-nums', len > 12 ? 'text-danger' : 'text-text-subtle')}>{len}/12</span>
+        </div>
         <input
-          ref={input}
           id="title-text"
-          value={value}
+          data-autofocus
+          value={text}
           maxLength={20}
           placeholder="예: 새벽 수다러"
-          onChange={(e) => onChange(e.target.value.replace(/[\u0000-\u001f\u007f]/g, ''))}
-          className="h-10 min-w-0 flex-1 rounded-xl border border-border-strong bg-bg px-3 text-[14px] outline-none transition-colors focus:border-accent"
+          onChange={(e) => setText(e.target.value.replace(/[\u0000-\u001f\u007f]/g, ''))}
+          className="mt-1.5 h-11 w-full rounded-xl border border-border-strong bg-bg px-3.5 text-[15px] outline-none transition-colors focus:border-accent"
         />
-        <Button type="submit" variant="primary" loading={busy} disabled={!canUse || !dirty || len > 12} className="h-10 shrink-0">
-          저장
-        </Button>
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+          {open?.mode === 'edit' && it && (
+            <Button type="button" variant="ghost" className="mr-auto" disabled={busy} onClick={() => void run(() => onUnequip(it))}>
+              칭호 벗기
+            </Button>
+          )}
+          <Button type="button" variant="ghost" onClick={onClose}>
+            취소
+          </Button>
+          <Button type="submit" variant="primary" loading={busy} disabled={!ok} icon={open?.mode === 'buy' ? <PointCoin3D className="size-4" /> : undefined}>
+            {open?.mode === 'buy' ? `${won(it?.price ?? 0)} 사기` : open?.mode === 'edit' ? '바꾸기' : '달기'}
+          </Button>
+        </div>
       </form>
-    </div>
+    </Dialog>
   );
 }

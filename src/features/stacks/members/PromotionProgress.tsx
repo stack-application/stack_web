@@ -35,7 +35,7 @@ export function PromotionProgressDialog({ stackId, open, onClose }: { stackId: s
           <p className="py-6 text-center text-sm text-text-muted">등업 진행을 불러오지 못했어요.</p>
         ) : (
           <div className="grid place-items-center py-10">
-            <Spinner />
+            <Spinner className="size-6 text-text-subtle" />
           </div>
         )}
       </Swap>

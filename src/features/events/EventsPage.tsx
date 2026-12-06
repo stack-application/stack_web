@@ -27,7 +27,7 @@ export function EventsPage() {
       <Swap id={events.isPending ? 'loading' : 'ready'}>
         {events.isPending ? (
           <div className="grid place-items-center py-20">
-            <Spinner />
+            <Spinner className="size-6 text-text-subtle" />
           </div>
         ) : (
           <div className="mt-6 flex flex-col gap-8">
