@@ -613,7 +613,8 @@
     border: 1px solid color-mix(in srgb, var(--tone) 32%, transparent);
     transition:
       background-color 200ms,
-      border-color 200ms;
+      border-color 200ms,
+      box-shadow 150ms;
   }
   .post-content div[data-callout].no-icon {
     padding-left: 16px;
@@ -822,6 +823,21 @@
     height: 0;
     pointer-events: none;
     color: var(--c-text-subtle);
+  }
+  /* 여러 블록을 고르면 각 블록에 옅은 바탕 (어떤 블록이 함께 바뀌는지).
+     블록의 원래 바탕(콜아웃 등)을 바꾸지 않게 안쪽 그림자로 덮고, 바깥으로 조금 넓게.
+     모서리 · 움직임은 :where 로 약하게 — 블록이 자기 값을 가지면 그것이 이김 */
+  :where(.post-content.ProseMirror[contenteditable='true'] > *) {
+    transition: box-shadow 150ms var(--ease-out);
+  }
+  :where(.post-content.ProseMirror[contenteditable='true'] > .block-picked) {
+    border-radius: 6px;
+  }
+  .post-content.ProseMirror[contenteditable='true'] > .block-picked {
+    --picked: color-mix(in srgb, var(--c-accent) 10%, transparent);
+    box-shadow:
+      0 0 0 4px var(--picked),
+      inset 0 0 0 999px var(--picked);
   }
   /* 블록 손잡이 */
   .drag-handle {

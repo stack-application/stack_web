@@ -62,6 +62,7 @@
 
 ## 글 · 홈
 - 글 에디터는 `src/features/posts/editor` (`PostEditor` 쓰기 · `PostContent` 보기 — 같은 `baseExtensions` 를 써야 똑같이 보임). 블록 손잡이 `BlockHandle`: 끌면 실시간으로 따라오고 다른 블록이 비켜 줌, 누르면 블록 메뉴. 끄는 동안 글 내용 DOM 의 속성은 건드리지 않고 Web Animations 로만 움직인다 (에디터가 다시 그리지 않게).
+- 여러 블록 고르기 (`editor/blockPick.ts`): 고른 범위가 맨 위 블록 2개 이상에 걸치면 각 블록에 `.block-picked` 바탕. 그 블록의 손잡이나 서식 도구의 '블록 N개' 버튼 → 같은 블록 메뉴가 고른 블록 전부에 (바꾸기 · 정렬 · 콜아웃 색 · 복제 · 위아래로 · 삭제). 블록 메뉴에 새 설정을 넣으면 여러 블록일 때도 같이.
 - 보기 전에는 `sanitizeDoc` (우리 저장소 사진 · 허용한 링크만). 새 블록에 주소가 들어가면 여기도 같이 거른다.
 - 공용 블록(링크 카드 · 콜아웃 · 토글 · 배너 · 버튼)은 `src/features/posts/editor/blocks`, 홈 전용(새 글)은 `src/features/home/blocks`.
 - 글자 색 · 배경 색 · 정렬은 정해진 값만 (`editor/colors.ts`, CSS 변수 `--pc-*` · `--pb-*` 로 테마 따라 바뀜). 그대로 style 로 들어가므로 `sanitizeDoc` 이 목록 밖 값은 지운다.

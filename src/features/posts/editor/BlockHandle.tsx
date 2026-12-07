@@ -12,6 +12,7 @@ import { Menu, MenuItem, MenuLabel, MenuSeparator } from '@/components/ui/Menu';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { CALLOUT_TONES, type CalloutTone } from './blocks/Callout';
 import { isAlign, type Align } from './colors';
+import { blockMenu, pickedBlocks, selectBlocks, type PickedBlock } from './blockPick';
 import { SLASH_ITEMS } from './slash';
 
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -58,6 +59,7 @@ const lock = (editor: Editor, v: boolean) => editor.view.dispatch(editor.state.t
  * 블록 왼쪽 손잡이.
  * - 끌기: 블록이 손가락 · 마우스를 그대로 따라오고, 다른 블록들이 비켜 주며 자리가 바로바로 바뀜
  * - 누르기: 블록 메뉴 (바꾸기 · 복제 · 위아래로 · 삭제)
+ * - 여러 블록을 골라 둔 채로 그중 하나의 손잡이를 누르거나 서식 도구의 '블록' 버튼: 고른 블록 전부에 한 번에
  * - + : 아래에 새 블록 (블록 메뉴 열림)
  * 끄는 동안의 움직임은 Web Animations 로만 (글 내용 DOM 의 속성을 건드리지 않아 에디터가 다시 그리지 않음)
  */
@@ -86,73 +88,130 @@ export function BlockHandle({ editor }: { editor: Editor }) {
     [editor],
   );
   const grip = useRef<HTMLSpanElement>(null);
-  const [menu, setMenu] = useState<{ pos: number; node: PMNode } | null>(null);
+  // 메뉴가 붙을 자리 (손잡이 또는 서식 도구의 '블록' 버튼)
+  const anchor = useRef<HTMLElement | null>(null);
+  /** 메뉴로 바꿀 블록들 (하나 또는 함께 고른 여러 개, 문서 순서) */
+  const [menu, setMenu] = useState<PickedBlock[] | null>(null);
   const highlight = useRef<Animation | null>(null);
 
   // ── 메뉴 ──
-  const openMenu = (pos: number, node: PMNode) => {
+  const open = (targets: PickedBlock[], at: HTMLElement | null) => {
     lock(editor, true);
-    setMenu({ pos, node });
-    // 어떤 블록인지 옅게 표시
-    const dom = editor.view.nodeDOM(pos);
+    anchor.current = at;
+    setMenu(targets);
+    // 블록 하나: 어떤 블록인지 옅게 표시 (여러 개는 이미 골라진 바탕이 있음)
+    const dom = targets.length === 1 ? editor.view.nodeDOM(targets[0]!.pos) : null;
     if (dom instanceof HTMLElement) {
       const bg = getComputedStyle(document.documentElement).getPropertyValue('--c-surface-2').trim();
       highlight.current = dom.animate([{ backgroundColor: 'transparent' }, { backgroundColor: bg, borderRadius: '6px' }], { duration: 150, fill: 'forwards' });
     }
   };
+  // 손잡이: 함께 고른 블록 중 하나면 전부, 아니면 그 블록만
+  const openMenu = (pos: number, node: PMNode) => {
+    const picked = pickedBlocks(editor.state);
+    open(picked.some((b) => b.pos === pos) ? picked : [{ pos, node }], grip.current);
+  };
+  // 서식 도구의 '블록' 버튼
+  useEffect(() => {
+    blockMenu.set(editor, (el) => {
+      const picked = pickedBlocks(editor.state);
+      if (picked.length) open(picked, el);
+    });
+    return () => {
+      blockMenu.delete(editor);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor]);
   const closeMenu = () => {
     setMenu(null);
     highlight.current?.cancel();
     highlight.current = null;
     lock(editor, false);
   };
-  const act = (fn: (pos: number, node: PMNode) => void) => () => {
+  const act = (fn: (targets: PickedBlock[]) => void) => () => {
     const m = menu;
     closeMenu();
-    if (m) fn(m.pos, m.node);
+    if (m?.length) fn(m);
   };
-  const remove = act((pos, node) =>
+  const first = (t: PickedBlock[]) => t[0]!.pos;
+  const end = (t: PickedBlock[]) => t[t.length - 1]!.pos + t[t.length - 1]!.node.nodeSize;
+  const remove = act((t) =>
     editor
       .chain()
       .focus()
-      .deleteRange({ from: pos, to: pos + node.nodeSize })
+      .deleteRange({ from: first(t), to: end(t) })
       .run(),
   );
-  const duplicate = act((pos, node) => {
-    const at = pos + node.nodeSize;
-    editor.view.dispatch(editor.state.tr.insert(at, node.copy(node.content)));
-    editor
-      .chain()
-      .focus()
-      .setTextSelection(Math.min(at + 1, editor.state.doc.content.size))
-      .run();
-  });
-  const moveBy = (d: -1 | 1) =>
-    act((pos) => {
-      const blocks = topBlocks(editor);
-      const s = blocks.findIndex((b) => b.pos === pos);
-      const t = s + d;
-      if (s < 0 || t < 0 || t >= blocks.length) return;
-      commitMove(editor, blocks, s, t);
-    });
-  const setTone = (tone: CalloutTone) => act((pos) => editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, 'tone', tone)));
-  // 정렬: 글 · 제목 · 사진은 textAlign, 버튼은 자기 align
-  const alignKey = (n: PMNode) => (n.type.name === 'linkButton' ? 'align' : ['paragraph', 'heading', 'image'].includes(n.type.name) ? 'textAlign' : null);
-  const setAlign = (a: Align) =>
-    act((pos, node) => {
-      const key = alignKey(node);
-      if (key) editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, key, a === 'left' && key === 'textAlign' ? null : a));
-    });
-  const turnInto = (id: string) =>
-    act((pos) => {
-      const item = TURN_INTO.find((i) => i.id === id);
-      if (!item) return;
+  const duplicate = act((t) => {
+    const at = end(t);
+    const copies = t.map((b) => b.node.copy(b.node.content));
+    editor.view.dispatch(editor.state.tr.insert(at, copies));
+    const size = end(t) - first(t);
+    if (t.length > 1) {
+      editor.commands.focus();
+      selectBlocks(editor, at, at + size); // 복사본들이 골라진 채로 (이어서 옮기기 · 바꾸기)
+    } else
       editor
         .chain()
         .focus()
-        .setTextSelection(pos + 1)
+        .setTextSelection(Math.min(at + 1, editor.state.doc.content.size))
         .run();
-      item.run(editor, { from: pos + 1, to: pos + 1 });
+  });
+  // 위아래로: 묶음 바로 위(아래) 블록을 묶음 반대편으로 → 묶음이 한 칸 움직임
+  const moveBy = (d: -1 | 1) =>
+    act((t) => {
+      const blocks = topBlocks(editor);
+      const s = blocks.findIndex((b) => b.pos === first(t));
+      const e = s + t.length - 1;
+      if (s < 0 || (d < 0 ? s <= 0 : e >= blocks.length - 1)) return;
+      const size = end(t) - first(t);
+      const start = d < 0 ? blocks[s - 1]!.pos : first(t) + blocks[e + 1]!.node.nodeSize;
+      if (t.length === 1) return commitMove(editor, blocks, s, s + d);
+      commitMove(editor, blocks, d < 0 ? s - 1 : e + 1, d < 0 ? e : s);
+      editor.commands.focus();
+      selectBlocks(editor, start, start + size);
+    });
+  const setTone = (tone: CalloutTone) =>
+    act((t) => {
+      const tr = editor.state.tr;
+      t.forEach((b) => b.node.type.name === 'callout' && tr.setNodeAttribute(b.pos, 'tone', tone));
+      editor.view.dispatch(tr);
+    });
+  // 정렬: 글 · 제목 · 사진은 textAlign, 버튼은 자기 align
+  const alignKey = (n: PMNode) => (n.type.name === 'linkButton' ? 'align' : ['paragraph', 'heading', 'image'].includes(n.type.name) ? 'textAlign' : null);
+  const setAlign = (a: Align) =>
+    act((t) => {
+      const tr = editor.state.tr;
+      t.forEach((b) => {
+        const key = alignKey(b.node);
+        if (key) tr.setNodeAttribute(b.pos, key, a === 'left' && key === 'textAlign' ? null : a);
+      });
+      editor.view.dispatch(tr);
+    });
+  const turnInto = (id: string) =>
+    act((t) => {
+      const item = TURN_INTO.find((i) => i.id === id);
+      if (!item) return;
+      editor.commands.focus();
+      // 여러 개: 블록 전부를 골라서 한 번에 (목록이면 한 목록으로 묶임)
+      if (t.length > 1) selectBlocks(editor, first(t), end(t));
+      else editor.commands.setTextSelection(first(t) + 1);
+      // 바꾸면 정렬이 풀려서(블록 종류를 바꿀 때 속성이 새로 정해짐) 글 줄마다 원래 정렬을 다시 붙임
+      const aligns: unknown[] = [];
+      editor.state.doc.nodesBetween(first(t), end(t), (n) => (n.isTextblock ? (aligns.push(n.attrs.textAlign), false) : true));
+      const at = editor.state.selection.from;
+      item.run(editor, { from: at, to: at });
+      if (!aligns.some(isAlign)) return;
+      const { from, to } = editor.state.selection;
+      const tr = editor.state.tr;
+      let i = 0;
+      editor.state.doc.nodesBetween(from, to, (n, pos) => {
+        if (!n.isTextblock) return true;
+        const a = aligns[i++];
+        if (isAlign(a) && 'textAlign' in n.attrs) tr.setNodeAttribute(pos, 'textAlign', a);
+        return false;
+      });
+      if (tr.docChanged) editor.view.dispatch(tr);
     });
 
   // ── 끌기 ──
@@ -199,7 +258,15 @@ export function BlockHandle({ editor }: { editor: Editor }) {
   };
 
   const blocks = menu ? topBlocks(editor) : [];
-  const index = menu ? blocks.findIndex((b) => b.pos === menu.pos) : -1;
+  const index = menu ? blocks.findIndex((b) => b.pos === menu[0]!.pos) : -1;
+  const lastIndex = menu ? index + menu.length - 1 : -1;
+  // 여러 블록일 때 각 칸의 '지금 값': 해당하는 블록이 모두 같으면 그 값
+  const textBlocks = menu?.filter((b) => b.node.isTextblock) ?? [];
+  const callouts = menu?.filter((b) => b.node.type.name === 'callout') ?? [];
+  const alignables = menu?.filter((b) => alignKey(b.node)) ?? [];
+  const same = <T,>(list: T[]) => (list.length && list.every((v) => v === list[0]) ? list[0] : undefined);
+  const tone = same(callouts.map((b) => b.node.attrs.tone as string));
+  const align = same(alignables.map((b) => { const v = b.node.attrs[alignKey(b.node)!]; return isAlign(v) ? v : 'left'; }));
 
   return (
     <>
@@ -236,13 +303,14 @@ export function BlockHandle({ editor }: { editor: Editor }) {
         </DragHandle>
       )}
 
-      <Menu open={!!menu} onClose={closeMenu} anchor={grip} label="블록 메뉴" placement="bottom-start" width={220}>
-        {menu?.node.isTextblock && (
+      <Menu open={!!menu} onClose={closeMenu} anchor={anchor} label="블록 메뉴" placement="bottom-start" width={220}>
+        {menu && menu.length > 1 && <p className="px-2.5 pt-1.5 pb-1 text-[12px] font-semibold text-text">블록 {menu.length}개 함께 바꾸기</p>}
+        {textBlocks.length > 0 && (
           <>
             <MenuLabel>바꾸기</MenuLabel>
             <div className="grid grid-cols-3 gap-1 px-1 pb-1">
               {TURN_INTO.map((it) => {
-                const on = isKind(menu.node, it.id);
+                const on = textBlocks.every((b) => isKind(b.node, it.id));
                 return (
                   <button
                     key={it.id}
@@ -265,7 +333,7 @@ export function BlockHandle({ editor }: { editor: Editor }) {
             <MenuSeparator />
           </>
         )}
-        {menu?.node.type.name === 'callout' && (
+        {callouts.length > 0 && (
           <>
             <MenuLabel>색</MenuLabel>
             <div className="flex flex-wrap gap-1.5 px-2.5 pb-2">
@@ -275,12 +343,12 @@ export function BlockHandle({ editor }: { editor: Editor }) {
                   type="button"
                   role="menuitem"
                   aria-label={`색: ${t.label}`}
-                  aria-pressed={menu.node.attrs.tone === t.value}
+                  aria-pressed={tone === t.value}
                   onClick={setTone(t.value)}
                   data-tone={t.value}
                   className={
                     'callout-swatch size-7 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent ' +
-                    (menu.node.attrs.tone === t.value ? 'ring-2 ring-text ring-offset-2 ring-offset-surface' : '')
+                    (tone === t.value ? 'ring-2 ring-text ring-offset-2 ring-offset-surface' : '')
                   }
                 />
               ))}
@@ -288,7 +356,7 @@ export function BlockHandle({ editor }: { editor: Editor }) {
             <MenuSeparator />
           </>
         )}
-        {menu && alignKey(menu.node) && (
+        {alignables.length > 0 && (
           <>
             <MenuLabel>정렬</MenuLabel>
             <div className="grid grid-cols-3 gap-1 px-1 pb-1">
@@ -299,8 +367,7 @@ export function BlockHandle({ editor }: { editor: Editor }) {
                   ['right', '오른쪽', AlignRight],
                 ] as const
               ).map(([a, label, Icon]) => {
-                const cur = menu.node.attrs[alignKey(menu.node)!];
-                const on = (isAlign(cur) ? cur : 'left') === a;
+                const on = align === a;
                 return (
                   <button
                     key={a}
@@ -329,7 +396,7 @@ export function BlockHandle({ editor }: { editor: Editor }) {
         <MenuItem icon={<ArrowUp className="size-4" />} disabled={index <= 0} onSelect={moveBy(-1)}>
           위로 옮기기
         </MenuItem>
-        <MenuItem icon={<ArrowDown className="size-4" />} disabled={index < 0 || index >= blocks.length - 1} onSelect={moveBy(1)}>
+        <MenuItem icon={<ArrowDown className="size-4" />} disabled={index < 0 || lastIndex >= blocks.length - 1} onSelect={moveBy(1)}>
           아래로 옮기기
         </MenuItem>
         <MenuSeparator />
@@ -349,10 +416,14 @@ function isKind(node: PMNode, id: string) {
   return false;
 }
 
-/** 블록을 s 번째에서 t 번째로 (문서에서 실제로 옮기고, 새 자리에서 원래 자리부터 미끄러져 옴) */
-function commitMove(editor: Editor, blocks: ReturnType<typeof topBlocks>, s: number, t: number, from?: DOMRect) {
+/**
+ * 블록을 s 번째에서 t 번째로 (문서에서 실제로 옮기고, 모든 블록이 원래 보이던 자리에서 새 자리로 미끄러짐).
+ * from: 옮긴 블록이 출발할 자리 (끌던 복사본), before: 블록마다 출발할 자리 (끄는 동안 비켜 있던 자리)
+ */
+function commitMove(editor: Editor, blocks: ReturnType<typeof topBlocks>, s: number, t: number, from?: DOMRect, before?: Map<HTMLElement, DOMRect>) {
   const src = blocks[s]!;
-  const start = from ?? src.dom.getBoundingClientRect();
+  const was = before ?? new Map(blocks.map((b) => [b.dom, b.dom.getBoundingClientRect()]));
+  const start = from ?? was.get(src.dom) ?? src.dom.getBoundingClientRect();
   const tr = editor.state.tr.delete(src.pos, src.pos + src.node.nodeSize);
   let at = 0;
   tr.doc.forEach((n, _off, i) => {
@@ -361,11 +432,20 @@ function commitMove(editor: Editor, blocks: ReturnType<typeof topBlocks>, s: num
   tr.insert(at, src.node);
   tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(at + 1, tr.doc.content.size))));
   editor.view.dispatch(tr);
-  const dom = editor.view.nodeDOM(at);
-  if (dom instanceof HTMLElement) {
+  const moved = editor.view.nodeDOM(at);
+  const slide = (dom: HTMLElement, a: DOMRect) => {
     const r = dom.getBoundingClientRect();
-    dom.animate([{ transform: `translate(${start.left - r.left}px, ${start.top - r.top}px)` }, { transform: 'none' }], { duration: DUR, easing: EASE });
-  }
+    const dx = a.left - r.left;
+    const dy = a.top - r.top;
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) dom.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: DUR, easing: EASE });
+  };
+  if (moved instanceof HTMLElement) slide(moved, start);
+  // 자리가 밀린 다른 블록들도 (여러 블록을 함께 옮길 때 묶음이 통째로 미끄러지게)
+  editor.state.doc.forEach((_n, pos) => {
+    const dom = editor.view.nodeDOM(pos);
+    const a = dom instanceof HTMLElement && dom !== moved ? was.get(dom) : undefined;
+    if (a) slide(dom as HTMLElement, a);
+  });
 }
 
 /** 끌기 시작: 따라다니는 복사본 · 비켜 주는 블록 · 가장자리 자동 스크롤 */
@@ -467,12 +547,14 @@ function beginDrag(editor: Editor, pos: number, startY: number, grip: HTMLElemen
     drop(cancel: boolean) {
       cancelAnimationFrame(raf);
       const from = ghost.getBoundingClientRect();
+      // 비켜 있던 자리 그대로에서 출발 (움직임을 거두기 전에 잼)
+      const before = new Map(blocks.map((b) => [b.dom, b.dom.getBoundingClientRect()]));
       anims.forEach((a) => a?.cancel());
       fade.cancel();
       ghost.remove();
       if (handle) handle.style.opacity = '';
       lock(editor, false);
-      if (!cancel && target !== s) commitMove(editor, blocks, s, target, from);
+      if (!cancel && target !== s) commitMove(editor, blocks, s, target, from, before);
       else
         src.dom.animate(
           [

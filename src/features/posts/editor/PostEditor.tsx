@@ -4,9 +4,10 @@ import { NodeSelection } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
 import { BubbleMenu, type BubbleMenuProps } from '@tiptap/react/menus';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Ban, Bold, Code, Italic, Link2, Strikethrough, Underline, X } from 'lucide-react';
+import { ArrowLeft, Ban, Bold, Code, Italic, Link2, Rows3, Strikethrough, Underline, X } from 'lucide-react';
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { IMAGE_ACCEPT } from '@/components/image/loadImage';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { toast } from '@/components/ui/Toaster';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/cn';
@@ -14,6 +15,7 @@ import { spring } from '@/lib/motion';
 import { uploadPostImage } from '../api';
 import { FILE_ACCEPT, isImageFile, uploadPostFile, type FileAttrs } from '../files';
 import { BlockHandle } from './BlockHandle';
+import { BlockPick, blockMenu, pickedBlocks } from './blockPick';
 import { BlockContext, useBlockCtx } from './blocks/context';
 import { bgColor, COLOR_NAME, isBgColor, isTextColor, PALETTE, textColor } from './colors';
 import { baseExtensions, COMMENT_MARKS, COMMENT_NODES, commentExtensions, MESSAGE_NODES, dropAutoTrailing, isSafeHref, sanitizeDoc } from './extensions';
@@ -148,7 +150,7 @@ export function PostEditor({
   const editor = useEditor({
     extensions: comment
       ? [...commentExtensions({ editable: true, placeholder }), SlashCommand.configure({ items: slashItems ?? (allowFiles ? MESSAGE_SLASH_ITEMS : COMMENT_SLASH_ITEMS) }), ...mentionExt]
-      : [...baseExtensions({ editable: true, extra: extensions }), slashItems ? SlashCommand.configure({ items: slashItems }) : SlashCommand, ...mentionExt],
+      : [...baseExtensions({ editable: true, extra: extensions }), slashItems ? SlashCommand.configure({ items: slashItems }) : SlashCommand, BlockPick, ...mentionExt],
     // 저장된 내용도 정해진 모양만 (색 · 정렬 · 주소, 댓글은 댓글에서 쓰는 것만)
     content: sanitizeDoc(initial, comment ? { nodes: allowFiles ? MESSAGE_NODES : COMMENT_NODES, marks: COMMENT_MARKS } : undefined),
     immediatelyRender: true,
@@ -458,9 +460,45 @@ function Toolbar({ editor, colors = true }: { editor: Editor; colors?: boolean }
           <Mark on={editor.isActive('link')} label="링크" keys="Ctrl K" onClick={openLink}>
             <Link2 className="size-4" />
           </Mark>
+          <BlocksButton editor={editor} />
         </>
       )}
     </BubbleMenu>
+  );
+}
+
+/** 여러 블록을 골랐을 때: 고른 블록들을 한 번에 바꾸는 블록 메뉴 (정렬 · 바꾸기 · 색 · 옮기기 · 삭제) */
+function BlocksButton({ editor }: { editor: Editor }) {
+  const count = blockMenu.has(editor) ? pickedBlocks(editor.state).length : 0;
+  return (
+    <AnimatePresence initial={false}>
+      {count > 1 && (
+        <motion.span
+          className="flex items-center overflow-hidden"
+          initial={{ opacity: 0, width: 0 }}
+          animate={{ opacity: 1, width: 'auto' }}
+          exit={{ opacity: 0, width: 0 }}
+          transition={spring.snappy}
+        >
+          <span className="mx-0.5 h-5 w-px shrink-0 bg-border" />
+          <Tooltip label="고른 블록 한 번에 바꾸기" side="top">
+            <button
+              type="button"
+              aria-label={`블록 ${count}개 한 번에 바꾸기`}
+              aria-haspopup="menu"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => blockMenu.get(editor)?.(e.currentTarget)}
+              className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium whitespace-nowrap text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+            >
+              <Rows3 className="size-4" />
+              <span>
+                블록 <AnimatedNumber value={count} />개
+              </span>
+            </button>
+          </Tooltip>
+        </motion.span>
+      )}
+    </AnimatePresence>
   );
 }
 
