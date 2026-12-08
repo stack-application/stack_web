@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { JSONContent } from '@tiptap/react';
 import { useEffect } from 'react';
 import { useUserId } from '@/features/auth/session';
+import { live } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -42,15 +43,15 @@ export function useWelcome(stackId: string | undefined) {
   // 운영진이 고치면 바로
   useEffect(() => {
     if (!stackId || !uid) return;
-    const ch = supabase
-      .channel(`welcome:${stackId}:${crypto.randomUUID().slice(0, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_welcomes', filter: `stack_id=eq.${stackId}` }, () => {
-        void qc.invalidateQueries({ queryKey: welcomeKey(stackId) });
-      })
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(ch);
-    };
+    return live(
+      `welcome:${stackId}`,
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_welcomes', filter: `stack_id=eq.${stackId}` }, () => {
+            void qc.invalidateQueries({ queryKey: welcomeKey(stackId) });
+          }),
+      () => void qc.invalidateQueries({ queryKey: welcomeKey(stackId) }),
+    );
   }, [stackId, uid, qc]);
   return q;
 }

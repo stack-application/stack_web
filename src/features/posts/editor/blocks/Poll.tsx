@@ -15,6 +15,7 @@ import { toast } from '@/components/ui/Toaster';
 import { useUserId } from '@/features/auth/session';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
+import { live } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -161,15 +162,15 @@ function usePollData(postId: string | undefined) {
   // 다른 사람이 투표하면 바로
   useEffect(() => {
     if (!postId) return;
-    const ch = supabase
-      .channel(`polls:${postId}:${crypto.randomUUID().slice(0, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_poll_counts', filter: `post_id=eq.${postId}` }, () => {
-        void qc.invalidateQueries({ queryKey: pollKey(postId) });
-      })
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(ch);
-    };
+    return live(
+      `polls:${postId}`,
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_poll_counts', filter: `post_id=eq.${postId}` }, () => {
+            void qc.invalidateQueries({ queryKey: pollKey(postId) });
+          }),
+      () => void qc.invalidateQueries({ queryKey: pollKey(postId) }),
+    );
   }, [postId, qc]);
   return q;
 }

@@ -4,6 +4,7 @@ import { useUserId } from '@/features/auth/session';
 import { avatarOf } from '@/features/stacks/members/api';
 import { stackLogoUrl } from '@/features/stacks/queries';
 import type { StackIcon } from '@/features/stacks/types';
+import { live } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 import { useInAppNotices } from './inapp';
 
@@ -189,19 +190,22 @@ export function useNotificationsRealtime() {
   const qc = useQueryClient();
   useEffect(() => {
     if (!uid) return;
-    const channel = supabase
-      .channel(`notifications:${uid}:${crypto.randomUUID().slice(0, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` }, (payload) => {
-        // 새 알림: 화면 위에 잠깐 띄움
-        if (payload.eventType === 'INSERT' && typeof (payload.new as { id?: unknown }).id === 'string') void announce((payload.new as { id: string }).id);
+    return live(
+      `notifications:${uid}`,
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` }, (payload) => {
+            // 새 알림: 화면 위에 잠깐 띄움
+            if (payload.eventType === 'INSERT' && typeof (payload.new as { id?: unknown }).id === 'string') void announce((payload.new as { id: string }).id);
+            void qc.invalidateQueries({ queryKey: notificationsKey });
+            // 사이드바의 '나를 부른 수' 배지
+            void qc.invalidateQueries({ queryKey: ['stacks', 'badges', uid] });
+          }),
+      () => {
         void qc.invalidateQueries({ queryKey: notificationsKey });
-        // 사이드바의 '나를 부른 수' 배지
         void qc.invalidateQueries({ queryKey: ['stacks', 'badges', uid] });
-      })
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+      },
+    );
   }, [uid, qc]);
 }
 

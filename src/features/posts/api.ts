@@ -6,6 +6,7 @@ import { useUserId } from '@/features/auth/session';
 import { useBoards } from '@/features/stacks/boards/api';
 import { avatarOf } from '@/features/stacks/members/api';
 import { env } from '@/lib/env';
+import { live } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 
 /** 글 목록 한 줄 */
@@ -163,13 +164,16 @@ export function usePostsRealtime(stackId: string | undefined) {
       const id = (p.new?.id ?? p.old?.id) as string | undefined;
       if (id) void qc.invalidateQueries({ queryKey: postKey(id) });
     };
-    const channel = supabase
-      .channel(`posts:${stackId}:${crypto.randomUUID().slice(0, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_posts', filter: `stack_id=eq.${stackId}` }, refresh)
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    return live(
+      `posts:${stackId}`,
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_posts', filter: `stack_id=eq.${stackId}` }, refresh),
+      () => {
+        void qc.invalidateQueries({ queryKey: postsKey(stackId) });
+        void qc.invalidateQueries({ queryKey: ['stack-post'] });
+      },
+    );
   }, [stackId, qc]);
 }
 

@@ -289,7 +289,9 @@ function Thread({ handle, showBack }: { handle: string; showBack: boolean }) {
   const peer = usePeer(handle);
   usePageTitle(peer.data?.person.name, '메시지');
   const [convId, setConvId] = useState<string | null>(null);
-  const id = convId ?? peer.data?.conversationId ?? null;
+  // 대화 목록에 있는 이 사람과의 대화 (상대가 처음 보낸 대화도 목록을 따라 바로 열림)
+  const listed = useConversations().data?.find((c) => c.other.handle === peer.data?.person.handle);
+  const id = convId ?? peer.data?.conversationId ?? listed?.id ?? null;
   const msgs = useMessages(id);
   const scroller = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
@@ -307,6 +309,18 @@ function Thread({ handle, showBack }: { handle: string; showBack: boolean }) {
   // 오래된 것 → 최근 순
   const list = useMemo(() => (msgs.data?.pages.flat() ?? []).slice().reverse(), [msgs.data]);
   const newest = list[list.length - 1]?.id;
+
+  // 목록 미리보기의 마지막 메시지가 이 대화에 보이는 것보다 새로우면(놓친 메시지) 대화를 새로 불러옴.
+  // 같은 미리보기로는 한 번만 (지운 대화처럼 서버에서도 안 보이는 것 때문에 계속 부르지 않게)
+  const checked = useRef<string | null>(null);
+  const newestAt = list[list.length - 1]?.createdAt;
+  const { isFetching, data: loaded, refetch } = msgs;
+  useEffect(() => {
+    if (!id || !listed || listed.id !== id || isFetching || !loaded) return;
+    if (checked.current === listed.lastMessageAt) return;
+    checked.current = listed.lastMessageAt;
+    if (!newestAt || new Date(listed.lastMessageAt).getTime() > new Date(newestAt).getTime()) void refetch();
+  }, [id, listed, newestAt, isFetching, loaded, refetch]);
 
   // 열었을 때 · 새 메시지가 올 때 읽음 — 화면이 보일 때만 (다른 탭 · 앱 뒤에 열어 둔 대화는 안 읽음 → 기기 알림이 감).
   // 보고 있는 대화에 온 메시지는 바로 읽음이 되어 기기 알림이 가지 않음 (push_job 이 잠깐 기다렸다 확인)

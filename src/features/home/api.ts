@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { JSONContent } from '@tiptap/react';
 import { useEffect } from 'react';
 import { useCan } from '@/features/stacks/members/api';
+import { live } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 
 export interface StackHome {
@@ -34,15 +35,15 @@ export function useStackHomeRealtime(stackId: string | undefined) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!stackId) return;
-    const channel = supabase
-      .channel(`home:${stackId}:${crypto.randomUUID().slice(0, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_homes', filter: `stack_id=eq.${stackId}` }, () =>
-        qc.invalidateQueries({ queryKey: homeKey(stackId) }),
-      )
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    return live(
+      `home:${stackId}`,
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_homes', filter: `stack_id=eq.${stackId}` }, () =>
+            qc.invalidateQueries({ queryKey: homeKey(stackId) }),
+          ),
+      () => void qc.invalidateQueries({ queryKey: homeKey(stackId) }),
+    );
   }, [stackId, qc]);
 }
 

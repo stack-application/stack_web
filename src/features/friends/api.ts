@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useUserId } from '@/features/auth/session';
 import { avatarOf } from '@/features/stacks/members/api';
+import { live } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -51,13 +52,13 @@ export function useFriendsRealtime() {
   const qc = useQueryClient();
   useEffect(() => {
     if (!uid) return;
-    const channel = supabase
-      .channel(`friends:${uid}:${crypto.randomUUID().slice(0, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => void qc.invalidateQueries({ queryKey: friendsKey }))
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    return live(
+      `friends:${uid}`,
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => void qc.invalidateQueries({ queryKey: friendsKey })),
+      () => void qc.invalidateQueries({ queryKey: friendsKey }),
+    );
   }, [uid, qc]);
 }
 

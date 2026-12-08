@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import { useUserId } from '@/features/auth/session';
 import { env } from '@/lib/env';
+import { live } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 import type { StackRole, StackRow, StackSummary } from './types';
 
@@ -109,15 +110,15 @@ export function useStackBadgesRealtime(stackIds: string[]) {
   const key = stackIds.slice(0, 100).join(',');
   useEffect(() => {
     if (!uid || !key) return;
-    const channel = supabase
-      .channel(`badges:${uid}:${crypto.randomUUID().slice(0, 8)}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'stack_posts', filter: `stack_id=in.(${key})` }, () => {
-        void qc.invalidateQueries({ queryKey: badgesKey(uid) });
-      })
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    return live(
+      `badges:${uid}`,
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'stack_posts', filter: `stack_id=in.(${key})` }, () => {
+            void qc.invalidateQueries({ queryKey: badgesKey(uid) });
+          }),
+      () => void qc.invalidateQueries({ queryKey: badgesKey(uid) }),
+    );
   }, [uid, key, qc]);
 }
 
@@ -140,16 +141,16 @@ export function useMyStacksRealtime() {
   useEffect(() => {
     if (!uid) return;
     const refresh = () => void qc.invalidateQueries({ queryKey: ['stacks'] });
-    const channel = supabase
-      .channel(`my-stacks:${uid}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_members', filter: `user_id=eq.${uid}` }, refresh)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'stacks' }, refresh)
-      // 유예가 끝나 완전 삭제될 때
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'stacks' }, refresh)
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    return live(
+      `my-stacks:${uid}`,
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_members', filter: `user_id=eq.${uid}` }, refresh)
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'stacks' }, refresh)
+          // 유예가 끝나 완전 삭제될 때
+          .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'stacks' }, refresh),
+      refresh,
+    );
   }, [uid, qc]);
 }
 
@@ -165,17 +166,17 @@ export function useStackCounts(stackId: string | undefined) {
   const key = ['stack-counts', stackId ?? ''];
   useEffect(() => {
     if (!stackId) return;
-    const channel = supabase
-      .channel(`stack-counts:${stackId}:${crypto.randomUUID().slice(0, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_stats', filter: `stack_id=eq.${stackId}` }, (p) => {
-        const r = p.new as { member_count?: number; post_count?: number; last_post_at?: string | null } | null;
-        if (r && typeof r.member_count === 'number')
-          qc.setQueryData(['stack-counts', stackId], { members: r.member_count, posts: r.post_count ?? 0, lastPostAt: r.last_post_at ?? null });
-      })
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    return live(
+      `stack-counts:${stackId}`,
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_stats', filter: `stack_id=eq.${stackId}` }, (p) => {
+            const r = p.new as { member_count?: number; post_count?: number; last_post_at?: string | null } | null;
+            if (r && typeof r.member_count === 'number')
+              qc.setQueryData(['stack-counts', stackId], { members: r.member_count, posts: r.post_count ?? 0, lastPostAt: r.last_post_at ?? null });
+          }),
+      () => void qc.invalidateQueries({ queryKey: ['stack-counts', stackId] }),
+    );
   }, [stackId, qc]);
   return useQuery({
     queryKey: key,

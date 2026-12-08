@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useAuth, useUserId } from '@/features/auth/session';
+import { live } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 import { friendly } from '../members/api';
 
@@ -120,14 +121,14 @@ export function useBoardsRealtime(stackId: string | undefined) {
     if (!stackId) return;
     const refresh = () => void qc.invalidateQueries({ queryKey: ['stack-boards', stackId] });
     const filter = `stack_id=eq.${stackId}`;
-    const channel = supabase
-      .channel(`boards:${stackId}:${crypto.randomUUID().slice(0, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_boards', filter }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_board_groups', filter }, refresh)
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    return live(
+      `boards:${stackId}`,
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_boards', filter }, refresh)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_board_groups', filter }, refresh),
+      refresh,
+    );
   }, [stackId, qc]);
 }
 

@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { env } from '@/lib/env';
+import { live } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 import { ensureMyProfile } from './api';
 import { useUserId } from './session';
@@ -106,14 +107,14 @@ export function useMeRealtime() {
   const qc = useQueryClient();
   useEffect(() => {
     if (!uid) return;
-    const channel = supabase
-      .channel(`me:${uid}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${uid}` }, () => {
-        void qc.invalidateQueries({ queryKey: meKey(uid) });
-      })
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    return live(
+      `me:${uid}`,
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${uid}` }, () => {
+            void qc.invalidateQueries({ queryKey: meKey(uid) });
+          }),
+      () => void qc.invalidateQueries({ queryKey: meKey(uid) }),
+    );
   }, [uid, qc]);
 }

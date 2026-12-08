@@ -3,6 +3,7 @@ import type { JSONContent } from '@tiptap/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUserId } from '@/features/auth/session';
 import { avatarOf } from '@/features/stacks/members/api';
+import { live } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -191,41 +192,57 @@ export function useMessages(conversationId: string | null | undefined) {
   });
 }
 
-/** 새 메시지를 바로: 이 대화에 들어오면 목록 맨 앞(최근)에 끼움 · 목록/배지는 새로 */
+/**
+ * 새 메시지를 바로: 이 대화에 들어오면 목록 맨 앞(최근)에 끼움 · 목록/배지는 새로.
+ * 대화 안 메시지는 실시간으로만 이어 붙이므로(다시 불러오지 않음), 실시간이 끊긴 사이에 온 것을 놓치지 않게
+ * - 화면에 돌아오거나(앱이 잠들었다 깸) 인터넷이 다시 연결되면 → 메시지를 새로 불러옴
+ * - 실시간이 다시 이어지면 새로 불러오고, 오류로 끊기면 잠시 뒤 새로 연결 (`live`)
+ */
 export function useMessagesRealtime() {
   const uid = useUserId();
   const qc = useQueryClient();
   useEffect(() => {
     if (!uid) return;
-    const channel = supabase
-      .channel(`messages:${uid}:${crypto.randomUUID().slice(0, 8)}`)
-      // 정책상 내 대화의 메시지만 옴
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (p) => {
-        const m = toMsg(p.new as MsgRow);
-        qc.setQueryData<MessagesData>([...messagesKey, 'thread', m.conversationId], (d) => {
-          if (!d) return d;
-          const first = d.pages[0] ?? [];
-          if (first.some((x) => x.id === m.id)) return d;
-          // 내가 보내 먼저 띄운 것은 진짜로 바꿈
-          const rest = first.filter((x) => !(x.pending && x.senderId === m.senderId && x.body === m.body));
-          return { ...d, pages: [[m, ...rest], ...d.pages.slice(1)] };
-        });
-        void qc.invalidateQueries({ queryKey: [...messagesKey, 'list'] });
-        void qc.invalidateQueries({ queryKey: [...messagesKey, 'unread'] });
-      })
-      // 반응이 바뀌면 그 메시지만
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, (p) => {
-        const m = toMsg(p.new as MsgRow);
-        patchMessage(qc, m.conversationId, m.id, { reactions: m.reactions, replyTo: m.replyTo, body: m.body, content: m.content, editedAt: m.editedAt, deleted: m.deleted });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => {
-        void qc.invalidateQueries({ queryKey: [...messagesKey, 'list'] });
-        void qc.invalidateQueries({ queryKey: [...messagesKey, 'unread'] });
-      })
-      .subscribe();
+    const refresh = () => void qc.invalidateQueries({ queryKey: messagesKey });
+    const onVisible = () => document.visibilityState === 'visible' && refresh();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', refresh);
     return () => {
-      void supabase.removeChannel(channel);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', refresh);
     };
+  }, [uid, qc]);
+  useEffect(() => {
+    if (!uid) return;
+    return live(
+      `messages:${uid}`,
+      (ch) =>
+        ch
+          // 정책상 내 대화의 메시지만 옴
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (p) => {
+            const m = toMsg(p.new as MsgRow);
+            qc.setQueryData<MessagesData>([...messagesKey, 'thread', m.conversationId], (d) => {
+              if (!d) return d;
+              const first = d.pages[0] ?? [];
+              if (first.some((x) => x.id === m.id)) return d;
+              // 내가 보내 먼저 띄운 것은 진짜로 바꿈
+              const rest = first.filter((x) => !(x.pending && x.senderId === m.senderId && x.body === m.body));
+              return { ...d, pages: [[m, ...rest], ...d.pages.slice(1)] };
+            });
+            void qc.invalidateQueries({ queryKey: [...messagesKey, 'list'] });
+            void qc.invalidateQueries({ queryKey: [...messagesKey, 'unread'] });
+          })
+          // 반응이 바뀌면 그 메시지만
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, (p) => {
+            const m = toMsg(p.new as MsgRow);
+            patchMessage(qc, m.conversationId, m.id, { reactions: m.reactions, replyTo: m.replyTo, body: m.body, content: m.content, editedAt: m.editedAt, deleted: m.deleted });
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => {
+            void qc.invalidateQueries({ queryKey: [...messagesKey, 'list'] });
+            void qc.invalidateQueries({ queryKey: [...messagesKey, 'unread'] });
+          }),
+      () => void qc.invalidateQueries({ queryKey: messagesKey }),
+    );
   }, [uid, qc]);
 }
 
@@ -260,6 +277,8 @@ export async function sendMessage(
     throw friendly(error);
   }
   void qc.invalidateQueries({ queryKey: [...messagesKey, 'list'] });
+  // 실시간이 끊겨 있어도 보낸 메시지가 '보내는 중' 으로 남지 않게 대화를 새로
+  if (conversationId) void qc.invalidateQueries({ queryKey: key });
   return data as string;
 }
 

@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useUserId } from '@/features/auth/session';
 import { LIST_COLUMNS, togglePostLike, toItem, type PostListItem, type Row } from '@/features/posts/api';
 import type { Prefix } from '@/features/stacks/boards/api';
+import { live } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 import { bookmarksKey } from '@/features/bookmarks/api';
 
@@ -94,14 +95,14 @@ export function useFeedRealtime(stackIds: string[]) {
   const key = stackIds.slice(0, 100).join(',');
   useEffect(() => {
     if (!key) return;
-    const channel = supabase
-      .channel(`feed:${crypto.randomUUID().slice(0, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_posts', filter: `stack_id=in.(${key})` }, () => {
-        void qc.invalidateQueries({ queryKey: feedKey });
-      })
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    return live(
+      'feed',
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_posts', filter: `stack_id=in.(${key})` }, () => {
+            void qc.invalidateQueries({ queryKey: feedKey });
+          }),
+      () => void qc.invalidateQueries({ queryKey: feedKey }),
+    );
   }, [key, qc]);
 }

@@ -3,6 +3,7 @@ import type { JSONContent } from '@tiptap/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUserId } from '@/features/auth/session';
 import { avatarOf } from '@/features/stacks/members/api';
+import { live } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 
 /** Stack 채팅방 메시지 (지운 것은 자리만 남음) */
@@ -91,16 +92,16 @@ export function useChatRealtime(boardId: string | undefined) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!boardId) return;
-    const channel = supabase
-      .channel(`chat:${boardId}:${crypto.randomUUID().slice(0, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_chat_messages', filter: `board_id=eq.${boardId}` }, (payload) => {
-        const id = (payload.new as { id?: string })?.id;
-        if (typeof id === 'string') void fetchOne(id).then((m) => m && upsert(qc, m));
-      })
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    return live(
+      `chat:${boardId}`,
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_chat_messages', filter: `board_id=eq.${boardId}` }, (payload) => {
+            const id = (payload.new as { id?: string })?.id;
+            if (typeof id === 'string') void fetchOne(id).then((m) => m && upsert(qc, m));
+          }),
+      () => void qc.invalidateQueries({ queryKey: chatKey(boardId) }),
+    );
   }, [boardId, qc]);
 }
 

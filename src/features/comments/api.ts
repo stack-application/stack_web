@@ -3,6 +3,7 @@ import type { JSONContent } from '@tiptap/react';
 import { useEffect } from 'react';
 import { useUserId } from '@/features/auth/session';
 import { avatarOf } from '@/features/stacks/members/api';
+import { live } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 
 export interface CommentAuthor {
@@ -148,13 +149,13 @@ export function useCommentsRealtime(postId: string | undefined) {
   useEffect(() => {
     if (!postId) return;
     const refresh = () => void qc.invalidateQueries({ queryKey: commentsKey(postId) });
-    const channel = supabase
-      .channel(`comments:${postId}:${crypto.randomUUID().slice(0, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_comments', filter: `post_id=eq.${postId}` }, refresh)
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    return live(
+      `comments:${postId}`,
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_comments', filter: `post_id=eq.${postId}` }, refresh),
+      refresh,
+    );
   }, [postId, qc]);
 }
 

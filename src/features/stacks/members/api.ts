@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useUserId } from '@/features/auth/session';
 import { avatarPublicUrl } from '@/features/auth/useMe';
+import { live } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 import type { JoinAnswer, JoinQuestion, StackRole } from '../types';
 
@@ -100,19 +101,21 @@ export function useMyStatusRealtime(stackId: string | undefined) {
       void qc.invalidateQueries({ queryKey: ['stacks'] });
     };
     const filter = `user_id=eq.${uid}`;
-    const channel = supabase
-      // 같은 이름 채널을 두 번 열면 오류 → 구독마다 다른 이름
-      .channel(`stack-status:${stackId}:${uid}:${crypto.randomUUID().slice(0, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_member_classes', filter }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_join_requests', filter }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_classes', filter: `stack_id=eq.${stackId}` }, () => {
+    return live(
+      `stack-status:${stackId}:${uid}`,
+      (ch) =>
+        ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_member_classes', filter }, refresh)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_join_requests', filter }, refresh)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'stack_classes', filter: `stack_id=eq.${stackId}` }, () => {
+            refresh();
+            void qc.invalidateQueries({ queryKey: ['stack-classes', stackId] });
+          }),
+      () => {
         refresh();
         void qc.invalidateQueries({ queryKey: ['stack-classes', stackId] });
-      })
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+      },
+    );
   }, [stackId, uid, qc]);
 }
 
