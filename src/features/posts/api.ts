@@ -336,8 +336,30 @@ export const MESSAGE_MEDIA_PREFIX = `${env.supabaseUrl}/storage/v1/object/public
 export const isPostMediaUrl = (src: unknown): src is string =>
   typeof src === 'string' && (src.startsWith(POST_MEDIA_PREFIX) || src.startsWith(MESSAGE_MEDIA_PREFIX));
 
-/** 올릴 사진 만들기: GIF 는 움직임을 살리려고 그대로, 나머지는 긴 변 2400px 이하 webp(안 되면 jpg) */
-export async function prepareImage(file: File): Promise<{ blob: Blob; ext: string; type: string; width: number; height: number }> {
+/** 원본 사진 주소 (보여 줄 사진과 함께 올려 둔 것 — 크게 보기의 '원본 내려받기') */
+export const isOriginalImageUrl = (src: unknown): src is string => isPostMediaUrl(src) && !/[?#]/.test(src);
+
+/** 올린 사진: 보여 줄 사진 주소 · 크기 + 원본 주소 (GIF 는 보여 줄 사진이 곧 원본이라 없음) */
+export interface UploadedImage {
+  src: string;
+  width: number;
+  height: number;
+  original?: string;
+}
+
+/** 원본으로 올릴 수 있는 종류 → 확장자 */
+const ORIGINAL_EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/avif': 'avif',
+};
+
+/** 올릴 사진 만들기: GIF 는 움직임을 살리려고 그대로, 나머지는 긴 변 2400px 이하 webp(안 되면 jpg). converted = 원본과 다름 */
+export async function prepareImage(
+  file: File,
+): Promise<{ blob: Blob; ext: string; type: string; width: number; height: number; converted: boolean }> {
   const { img, url } = await loadImageFile(file);
   try {
     let blob: Blob = file;
@@ -366,58 +388,48 @@ export async function prepareImage(file: File): Promise<{ blob: Blob; ext: strin
         type = 'image/jpeg';
       }
     }
-    return { blob, ext, type, width, height };
+    return { blob, ext, type, width, height, converted: blob !== file };
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/**
+ * 보여 줄 사진과 원본을 같은 폴더에 함께 올림 → 주소.
+ * 원본은 올렸던 파일 그대로 (화질 · 크기 그대로). 원본을 못 올려도(너무 큼 등) 사진은 올라가고, 내려받기는 보여 줄 사진으로
+ */
+async function uploadWithOriginal(
+  bucket: 'post-media' | 'message-media',
+  prefix: string,
+  dir: string,
+  file: File,
+  failMessage: string,
+): Promise<UploadedImage> {
+  const { blob, ext, type, width, height, converted } = await prepareImage(file);
+  const store = supabase.storage.from(bucket);
+  const path = `${dir}/${crypto.randomUUID()}.${ext}`;
+  const origExt = converted ? ORIGINAL_EXT[file.type] : undefined;
+  const origPath = origExt ? `${dir}/${crypto.randomUUID()}.${origExt}` : null;
+  const [shown, orig] = await Promise.all([
+    store.upload(path, blob, { contentType: type, cacheControl: '31536000' }),
+    origPath ? store.upload(origPath, file, { contentType: file.type, cacheControl: '31536000' }) : null,
+  ]);
+  if (shown.error) {
+    // 보여 줄 사진을 못 올렸으면 원본도 남기지 않음
+    if (origPath && orig && !orig.error) void store.remove([origPath]);
+    throw new Error(failMessage);
+  }
+  return { src: prefix + path, width, height, ...(origPath && orig && !orig.error ? { original: prefix + origPath } : {}) };
 }
 
 /** 메시지 사진 올리기 → 주소 (내 폴더) */
-export async function uploadMessageImage(uid: string, file: File): Promise<{ src: string; width: number; height: number }> {
-  const { blob, ext, type, width, height } = await prepareImage(file);
-  const path = `${uid}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from('message-media').upload(path, blob, { contentType: type, cacheControl: '31536000' });
-  if (error) throw new Error('사진을 올리지 못했어요. 10MB 이하 사진인지 확인해 주세요.');
-  return { src: MESSAGE_MEDIA_PREFIX + path, width, height };
+export function uploadMessageImage(uid: string, file: File): Promise<UploadedImage> {
+  return uploadWithOriginal('message-media', MESSAGE_MEDIA_PREFIX, uid, file, '사진을 올리지 못했어요. 10MB 이하 사진인지 확인해 주세요.');
 }
 
-/** 사진 올리기 → 주소. GIF 는 움직임을 살리려고 그대로, 나머지는 긴 변 2400px 이하 webp */
-export async function uploadPostImage(stackId: string, uid: string, file: File): Promise<{ src: string; width: number; height: number }> {
-  const { img, url } = await loadImageFile(file);
-  try {
-    let blob: Blob = file;
-    let ext = 'gif';
-    let type = file.type;
-    let width = img.naturalWidth;
-    let height = img.naturalHeight;
-    if (file.type !== 'image/gif') {
-      const scale = Math.min(1, 2400 / Math.max(width, height));
-      width = Math.round(width * scale);
-      height = Math.round(height * scale);
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      canvas.getContext('2d')!.drawImage(img, 0, 0, width, height);
-      const webp = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/webp', 0.88));
-      if (webp && webp.type === 'image/webp') {
-        blob = webp;
-        ext = 'webp';
-        type = 'image/webp';
-      } else {
-        const jpg = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.9));
-        if (!jpg) throw new Error('사진을 처리하지 못했어요.');
-        blob = jpg;
-        ext = 'jpg';
-        type = 'image/jpeg';
-      }
-    }
-    const path = `${stackId}/${uid}/${crypto.randomUUID()}.${ext}`;
-    const { error } = await supabase.storage.from('post-media').upload(path, blob, { contentType: type, cacheControl: '31536000' });
-    if (error) throw new Error('사진을 올리지 못했어요. 이 Stack 멤버만 사진을 올릴 수 있어요.');
-    return { src: POST_MEDIA_PREFIX + path, width, height };
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+/** 사진 올리기 → 주소. GIF 는 움직임을 살리려고 그대로, 나머지는 긴 변 2400px 이하 webp + 원본 */
+export function uploadPostImage(stackId: string, uid: string, file: File): Promise<UploadedImage> {
+  return uploadWithOriginal('post-media', POST_MEDIA_PREFIX, `${stackId}/${uid}`, file, '사진을 올리지 못했어요. 이 Stack 멤버만 사진을 올릴 수 있어요.');
 }
 
 /** 내가 글을 쓸 수 있는 게시판 (순서대로) */

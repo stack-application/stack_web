@@ -1,12 +1,15 @@
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
 import { animate, AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Layer } from '@/components/ui/Layer';
+import { Pop } from '@/components/ui/Swap';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
 
 export interface LightboxImage {
   src: string;
+  /** 올렸던 그대로의 원본 주소 (없으면 보여 주는 사진을 내려받음) */
+  original?: string;
   /** 글 안의 사진 요소 (열 때 · 닫을 때 그 자리에서 커지고 돌아감) */
   el?: HTMLImageElement | null;
 }
@@ -15,6 +18,7 @@ export interface LightboxImage {
  * 사진 크게 보기.
  * - 누른 사진이 제자리에서 커지며 열리고, 닫으면 그 자리로 돌아감 (다른 사진으로 넘겼으면 흐려지며 닫힘)
  * - 넘기기: ← → 키 · 양옆 버튼 · 옆으로 밀기. 닫기: Esc · 바깥 누르기 · 아래로 끌기
+ * - 위 오른쪽 내려받기: 지금 보는 사진을 올렸던 그대로 (원본이 따로 없으면 보여 주는 사진, 저장소 사진만)
  */
 export function Lightbox({ images, start, onClose }: { images: LightboxImage[]; start: number; onClose: () => void }) {
   const [index, setIndex] = useState(start);
@@ -72,6 +76,8 @@ export function Lightbox({ images, start, onClose }: { images: LightboxImage[]; 
     for (const i of [index - 1, index + 1]) if (images[i]) new Image().src = images[i]!.src;
   }, [index, images]);
 
+  const download = originalDownload(images[index]!.original ?? images[index]!.src);
+
   const onDragEnd = (_: unknown, info: PanInfo) => {
     const { offset, velocity } = info;
     if (Math.abs(offset.y) > 110 || Math.abs(velocity.y) > 700) return void close();
@@ -106,14 +112,29 @@ export function Lightbox({ images, start, onClose }: { images: LightboxImage[]; 
           <span className="rounded-full bg-white/10 px-3 py-1 text-[13px] font-medium tabular-nums backdrop-blur-md">
             {count > 1 ? `${index + 1} / ${count}` : ''}
           </span>
-          <button
-            type="button"
-            aria-label="닫기"
-            onClick={() => void close()}
-            className="pointer-events-auto grid size-10 place-items-center rounded-full bg-white/10 backdrop-blur-md transition-colors hover:bg-white/20"
-          >
-            <X className="size-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <Pop show={!!download}>
+              {download && (
+                <a
+                  href={download.href}
+                  download={download.name}
+                  aria-label="원본 내려받기"
+                  title="원본 내려받기"
+                  className="pointer-events-auto grid size-10 place-items-center rounded-full bg-white/10 backdrop-blur-md transition-colors hover:bg-white/20"
+                >
+                  <Download className="size-5" />
+                </a>
+              )}
+            </Pop>
+            <button
+              type="button"
+              aria-label="닫기"
+              onClick={() => void close()}
+              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-white/10 backdrop-blur-md transition-colors hover:bg-white/20"
+            >
+              <X className="size-5" />
+            </button>
+          </div>
         </motion.div>
 
         {/* 양옆 넘기기 (큰 화면) */}
@@ -126,6 +147,29 @@ export function Lightbox({ images, start, onClose }: { images: LightboxImage[]; 
       </div>
     </Layer>
   );
+}
+
+/**
+ * 원본 받을 주소: 저장소 공개 주소에 ?download=이름 → 원본 파일이 그 이름으로 내려받아짐.
+ * 크기를 바꾼 주소(render/image)는 원본 주소(object)로, 붙은 변환 값(?width= 등)은 뗌. 저장소 사진이 아니면 null
+ */
+function originalDownload(src: string): { href: string; name: string } | null {
+  let url: URL;
+  try {
+    url = new URL(src, window.location.href);
+  } catch {
+    return null;
+  }
+  const m = /^\/storage\/v1\/(?:object|render\/image)\/public\/(.+)$/.exec(url.pathname);
+  if (!m) return null;
+  const file = m[1]!.split('/').pop() ?? '';
+  let name = 'Stack 사진';
+  try {
+    name = decodeURIComponent(file) || name;
+  } catch {
+    name = file || name;
+  }
+  return { href: `${url.origin}/storage/v1/object/public/${m[1]}?download=${encodeURIComponent(name)}`, name };
 }
 
 /** 화면에 맞춘 크기 (작은 사진은 키우지 않음) */

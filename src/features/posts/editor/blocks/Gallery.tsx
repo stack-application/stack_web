@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, ImagePlus, X } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { IMAGE_ACCEPT } from '@/components/image/loadImage';
 import { toast } from '@/components/ui/Toaster';
-import { isPostMediaUrl, uploadPostImage } from '@/features/posts/api';
+import { isOriginalImageUrl, isPostMediaUrl, uploadPostImage } from '@/features/posts/api';
 import { isImageFile } from '@/features/posts/files';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
@@ -15,6 +15,8 @@ export interface GalleryImage {
   src: string;
   width: number | null;
   height: number | null;
+  /** 올렸던 그대로의 원본 (크게 보기의 '원본 내려받기') */
+  original?: string;
 }
 /** 한 갤러리에 넣을 수 있는 사진 수 */
 export const GALLERY_MAX = 20;
@@ -24,12 +26,20 @@ export function cleanGalleryImages(v: unknown): GalleryImage[] {
   if (!Array.isArray(v)) return [];
   const size = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x > 0 && x <= 10000 ? x : null);
   return v
-    .filter((x): x is { src: string; width?: unknown; height?: unknown } => !!x && typeof x === 'object' && isPostMediaUrl((x as { src?: unknown }).src))
+    .filter(
+      (x): x is { src: string; width?: unknown; height?: unknown; original?: unknown } =>
+        !!x && typeof x === 'object' && isPostMediaUrl((x as { src?: unknown }).src),
+    )
     .slice(0, GALLERY_MAX)
     .map((x) => {
       const width = size(x.width);
       const height = size(x.height);
-      return { src: x.src, width: width && height ? width : null, height: width && height ? height : null };
+      return {
+        src: x.src,
+        width: width && height ? width : null,
+        height: width && height ? height : null,
+        ...(isOriginalImageUrl(x.original) ? { original: x.original } : {}),
+      };
     });
 }
 
@@ -147,6 +157,7 @@ function GalleryView({ node, editor, updateAttributes, deleteNode, selected }: N
                   decoding="async"
                   draggable={false}
                   {...(editing ? {} : { 'data-zoomable': '' })}
+                  {...(img.original ? { 'data-original': img.original } : {})}
                   className={cn('gallery-img', single ? 'object-contain' : 'object-cover')}
                 />
                 {editing && (

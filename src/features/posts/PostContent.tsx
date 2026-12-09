@@ -44,7 +44,7 @@ export function PostContent({
     // 링크 안 사진은 링크대로
     if (img.closest('a')) return;
     const all = [...e.currentTarget.querySelectorAll<HTMLImageElement>('img[data-zoomable]')].filter((x) => !x.closest('a'));
-    setViewer({ images: all.map((el) => ({ src: el.currentSrc || el.src, el })), start: Math.max(0, all.indexOf(img)) });
+    setViewer({ images: all.map((el) => ({ src: el.currentSrc || el.src, original: el.dataset.original, el })), start: Math.max(0, all.indexOf(img)) });
   };
 
   return (

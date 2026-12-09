@@ -6,7 +6,7 @@ import { BackgroundColor, Color, TextStyle } from '@tiptap/extension-text-style'
 import { Placeholder } from '@tiptap/extensions';
 import type { Extensions, JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { isPostMediaUrl } from '../api';
+import { isOriginalImageUrl, isPostMediaUrl } from '../api';
 import { cleanFileName, isFileUrl } from '../files';
 import { BLOCK_EXTENSIONS } from './blocks';
 import { FileBlock } from './blocks/FileBlock';
@@ -42,6 +42,15 @@ const PostImage = Image.extend({
         },
         // 정렬(text-align) style 과 합쳐짐
         renderHTML: (a) => (isImageSize(a.size) ? { 'data-size': String(a.size), style: `width: ${a.size}%` } : {}),
+      },
+      // 올렸던 그대로의 원본 주소 (크게 보기의 '원본 내려받기')
+      original: {
+        default: null,
+        parseHTML: (el) => {
+          const v = el.getAttribute('data-original');
+          return isOriginalImageUrl(v) ? v : null;
+        },
+        renderHTML: (a) => (isOriginalImageUrl(a.original) ? { 'data-original': a.original } : {}),
       },
     };
   },
@@ -173,7 +182,7 @@ export function sanitizeDoc(doc: JSONContent, only?: { nodes: Set<string>; marks
       const size = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= 10000 ? v : null);
       const width = size(n.attrs.width);
       const height = size(n.attrs.height);
-      n = { ...n, attrs: { ...n.attrs, width: width && height ? width : null, height: width && height ? height : null, size: isImageSize(n.attrs.size) ? n.attrs.size : null } };
+      n = { ...n, attrs: { ...n.attrs, width: width && height ? width : null, height: width && height ? height : null, size: isImageSize(n.attrs.size) ? n.attrs.size : null, original: isOriginalImageUrl(n.attrs.original) ? n.attrs.original : null } };
     }
     // 정렬 · 색은 정해진 값만 (그대로 style 로 들어가므로)
     if (n.attrs && 'textAlign' in n.attrs && n.attrs.textAlign != null && !isAlign(n.attrs.textAlign)) n = { ...n, attrs: { ...n.attrs, textAlign: null } };

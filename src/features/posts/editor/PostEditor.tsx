@@ -12,7 +12,7 @@ import { toast } from '@/components/ui/Toaster';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
-import { uploadPostImage } from '../api';
+import { uploadPostImage, type UploadedImage } from '../api';
 import { FILE_ACCEPT, isImageFile, uploadPostFile, type FileAttrs } from '../files';
 import { BlockHandle } from './BlockHandle';
 import { BlockPick, blockMenu, pickedBlocks } from './blockPick';
@@ -66,7 +66,7 @@ export function PostEditor({
   onSubmit?: () => void;
   autoFocus?: boolean;
   /** 사진 올리는 방법 (기본: 이 Stack 의 글 사진). 메시지처럼 Stack 이 없는 곳에서 바꿔 끼움 */
-  upload?: (file: File) => Promise<{ src: string; width: number; height: number }>;
+  upload?: (file: File) => Promise<UploadedImage>;
   /** 파일 올리는 방법 (기본: 이 Stack 의 글 파일). 메시지에서 바꿔 끼움 */
   uploadFile?: (file: File) => Promise<FileAttrs>;
   /** 파일 블록 (기본: 글 · 홈은 켬, 댓글은 끔. 메시지는 켬) */
@@ -329,7 +329,9 @@ function groupImages(editor: Editor, blocks: JSONContent[]): JSONContent[] {
   for (let i = 0; i < images.length; i += GALLERY_MAX)
     galleries.push({
       type: 'gallery',
-      attrs: { images: images.slice(i, i + GALLERY_MAX).map((b) => ({ src: b.attrs!.src, width: b.attrs!.width ?? null, height: b.attrs!.height ?? null })) },
+      attrs: { images: images
+          .slice(i, i + GALLERY_MAX)
+          .map((b) => ({ src: b.attrs!.src, width: b.attrs!.width ?? null, height: b.attrs!.height ?? null, ...(b.attrs!.original ? { original: b.attrs!.original } : {}) })) },
     });
   const first = blocks.indexOf(images[0]!);
   const rest = blocks.filter((b) => b.type !== 'image');

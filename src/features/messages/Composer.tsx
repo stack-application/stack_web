@@ -7,7 +7,7 @@ import { ScrollArea } from '@/components/ui/ScrollArea';
 import { Swap } from '@/components/ui/Swap';
 import { toast } from '@/components/ui/Toaster';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { uploadMessageImage } from '@/features/posts/api';
+import { uploadMessageImage, type UploadedImage } from '@/features/posts/api';
 import { dropAutoTrailing, summarize } from '@/features/posts/editor/extensions';
 import { PostEditor } from '@/features/posts/editor/PostEditor';
 import { slashFile } from '@/features/posts/editor/slash';
@@ -54,7 +54,7 @@ export function Composer({
   onTyping: (typing: boolean) => void;
   onSend: (body: string, content: JSONContent) => Promise<void>;
   /** 사진 · 파일 올리는 곳 (기본: 메시지 저장소 — Stack 채팅방은 그 Stack 저장소) */
-  upload?: (file: File) => Promise<{ src: string; width: number; height: number }>;
+  upload?: (file: File) => Promise<UploadedImage>;
   uploadFile?: (file: File) => Promise<FileAttrs>;
   placeholder?: string;
   /** 못 쓸 때 칸 대신 보이는 말 */
